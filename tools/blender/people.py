@@ -116,14 +116,14 @@ def build(name, o, say):
 		else: cr = cr + smooth(y, .38, .28) * crease(a * 2.5 + n1 * 1.7) * .007
 		t = t - cr
 		if raw: return t
-		t = np.maximum(t, end - y); t = smax(t, -limb(q, v(kn[0], end - .05, .002) if not tr else an - v(0, .03, -.004), v(kn[0], end + .03, .002) if not tr else an + v(0, .03, .004), (.047 if not tr else .027) * lw, (.045 if not tr else .027) * lw), .005); return np.maximum(t, y - (.50 if not vest else .505))
+		t = np.maximum(t, end - y); t = smax(t, -limb(q, v(kn[0], end - .05, .002) if not tr else an - v(0, .03, -.004), v(kn[0], end + .03, .002) if not tr else an + v(0, .03, .004), (.047 if not tr else .027) * lw, (.045 if not tr else .027) * lw), .005); t = t if vest else t + .009 * smooth(y, hem - .004, hem + .03); return np.maximum(t, y - (.50 if not vest else .505))
 	say("low"); pl = carve(low_, (-.17, end - .02, -.13), (.17, .52, .13), .0060, 2100); everything.append(low_)
 	def wlow(P):
 		si = smooth(P[:, 0], -.028, .028); y = P[:, 1]; th = smooth(y, .478, .40); knee = smooth(y, .285, .213) if tr else np.zeros(len(P)); return { "pelvis": 1 - th, "thighR": th * si * (1 - knee), "thighL": th * (1 - si) * (1 - knee), "shinR": th * si * knee, "shinL": th * (1 - si) * knee }
 	# ---- skin: arms, legs, neck ----
 	b = v(s, c, 0)
-	def arm(p):
-		up = path(p, [ sh, sh + d * .06, el ], [ (.031 if not vest else .036) * L, .0285 * L, .0235 * L ]); fo = path(p, [ el, el + d * .045, wr - d * .004 ], [ .0232 * L, .0252 * L, .0158 * (L * .5 + .5) ], .006); return smin(up, fo, .012)
+	def arm(p):      # thin inside the sleeve, so that it never pokes through
+		up = path(p, [ sh, sh + d * .06, el ], [ .036 * L, .0285 * L, .0235 * L ]) if vest else path(p, [ sh + d * .02, sh + d * sl * .6, sh + d * (sl - .004), el ], [ .012, .016, .0268 * L, .0235 * L ]); fo = path(p, [ el, el + d * .045, wr - d * .004 ], [ .0232 * L, .0252 * L, .0158 * (L * .5 + .5) ], .006); return smin(up, fo, .012)
 	say("arms"); pa = carve(arm, (.06, .40, -.07), (.42, .80, .07), .0055, 620); everything.append(lambda p: arm(mirror(p)))
 	def warm(P):
 		t = (P - sh) @ d; e = smooth(t, .135, .195); h = smooth(t, .306, .336); return { "uarmR": 1 - e, "farmR": e * (1 - h), "handR": h }
