@@ -10,11 +10,13 @@ import { View } from "./view/view.js";
 import { Sound } from "./audio.js";
 import { UI } from "./ui.js";
 import { pickLine } from "./lines.js";
+import { loadArt } from "./art/index.js";
 import { load, record, save } from "./store.js";
 
 const params = new URLSearchParams(location.search);
 const data = load(), sound = new Sound(data.sound), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("reduced");
 const sc = makeScene(document.getElementById("scene"), params.has("low") ? false : data.high);
+await loadArt(() => {}, !params.has("simple"));
 const view = new View(sc, { reduced });
 const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, replaying: false, bot: null, frames: [], speed: 1 };
 const keys = { left: false, right: false, up: false, down: false, hit: false };

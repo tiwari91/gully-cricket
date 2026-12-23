@@ -79,7 +79,7 @@ export class Replay {
 		const c = this.clip, near = Math.abs(this.clock - c.slow - 0.18) < 0.3, was = this.clock;
 		this.real += rt; this.clock += rt * (near ? 0.42 : 0.85);
 		if (this.clock >= c.to) { return false; }
-		this.put(this.clock);
+		this.put(this.clock); this.cast.forEach(p => p.live(rt));
 		for (const [ t, run ] of this.fx) { if (t > was && t <= this.clock) { run(); } }
 		const dt = this.clock - was; this.v.bits.update(dt);
 		const K = this.camera(), want = K.l.clone(); if (want.y < 0.35) { want.y = 0.35; }

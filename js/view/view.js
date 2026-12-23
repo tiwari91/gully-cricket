@@ -137,7 +137,7 @@ export class View {
 		this.updateBatters(game, dt);
 		this.updateLane(game, dt);
 		this.sA.update(dt); this.sB.update(dt); this.bits.update(dt);
-		for (const p of Object.values(this.people)) { const f = p.feeling; p.setMood(f && t >= f.from && t < f.to ? f.mood : "calm"); }
+		for (const p of Object.values(this.people)) { const f = p.feeling; p.setMood(f && t >= f.from && t < f.to ? f.mood : "calm"); p.live(dt); }
 		this.director.update(game, rt, dt);
 		// Nobody may stand with their face against the camera.
 		const c = this.sc.camera.position;
@@ -248,7 +248,7 @@ export class View {
 		if (sw && game.phase === "flight") { this.swingClock = st; }
 		let want = { x: -0.5, z: -0.85 };
 		let c = null;
-		if (sw) { const at = sw.res.reach || sw.res.at; c = { x: at.x, y: Math.max(0.05, at.y), z: cl(at.z, -2, 0.1) }; const S = SHOTS[sw.shot]; if (sw.res.miss) { c = { x: sw.res.at.x + 0.1, y: Math.max(0.08, sw.res.at.y), z: S.cz }; } want = { x: c.x - (sw.shot === "cut" || sw.shot === "pull" ? 0.72 : 0.46), z: c.z + (sw.shot === "cut" || sw.shot === "pull" ? 0.22 : 0.34) }; }
+		if (sw) { const at = sw.res.reach || sw.res.at; c = { x: at.x, y: Math.max(0.05, at.y), z: cl(at.z, -2, 0.1) }; const S = SHOTS[sw.shot]; if (sw.res.miss) { c = { x: sw.res.at.x + 0.1, y: Math.max(0.08, sw.res.at.y), z: S.cz }; } want = { x: c.x - (sw.shot === "cut" || sw.shot === "pull" ? 0.72 : 0.46), z: Math.min(-0.8, c.z) + (sw.shot === "cut" || sw.shot === "pull" ? 0.22 : 0.34) }; }
 		else if (game.phase === "flight" && game.t > game.flight.bounce.t * 0.6) { const a = flightAtZ(game.flight, -1); want = { x: cl(a.x, -0.7, 0.7) - 0.5, z: -0.85 }; }
 		const k = 1 - Math.exp(-dt * (sw ? 26 : 7));
 		this.bx.x += (cl(want.x, -1.35, 0.35) - this.bx.x) * k; this.bx.z += (want.z - this.bx.z) * k;
@@ -272,13 +272,13 @@ export class View {
 		// Keep the grip within reach of the arms, however wild the ball.
 		const D3 = new V3(...d).normalize(), h3 = new V3(...h), chest = new V3(this.bx.x + 0.1, H * 0.7, this.bx.z - 0.03), away = h3.clone().sub(chest), far = H * 0.4;
 		if (away.length() > far) { h3.copy(chest).addScaledVector(away.normalize(), far); }
-		const top = h3.clone().addScaledVector(D3, -0.055), bot = h3.clone().addScaledVector(D3, 0.055);
+		const top = h3.clone().addScaledVector(D3, -0.05), bot = h3.clone().addScaledVector(D3, 0.045);
 		const act = (!sw || (game.phase === "dead" && game.t > 0.3 && st > 0.6) || game.phase === "over") && this.actPose(p);
 		if (act) { this.pose(p, act, p.act ? p.act.pose : "act", dt); p.root.updateMatrixWorld(true); const f = new V3(0, 0, -1), down = p.act && (p.act.pose === "argue" || p.act.pose === "shrug"); this.setBat(p.handPos(new V3()), down ? new V3(0.25, -0.9, -0.3) : new V3(0.2, 0.9, -0.2), f); return; }
 		p.last = null; p.src = null;
-		p.setPose({ hip: [ 0, hip, 0.01 ], lean, twist, nod, look: sw && fl ? 0.05 : 0, side, handR: W(bot.x, bot.y, bot.z), handL: W(top.x, top.y, top.z), footL: [ 0.02, 0, front ], footR: [ -0.02, 0, 0.12 ], toeL: -1.0, toeR: -1.45, knees: 0.9, elbow: [ 0.7, -0.5, 0.2 ] });
-		const ang = sw ? SHOTS[sw.shot].angle * Math.PI / 180 : 0;
-		this.setBat(h3, D3, new V3(Math.sin(ang), 0.05, -Math.cos(ang)));
+		const ang = sw ? SHOTS[sw.shot].angle * Math.PI / 180 : 0, FA = [ Math.sin(ang), 0.05, -Math.cos(ang) ];
+		p.setPose({ hip: [ 0, hip, 0.01 ], lean, twist, nod, look: sw && fl ? 0.05 : 0, side, handR: W(bot.x, bot.y, bot.z), handL: W(top.x, top.y, top.z), footL: [ 0.02, 0, front ], footR: [ -0.02, 0, 0.12 ], toeL: -1.0, toeR: -1.45, hold: { R: { dir: D3.toArray(), face: FA }, L: { dir: D3.toArray(), face: FA } }, knees: 0.9, elbow: [ 0.7, -0.5, 0.2 ] });
+		this.setBat(h3, D3, new V3(...FA));
 	}
 	setBat(pos, d, face) {
 		const y = d.clone().normalize().negate(), z = face.clone().negate(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 1e-4) { z.set(1, 0, 0).addScaledVector(y, -y.x); } z.normalize();

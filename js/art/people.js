@@ -139,7 +139,7 @@ export function person(kind) {
 	setPose(POSES.stand(0));
 	// World position of the right palm (for a held ball, a phone, a cup of chai).
 	const handPos = (out, side = "R") => limb["farm" + side].localToWorld(out.set(0, armL / 2 + H * 0.05, 0));
-	return { root, body, anchors, height: H, setPose, handPos, setMood, get mood() { return mood; }, kind };
+	return { root, body, anchors, height: H, setPose, handPos, setMood, live() {}, get mood() { return mood; }, kind };
 }
 
 const s = Math.sin, co = Math.cos, mix = (a, b, u) => a + (b - a) * u, ease = u => u * u * (3 - 2 * u), cl = u => Math.max(0, Math.min(1, u));
@@ -183,7 +183,7 @@ const BOWL = {
 };
 
 export const POSES = {
-	stand: (t, o = {}) => ({ hip: [ 0, 0.478 + s(t * 2) * 0.002, 0 ], lean: 0.04, look: (o.look || 0) + s(t * 0.7) * 0.15, handR: [ 0.17, 0.45 + s(t * 2) * 0.004, -0.02 ], handL: [ -0.17, 0.45, -0.02 ], footR: [ 0.075, 0, 0 ], footL: [ -0.075, 0, 0.01 ] }),
+	stand: (t, o = {}) => ({ hip: [ 0, 0.478 + s(t * 2) * 0.002, 0 ], lean: 0.04, look: (o.look || 0) + s(t * 0.7) * 0.15, handR: [ 0.16, 0.415 + s(t * 2) * 0.004, -0.035 ], handL: [ -0.16, 0.415, -0.035 ], footR: [ 0.075, 0, 0 ], footL: [ -0.075, 0, 0.01 ] }),
 	hips: t => ({ hip: [ 0.012, 0.476, 0 ], lean: 0.02, look: s(t * 0.8) * 0.3, handR: [ 0.135, 0.5, -0.02 ], handL: [ -0.135, 0.5, -0.02 ], footR: [ 0.09, 0, 0 ], footL: [ -0.09, 0, -0.03 ], elbow: [ 1, 0, 0.3 ] }),
 	ready: t => ({ hip: [ s(t * 3) * 0.008, 0.375, 0.05 ], lean: 0.62, nod: 0.38, handR: [ 0.12, 0.3, -0.16 ], handL: [ -0.12, 0.3, -0.16 ], footR: [ 0.14, 0, 0 ], footL: [ -0.14, 0, 0 ], knees: 0.5 }),
 	squat: t => ({ hip: [ 0, 0.24, 0.05 ], lean: 0.5, nod: 0.35, handR: [ 0.06, 0.22 + s(t * 4) * 0.006, -0.24 ], handL: [ -0.06, 0.22 + s(t * 4) * 0.006, -0.24 ], footR: [ 0.12, 0, 0 ], footL: [ -0.12, 0, 0 ], knees: 0.9 }),

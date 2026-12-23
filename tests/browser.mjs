@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { serve } from "../tools/serve.mjs";
 
-export async function withPage(fn, { path = "/", port = 8879, width = 1280, height = 720, limit = 60000 } = {}) {
+export async function withPage(fn, { path = "/", port = 8880, width = 1280, height = 720, limit = 60000 } = {}) {
 	const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url)("playwright");
 	const server = await serve(port);
 	const browser = await chromium.launch({ channel: "chrome", args: [ "--use-angle=metal", "--mute-audio" ] });

@@ -2,7 +2,14 @@
 // The rest of the code only calls these makers, so Blender models can replace them one by one.
 import { buildLane } from "./lane.js";
 import { CAST, MOODS, POSES, clueOver, mirror, person } from "./people.js";
+import { figure } from "./figure.js";
+import { loadModels, model } from "./models.js";
 import { SWEET, ball, bat, cow, dog, scooter, stumps, word } from "./things.js";
 
-export const art = { lane: buildLane, person, cow, dog, scooter, stumps, bat, ball, word };
+const FILES = Object.keys(CAST);
+// Call this first. `step` gets a number from 0 to 1. Gives the names of the models that did not load.
+export const loadArt = (step, on = true) => on ? loadModels(FILES, step) : Promise.resolve(FILES);
+// The sculpted person if the model is there, the simple one if not.
+const anyone = kind => { const m = model(kind); if (m) { try { return figure(kind, m); } catch { /* use the simple one */ } } return person(kind); };
+export const art = { lane: buildLane, person: anyone, cow, dog, scooter, stumps, bat, ball, word };
 export { CAST, MOODS, POSES, SWEET, clueOver, mirror };
