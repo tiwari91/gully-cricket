@@ -1,10 +1,13 @@
 // Rules, fairness and repeatability. Runs in Node with no browser: npm test
 import assert from "node:assert/strict";
 import { DT, Game } from "../js/sim/game.js";
-import { SHOTS, SWING, bestShot, fitFor, resolveShot } from "../js/sim/batting.js";
+import { readFileSync } from "node:fs";
+import { GOOD, MISS, PERFECT, POOR, SHOTS, SWING, bestShot, fitFor, resolveShot } from "../js/sim/batting.js";
 import { BOWLERS, buildFlight, chooseBall } from "../js/sim/bowling.js";
-import { ALLEYS, BALL_R, DRAINS, GATE, HALF_W, WINDOWS } from "../js/sim/layout.js";
+import { ALLEYS, BALL_R, DRAINS, GATE, HALF_W, HOUSES, PUDDLES, TWO_LINE, WINDOWS } from "../js/sim/layout.js";
 import { SUB, newBall } from "../js/sim/physics.js";
+import { CHASES, LESSON } from "../js/sim/chases.js";
+import { BATS, UNLOCKS, isOpen } from "../js/sim/settings.js";
 import { TODAY, rulesFor } from "../js/sim/rules.js";
 import { makeBot } from "../js/sim/bot.js";
 import { fresh, load, record, save, unlocked } from "../js/store.js";
@@ -20,7 +23,7 @@ function hit(vel, { from = [ 0, 0.5, -1.5 ], seed = 1, chase = 5, today = "none"
 	const g = new Game({ seed, chase, today });
 	if (skill !== null) { g.chase = { ...g.chase, skill }; }
 	until(g, x => x.phase === "flight");
-	g.dogBall = false; g.cow.x = g.cow.tx = -4; g.cow.z = g.cow.tz = 5;
+	g.dogBall = false; g.roofBall = false; g.dark = false; g.cow.x = g.cow.tx = -4; g.cow.z = g.cow.tz = 5;
 	if (field) { g.fielders.forEach((f, i) => { const p = field[i] || [ -3.9, -31 ]; f.x = f.hx = p[0]; f.z = f.hz = p[1]; }); g.bowler.x = -3.9; g.bowler.z = -30.5; }
 	if (setup) { setup(g); }
 	g.swing = { shot: "drive", press: 0, res: {} };
@@ -102,7 +105,7 @@ test("six and out still wins the chase if six is enough", () => {
 });
 test("end wall: 6 on the full, 4 along the ground", () => {
 	const a = hit(towards(2, 5, -32, 1.15), { field: AWAY }); done(a); assert.equal(a.runs, 6); assert.equal(a.last.out, undefined);
-	const b = hit([ 0.5, -1, -28 ], { field: AWAY }); done(b); assert.equal(b.runs, 4); assert.equal(b.last.why, "end");
+	const b = hit([ 0.5, -1, -28 ], { field: AWAY, skill: 0.1 }); done(b); assert.equal(b.runs, 4); assert.equal(b.last.why, "end");
 });
 test("gate and side lanes are 4; gate is 6 on the day", () => {
 	const v = towards(HALF_W + 0.1, 0.8, (GATE.z0 + GATE.z1) / 2, 0.4);
@@ -140,10 +143,10 @@ test("run out: between the wickets when the stumps are broken", () => {
 test("behind the wicket: no runs", () => { const g = hit([ 1, 1, 6 ], { from: [ 0.5, 0.5, -0.5 ], field: AWAY }); done(g); assert.equal(g.last.why, "behind"); assert.equal(g.runs, 0); });
 test("passing scooter stops play, and the ball is bowled again from the start", () => {
 	const g = new Game({ seed: 4 });
-	until(g, x => x.phase === "runup"); g.trafficAt = 0.4;
+	until(g, x => x.phase === "runup"); g.trafficAt = 0.4; g.trafficKind = "scooter";
 	until(g, x => x.phase === "traffic"); assert.ok(seen(g, "traffic"));
 	until(g, x => x.phase === "flight"); assert.equal(g.balls, 0); assert.equal(g.traffic, null);
-	let far = true; const h = new Game({ seed: 4 }); until(h, x => x.phase === "runup"); h.trafficAt = 0.4; until(h, x => x.phase === "traffic");
+	let far = true; const h = new Game({ seed: 4 }); until(h, x => x.phase === "runup"); h.trafficAt = 0.4; h.trafficKind = "scooter"; until(h, x => x.phase === "traffic");
 	until(h, x => { if (x.traffic && x.traffic.t > 1.2) { for (const f of x.fielders) { if (Math.abs(f.x - 1.2) < 0.7 && f.z < -12) { far = false; } } } return x.phase !== "traffic"; });
 	assert.ok(far, "a child stood in front of the scooter");
 });
@@ -152,7 +155,7 @@ test("dog takes the ball: two extra runs", () => {
 	assert.equal(g.last.why, "dog"); assert.equal(g.runs, 2);
 });
 test("aunty keeps a ball that lands on her balcony", () => { const g = hit([ 0, -1, 0 ], { from: [ -4, 4.6, -17 ], field: AWAY }); done(g); assert.equal(g.last.why, "aunty"); });
-test("last ball counts double on the day", () => { const g = hit([ 0.5, -1, -28 ], { field: AWAY, today: "lastDouble", setup: x => { x.balls = x.chase.balls - 1; } }); done(g); assert.equal(g.runs, 8); assert.ok(g.last.doubled); });
+test("last ball counts double on the day", () => { const g = hit([ 0.5, -1, -28 ], { field: AWAY, skill: 0.1, today: "lastDouble", setup: x => { x.balls = x.chase.balls - 1; } }); done(g); assert.equal(g.runs, 8); assert.ok(g.last.doubled); });
 test("win and lose", () => {
 	const a = hit(towards(2, 5, -32, 1.15), { field: AWAY, setup: x => { x.runs = x.chase.target - 6; } }); until(a, x => x.phase === "over"); assert.equal(a.result, "won"); assert.ok(a.stars() >= 1);
 	const b = hit([ 0, 0, -0.5 ], { setup: x => { x.balls = x.chase.balls - 1; } }); until(b, x => x.phase === "over"); assert.equal(b.result, "lost"); assert.equal(b.stars(), 0);
@@ -199,5 +202,79 @@ test("results are saved, best kept, damaged data ignored", () => {
 	assert.ok(record(d, { chase: 0, runs: 31, balls: 20 })); save(d, box);
 	const e = load(box); assert.equal(e.stars[1], 2); assert.equal(e.best[1], 6); assert.equal(e.endless.runs, 31); assert.ok(unlocked(e, 2) && !unlocked(e, 3));
 	m.set("gully-cricket-v1", "{broken"); assert.deepEqual(load(box), fresh()); assert.equal(Object.keys(SHOTS).length, 5);
+});
+// ---- version 2 ----
+test("version 1 feel is pinned: timing windows, ball speeds, run-ups, batting camera, pace of play", () => {
+	assert.deepEqual([ SWING, PERFECT, GOOD, POOR, MISS ], [ 0.13, 0.03, 0.065, 0.105, 0.14 ]);
+	const speeds = { fast: { stock: 16.4, short: 16.8, yorker: 17, slower: 12, wideOff: 16 }, spin: { stock: 10.6, other: 10.4, flight: 8.4, quick: 13.4, wideOff: 10.6 }, mystery: { stock: 12.4, moon: 7, grubber: 13.4, zigzag: 11.4, bounceBall: 11.2 } };
+	for (const [ k, list ] of Object.entries(speeds)) { for (const [ b, v ] of Object.entries(list)) { assert.equal(BOWLERS[k].balls[b].speed, v, `${k} ${b}`); } }
+	assert.deepEqual([ "fast", "spin", "mystery" ].map(k => [ BOWLERS[k].runup, BOWLERS[k].from, BOWLERS[k].height ]), [ [ 1.75, -23.5, 2.1 ], [ 1.3, -17.6, 2.05 ], [ 1.5, -19, 1.55 ] ]);
+	assert.deepEqual(CHASES.map(c => c.pace), [ 0.96, 0.94, 0.98, 1, 1.02, 1.03, 1.05, 1.08 ]);
+	assert.match(readFileSync(new URL("../js/view/director.js", import.meta.url), "utf8"), /const BAT = \{ p: \[ 0\.66, 2\.5, 4\.6 \], l: \[ 0\.1, 0\.62, -8 \], f: 36 \};/);
+	const g = new Game({ seed: 3 }); assert.equal(g.readyFor, 2.4); g.nextBall(); assert.equal(g.readyFor, 1.35);
+	// The swing is judged the same way whatever bat you hold and wherever you play.
+	const f = buildFlight({ kind: "fast", x: 0, height: 2, speed: 15, swing: 0, turn: 0, e: 0.62, line: 0, len: 2.4 }), at = fitFor(f, "drive").at.t - SWING;
+	for (const e of [ -0.13, -0.06, 0, 0.04, 0.1, 0.139, 0.141 ]) { const want = resolveShot(makeRng(1), f, "drive", at + e); for (const b of Object.values(BATS)) { const r = resolveShot(makeRng(1), f, "drive", at + e, { bat: b, gap: 5 }); assert.deepEqual([ r.label, r.tq, !!r.miss ], [ want.label, want.tq, !!want.miss ]); } }
+});
+test("new balls stay near the version 1 speeds", () => { for (const B of Object.values(BOWLERS)) { for (const b of Object.values(B.balls)) { assert.ok(b.speed >= 7 && b.speed <= 17); } } });
+test("every shot has a ball it is right for and a ball it is wrong for", () => {
+	const fits = {}; for (const s of Object.keys(SHOTS)) { fits[s] = []; }
+	for (const [ k, B ] of Object.entries(BOWLERS)) { for (const [ type, b ] of Object.entries(B.balls)) { const f = buildFlight({ kind: k, type, x: B.x, height: B.height, ...b }), best = bestShot(f).shot; for (const s of Object.keys(SHOTS)) { fits[s].push({ v: fitFor(f, s).fit, best: best === s }); } } }
+	for (const [ s, l ] of Object.entries(fits)) { assert.ok(l.some(x => x.best && x.v > 0.75), `${s} is never the best shot`); assert.ok(l.filter(x => x.v < 0.35).length >= 3, `${s} works on nearly everything`); }
+});
+test("a drive on time looks for the gap", () => {
+	const f = buildFlight({ kind: "fast", x: 0, height: 2, speed: 15, swing: 0, turn: 0, e: 0.62, line: 0, len: 2.4 }), at = fitFor(f, "drive").at.t - SWING;
+	const mean = (gap, e) => { const rng = makeRng(4); let a = 0; for (let i = 0; i < 60; i++) { a += resolveShot(rng, f, "drive", at + e, { gap }).angle / 60; } return a; };
+	assert.ok(mean(8, 0) - mean(-7, 0) > 12); assert.ok(mean(8, 0.09) - mean(-7, 0.09) < 6, "a late drive must not be steered");
+});
+test("chalk line: past it along the ground is two; in the air or short of it is not", () => {
+	const wall = AWAY.map((_, i) => [ i % 2 ? 3.9 : -3.9, -31 ]);
+	const a = hit([ 0, -0.5, -9.5 ], { field: wall, skill: 0.1 }); done(a); assert.equal(a.runs, 2); assert.ok(a.last.line); assert.ok(seen(a, "line"));
+	const b = hit([ 0, -0.5, -5 ], { field: wall, skill: 0.1 }); done(b); assert.ok(b.ball.z > TWO_LINE); assert.equal(b.runs, 0);
+	const c = hit([ 0, 7, -12 ], { field: wall, skill: 0.1 }); done(c); assert.ok(!seen(c, "line"));
+});
+test("dive: reaches a ball that hands cannot, and then the fielder is down for a moment", () => {
+	let dives = 0, stops = 0;
+	for (let s = 1; s <= 60; s++) { const g = hit([ 0, -0.6, -15 ], { seed: s, field: [ [ 1.2, -9 ] ], skill: 1.05 }); g.fielders[0].cool = 0; done(g); dives += seen(g, "dive"); stops += g.events.some(e => e.type === "stop" && e.dive); assert.ok(!g.last.out); }
+	assert.ok(dives > 20, `dives ${dives}`); assert.ok(stops > 5 && stops < dives, `stops ${stops} of ${dives}`);
+});
+test("roof: sometimes the ball rolls back down and play goes on", () => {
+	const v = towards(-6.5, 7, -17, 1.2), g = hit(v, { field: AWAY, setup: x => { x.roofBall = true; } }); done(g);
+	assert.ok(seen(g, "roof") && seen(g, "roofDrop")); assert.equal(g.last.out, undefined); assert.ok(HOUSES.length > 3);
+});
+test("cow crossing: play stops, she ends on the other side, the ball is bowled again", () => {
+	const g = new Game({ seed: 4 }), side = g.cow.side;
+	until(g, x => x.phase === "runup"); g.trafficAt = 0.4; g.trafficKind = "cow";
+	until(g, x => x.phase === "traffic"); assert.equal(g.traffic.kind, "cow");
+	until(g, x => x.phase === "flight"); assert.equal(g.balls, 0); assert.notEqual(g.cow.side, side); assert.ok(Math.abs(g.cow.x) > 1.6, `cow stands on the pitch at ${g.cow.x}`);
+});
+test("power cut: only in the evening, lasts one ball, fielders are slower", () => {
+	let cuts = 0;
+	for (let s = 1; s <= 12; s++) { for (const setting of [ "day", "evening" ]) { const g = new Game({ seed: s, endless: true, setting }), bot = makeBot({ seed: s }); while (g.phase !== "over" && g.balls < 14) { g.step(bot(g)); } const n = g.events.filter(e => e.type === "powercut").length, m = g.events.filter(e => e.type === "lightsBack").length; if (setting === "day") { assert.equal(n, 0); } else { cuts += n; assert.ok(n - m <= 1); } } }
+	assert.ok(cuts > 3, `cuts ${cuts}`);
+	const g = new Game({ seed: 1 }), f = g.fielders[0], v = g.speedOf(f); g.dark = true; assert.ok(g.speedOf(f) < v);
+});
+test("puddles: after rain the ball stops in them", () => {
+	const p = PUDDLES[2], from = [ p[0], 0.4, p[1] + 5 ], far = s => { const g = hit([ 0, -1, -9 ], { from, field: AWAY, skill: 0.1, setup: x => { x.place = { ground: { ...x.place.ground, ...(s ? { e: 0.54, keep: 0.92, roll: 1.9, puddles: true } : {}) } }; } }); while (g.phase === "live" && g.t < 1.6) { g.step({}); } return { z: g.ball.z, wet: seen(g, "splash") }; };
+	const wet = far(true), dry = far(false); assert.ok(wet.wet && !dry.wet); assert.ok(wet.z > dry.z + 1, `${wet.z} ${dry.z}`);
+});
+test("first over: six steps, nobody is out, a clean right shot moves on, three tries move on too", () => {
+	const g = new Game({ seed: 5, lesson: true }), seenSteps = [];
+	while (g.phase !== "over" && g.time < 200) {
+		const step = LESSON.steps[g.lesson.step], input = {};
+		if (g.phase === "flight") { if (!seenSteps.includes(step.shot)) { seenSteps.push(step.shot); assert.ok(step.shot === "run" || bestShot(g.flight).shot === step.shot || fitFor(g.flight, step.shot).fit > 0.8, step.shot); } const shot = step.shot === "run" ? "drive" : step.shot; if (!g.swing && g.t >= fitFor(g.flight, shot).at.t - SWING) { input.shot = shot; } }
+		input.run = step.shot === "run" && g.phase === "live" && g.t > 0.1; g.step(input);
+	}
+	assert.equal(g.result, "taught"); assert.equal(seenSteps.length, 6); assert.equal(g.wickets, 0); assert.ok(g.bowled <= 9, `took ${g.bowled} balls`);
+	const idle = new Game({ seed: 5, lesson: true }); until(idle, x => x.phase === "over", undefined, 300); assert.equal(idle.bowled, 18); assert.equal(idle.wickets, 0);
+});
+test("stars open bats, lanes and a bowler, and all of them can be reached", () => {
+	assert.ok(!isOpen({}, "bat", "heavy") && isOpen({}, "bat", "plank") && isOpen({}, "lane", "day")); assert.ok(isOpen({ 1: 3 }, "bat", "heavy"));
+	for (const u of UNLOCKS) { assert.ok(u.at <= 24); } assert.equal(new Set(UNLOCKS.map(u => u.at)).size, UNLOCKS.length);
+});
+test("chases get harder: a middling player wins less often each time", () => {
+	const wins = CHASES.map(c => { let w = 0; for (let i = 0; i < 60; i++) { const g = new Game({ seed: 1000 + i * 17, chase: c.id }), b = makeBot({ seed: 5 + i * 31 }); while (g.phase !== "over") { g.step(b(g)); } w += g.result === "won"; } return w / 60; });
+	// Sixty games is a small sample, so compare halves, not neighbours.
+	const avg = l => l.reduce((a, b) => a + b, 0) / l.length; assert.ok(wins[0] > 0.65, `first ${wins[0]}`); assert.ok(wins[7] < 0.4, `last ${wins[7]}`); assert.ok(avg(wins.slice(0, 3)) > avg(wins.slice(3, 5)) && avg(wins.slice(3, 5)) > avg(wins.slice(5)), wins.map(w => w.toFixed(2)).join(" "));
 });
 console.log(`\n${passed} passed${process.exitCode ? ", with failures" : ""}`);

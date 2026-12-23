@@ -69,6 +69,13 @@ export const WIRES = [
 // Washing on a line: it kills the pace of the ball.
 export const WASHING = { z: -22.8, x0: -3.4, x1: 0.9, y0: 3.75, y1: 4.55, rope: 4.65 };
 
+// The chalk line across the lane. A ball that crosses it along the ground is worth two, run or not.
+export const TWO_LINE = -19;
+
+// Puddles after rain: [ x, z, radius along x, radius along z ]. The pitch itself has dried.
+export const PUDDLES = [ [ -2.5, -8.4, 0.75, 1.1 ], [ 2.7, -11, 0.7, 1 ], [ 1.9, -19.4, 1, 1.3 ], [ -2, -22.6, 1.1, 0.9 ], [ 0.5, -28, 1.3, 0.8 ], [ 3.1, -4.4, 0.5, 0.8 ] ];
+export const inPuddle = (x, z) => PUDDLES.some(p => ((x - p[0]) / p[2]) ** 2 + ((z - p[1]) / p[3]) ** 2 < 1);
+
 const T = 4;   // house depth away from the lane
 export function buildWorld() {
 	const boxes = [];

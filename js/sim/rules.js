@@ -16,8 +16,9 @@ export const HOUSE_RULES = {
 // The card that everybody can read.
 export const RULE_CARD = [
 	[ "End wall", "4 along the ground, 6 on the full." ],
+	[ "The chalk 2 line", "Roll the ball past the line behind the bowler: two runs, even if you stand still." ],
 	[ "Gate or side lane", "4. The number is painted there, nobody can argue." ],
-	[ "Over any roof or wall", "Six AND out. You hit it, you ask for it back." ],
+	[ "Over any roof or wall", "Six AND out. But if it rolls back off the roof, play on." ],
 	[ "Window broken", "Out. Also, run home." ],
 	[ "Catch", "Out. One hand, one bounce is also out if the ball went up first." ],
 	[ "Off the wall, then caught", "Not out." ],

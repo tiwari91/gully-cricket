@@ -1,13 +1,11 @@
 // Flight of a taped tennis ball: gravity, air drag, bounce, roll, and collisions
 // with boxes, wires and washing. All callers use the same small step.
-import { ALLEYS, BALL_R, END_Z, HALF_W, WASHING, WIRES, WINDOWS, inDrain, wireY } from "./layout.js";
+import { ALLEYS, BALL_R, END_Z, HALF_W, WASHING, WIRES, WINDOWS, inDrain, inPuddle, wireY } from "./layout.js";
+import { DRY } from "./settings.js";
 
 export const G = 9.81;
 export const SUB = 1 / 240;
 const DRAG = 0.0105;          // per metre
-const GROUND_E = 0.58;
-const GROUND_KEEP = 0.94;
-const ROLL = 1.5;             // m/s lost each second while rolling
 
 export function windowAt(side, y, z) {
 	return WINDOWS.find(w => w.side === side && z < w.z0 && z > w.z1 && y > w.y0 && y < w.y1) || null;
@@ -15,7 +13,7 @@ export function windowAt(side, y, z) {
 
 // Moves the ball one small step. `hit(kind, data)` is called for each contact.
 export function stepBall(b, boxes, hit) {
-	const dt = SUB, r = BALL_R;
+	const dt = SUB, r = BALL_R, land = b.ground;
 	const pz = b.z;
 	const sp = Math.hypot(b.vx, b.vy, b.vz);
 	const d = Math.max(0, 1 - DRAG * sp * dt);
@@ -29,15 +27,16 @@ export function stepBall(b, boxes, hit) {
 	if (b.y <= r) {
 		if (inDrain(b.x, b.z)) { b.y = -0.2; b.vx = b.vy = b.vz = 0; hit("drain", null); return; }
 		b.y = r;
+		const wet = land.puddles && inPuddle(b.x, b.z);
 		if (b.vy < -0.7) {
 			const v = -b.vy;
-			b.vy = v * GROUND_E; b.vx *= GROUND_KEEP; b.vz *= GROUND_KEEP;
+			b.vy = v * land.e * (wet ? 0.35 : 1); const keep = wet ? 0.5 : land.keep; b.vx *= keep; b.vz *= keep;
 			b.curve = 0;
-			hit("ground", { v });
+			hit("ground", { v, wet });
 			b.top = 0;
 		} else {
 			b.vy = 0; b.rolling = true;
-			const h = Math.hypot(b.vx, b.vz), n = Math.max(0, h - ROLL * dt);
+			const h = Math.hypot(b.vx, b.vz), n = Math.max(0, h - (wet ? 9 : land.roll) * dt);
 			if (h > 0) { b.vx *= n / h; b.vz *= n / h; }
 		}
 	} else if (b.y > r + 0.02) { b.rolling = false; }
@@ -81,7 +80,7 @@ export function stepBall(b, boxes, hit) {
 	}
 }
 
-export const newBall = (x, y, z, vx, vy, vz) => ({ x, y, z, vx, vy, vz, curve: 0, rolling: false, top: y, gone: false });
+export const newBall = (x, y, z, vx, vy, vz) => ({ x, y, z, vx, vy, vz, curve: 0, rolling: false, top: y, gone: false, ground: DRY });
 
 // Runs a copy of the ball forward so the fielders (and the camera) know where it will go.
 export function predict(ball, boxes, touched, secs = 7) {

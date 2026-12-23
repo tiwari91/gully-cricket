@@ -1,6 +1,7 @@
 // Five shots. What happens depends on two things you control:
 // was it the right shot for this ball (fit), and was it on time (timing).
 import { clamp } from "./rng.js";
+import { BATS } from "./settings.js";
 import { flightAt, flightAtZ } from "./bowling.js";
 
 export const SWING = 0.13;       // seconds from the key press to bat meeting ball
@@ -18,10 +19,13 @@ const band = (v, [ lo, hi, soft ]) => {
 	const d = v < lo ? lo - v : v > hi ? v - hi : 0;
 	return Math.exp(-(d * d) / (2 * soft * soft));
 };
-export function fitOf(shot, x, y) { return band(x, SHOTS[shot].x) * band(y, SHOTS[shot].y); }
-export function fitFor(flight, shot) {
+export function fitOf(shot, x, y, reach = 1) {
+	const wide = ([ a, b, s ]) => [ a, b, s * reach ];
+	return band(x, wide(SHOTS[shot].x)) * band(y, wide(SHOTS[shot].y));
+}
+export function fitFor(flight, shot, reach = 1) {
 	const at = flightAtZ(flight, SHOTS[shot].cz);
-	return { at, fit: fitOf(shot, at.x, at.y) };
+	return { at, fit: fitOf(shot, at.x, at.y, reach) };
 }
 export function bestShot(flight) {
 	let best = null;
@@ -41,8 +45,9 @@ export function timingQuality(e) {
 
 // Bat on ball. `press` is the flight time of the key press.
 // Spin gives you a slightly longer look at the ball, so its window is wider.
-export function resolveShot(rng, flight, shot, press) {
-	const S = SHOTS[shot], { at, fit } = fitFor(flight, shot);
+// `gap` is the open angle straight down the lane: a drive that is on time finds it.
+export function resolveShot(rng, flight, shot, press, { bat = BATS.plank, gap = null } = {}) {
+	const S = SHOTS[shot], { at, fit } = fitFor(flight, shot, bat.reach);
 	const ease = clamp(1.32 - 0.02 * flight.plan.speed, 1, 1.18);
 	const e = (press + SWING - at.t) / ease;
 	const out = { shot, e, fit, at, reach: flightAt(flight, press + SWING) };
@@ -60,7 +65,9 @@ export function resolveShot(rng, flight, shot, press) {
 	}
 	// Early drags it to the leg side and up. Late slides it to the off side.
 	const mid = (S.x[0] + S.x[1]) / 2;
-	const angle = S.angle + (e / 0.1) * 24 + (at.x - mid) * S.line + rng.gauss() * (1.6 + (1 - q) * 6);
+	const clean = clamp((out.tq - 0.6) / 0.4, 0, 1) * clamp((fit - 0.4) / 0.4, 0, 1);
+	const base = shot === "drive" && gap !== null ? S.angle + (gap - S.angle) * clean : S.angle;
+	const angle = base + (e / 0.1) * 24 + (at.x - mid) * S.line * (shot === "drive" ? 1 - 0.8 * clean : 1) + rng.gauss() * (1.6 + (1 - q) * 6);
 	const bad = 1 - fit;
 	let el = S.el + bad * 26;
 	if (shot === "loft") {
@@ -69,7 +76,8 @@ export function resolveShot(rng, flight, shot, press) {
 		el += e < 0 ? Math.max(0, -e - PERFECT) / 0.1 * 34 : 0;
 		el += rng.gauss() * (0.8 + (1 - q) * 5);
 	}
-	const v = S.v * (0.3 + 0.7 * q) * rng.range(0.97, 1.03) + (shot === "loft" ? 0 : (flight.plan.speed - 11) * 0.12);
+	el = S.el + (el - S.el) * (el > S.el ? bat.calm : 1);
+	const v = S.v * bat.power * (0.3 + 0.7 * q) * rng.range(0.97, 1.03) + (shot === "loft" ? 0 : (flight.plan.speed - 11) * 0.12);
 	return { ...out, vel: aim(angle, v, clamp(el, -6, 74)), angle, v, el };
 }
 function aim(deg, v, elDeg) {

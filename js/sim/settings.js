@@ -1,0 +1,23 @@
+// When and where you play. The walls stay the same; the ground and the light change.
+export const DRY = { e: 0.58, keep: 0.94, roll: 1.5, puddles: false };
+export const SETTINGS = {
+	day: { name: "Afternoon", text: "Warm sun, dry concrete.", ground: DRY },
+	evening: { name: "Street bulb", text: "Evening. If the power goes, the ball still glows.", ground: DRY, powerCut: true },
+	rain: { name: "After the rain", text: "Puddles stop the ball dead. Shoes are already ruined.", ground: { e: 0.54, keep: 0.92, roll: 1.9, puddles: true } }
+};
+// Bats never change the timing windows. power = speed off the bat, reach = how forgiving line and length are,
+// calm = how much a poor hit stays down (lower is calmer).
+export const BATS = {
+	plank: { name: "The plank", text: "Your own bat. Honest wood.", power: 1, reach: 1, calm: 1, blade: "#e6c48f", grip: "#2d6fb0", mark: "#d8463c" },
+	heavy: { name: "Cousin's heavy bat", text: "Hits harder. Fussy about the right shot.", power: 1.08, reach: 0.85, calm: 1, blade: "#b98a54", grip: "#2a2624", mark: "#f7b32b" },
+	tape: { name: "Taped twice", text: "Poor hits stay low, but it is a little soft.", power: 0.95, reach: 1, calm: 0.6, blade: "#efe6d2", grip: "#c8372d", mark: "#2f8f5b" },
+	long: { name: "Long handle", text: "Reaches balls that others cannot.", power: 0.98, reach: 1.35, calm: 1, blade: "#d9a86c", grip: "#7b4b8e", mark: "#3aa0b8" },
+	gold: { name: "The wedding bat", text: "Painted gold. Nobody asks where it came from.", power: 1.05, reach: 1.1, calm: 0.85, blade: "#f3c53c", grip: "#a3282c", mark: "#a3282c" }
+};
+// What your stars open.
+export const UNLOCKS = [
+	{ at: 3, type: "bat", id: "heavy" }, { at: 6, type: "lane", id: "evening" }, { at: 9, type: "bat", id: "tape" }, { at: 12, type: "lane", id: "rain" },
+	{ at: 15, type: "bowler", id: "didi" }, { at: 18, type: "bat", id: "long" }, { at: 23, type: "bat", id: "gold" }
+];
+export const starCount = stars => Object.values(stars).reduce((a, b) => a + b, 0);
+export function isOpen(stars, type, id) { const u = UNLOCKS.find(x => x.type === type && x.id === id); return !u || starCount(stars) >= u.at; }
