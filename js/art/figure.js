@@ -98,10 +98,14 @@ export function figure(kind, data) {
 			const ua = "uarm" + s, fa = "farm" + s, ha = "hand" + s;
 			swing(bone[ua].quaternion, cq, o.dir, d.subVectors(kn, a)); bone[ua].position.copy(a);
 			swing(bone[fa].quaternion, bone[ua].quaternion, o.dir, d.subVectors(b, kn)); bone[fa].position.copy(kn);
+			let turn = 0;
+			if (q.palm && !hold) { // turn the forearm and hand until the palm looks the way it should
+				u.copy(o.dir).applyQuaternion(bone[fa].quaternion); t1.copy(o.back).negate().applyQuaternion(bone[fa].quaternion); t2.set(q.palm[0] * k, q.palm[1], q.palm[2]); t2.addScaledVector(u, -t2.dot(u));
+				if (t2.lengthSq() > 0.02) { t2.normalize(); turn = cl(Math.atan2(n.crossVectors(t1, t2).dot(u), t1.dot(t2)), -2, 2); bone[fa].quaternion.multiply(q1.setFromAxisAngle(o.dir, turn * 0.5)); }
+			}
 			const hq = bone[ha].quaternion; bone[ha].position.copy(b);
-			if (hold) { handFrame(o, hq); } else { hq.copy(bone[fa].quaternion); const w = q["wrist" + s] ?? q.wrist; if (w) { hq.multiply(q1.setFromAxisAngle(o.curlAxis, w[0])).multiply(q1.setFromAxisAngle(o.dir, k * (w[1] || 0))); } }
-			// Half of the wrist's turn is carried by the forearm bone's end through the skin weights.
-			const curl = hold ? 1 : q["curl" + s] ?? q.curl ?? 0.3, grip = hold ? 1.3 : 1.45;
+			if (hold) { handFrame(o, hq); } else { hq.copy(bone[fa].quaternion); if (turn) { hq.multiply(q1.setFromAxisAngle(o.dir, turn * 0.5)); } }
+			const curl = hold ? 1 : q["curl" + s] ?? q.curl ?? 0.32, grip = hold ? 1.3 : 1.45;
 			q1.copy(hq).multiply(q2.setFromAxisAngle(o.curlAxis, curl * grip)); setB("fing" + s, off("fing" + s, ha, hq, b), q1);
 			const tipAt = off("tip" + s, "fing" + s, q1, bone["fing" + s].position).clone(); q1.multiply(q2.setFromAxisAngle(o.curlAxis, curl * (hold ? 1.45 : 1.7))); setB("tip" + s, tipAt, q1);
 			q1.copy(hq).multiply(q2.setFromAxisAngle(o.thumbAxis, curl * 1.15)).multiply(q2.setFromAxisAngle(o.curlAxis, curl * 0.35)); setB("thumb" + s, off("thumb" + s, ha, hq, b), q1);
@@ -121,5 +125,7 @@ export function figure(kind, data) {
 	// Where a ball sits in the hand.
 	const inHand = S.map(o => rest["hand" + o.s].clone().addScaledVector(o.dir, 0.05 * HAND).addScaledVector(o.back, -0.032).sub(rest["hand" + o.s]));
 	const handPos = (out, side = "R") => { const i = side === "R" ? 0 : 1; return body.localToWorld(out.copy(inHand[i]).multiplyScalar(H).applyQuaternion(bone["hand" + side].quaternion).add(bone["hand" + side].position)); };
-	return { root, body, anchors: { head: bone.head, chest: bone.chest, handR: bone.handR, handL: bone.handL }, height: H, setPose, handPos, setMood, live, get mood() { return mood; }, kind, sculpted: true, bone, face, skin };
+	// The middle of a handle held in the right hand.
+	const gripPos = out => body.localToWorld(out.copy(S[0].grip));
+	return { root, body, gripPos, anchors: { head: bone.head, chest: bone.chest, handR: bone.handR, handL: bone.handL }, height: H, setPose, handPos, setMood, live, get mood() { return mood; }, kind, sculpted: true, bone, face, skin };
 }

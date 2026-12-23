@@ -17,7 +17,7 @@ DEF = dict(kid=True, wide=1.0, belly=0.0, limbs=1.0, top="tee", low="shorts", fe
 CAST = {
 	"batter": dict(stripe=1, skin="#ab7650", hair="#1d1512", shirt="#f6f0e2", trim="#e2572b", shorts="#2f4f86", shoe="#f1efe8", style="messy"),
 	"partner": dict(skin="#9b6644", hair="#17110f", shirt="#7fb04e", trim="#f4efe2", shorts="#5a4636", shoe="#3a6ea5", style="short", low="trouser", wide=.92, limbs=.92, ear=1.25, jaw=.92),
-	"keeper": dict(skin="#a86e48", hair="#1c1411", shirt="#f2c14b", trim="#3f79b5", shorts="#4c6e52", shoe="#efe9dc", style="bowl", wide=1.02, cheek=1.15, glasses="#2b2320"),
+	"keeper": dict(gloves="#5f8f3f", skin="#a86e48", hair="#1c1411", shirt="#f2c14b", trim="#3f79b5", shorts="#4c6e52", shoe="#efe9dc", style="bowl", wide=1.02, cheek=1.15, glasses="#2b2320"),
 	"Pinky": dict(skin="#b97f57", hair="#1c1310", shirt="#ea5f96", trim="#ffffff", shorts="#3b4a6b", shoe="#ffffff", style="pony", top="kurta", hem=.36, low="trouser", wide=.92, limbs=.9, lash=True, jaw=.9, nose=.85, sleeve=.07),
 	"Sonu": dict(skin="#976240", hair="#15100e", shirt="#3aa0b8", trim="#f7f3ea", shorts="#59452f", shoe="#d8463c", style="curly", wide=.88, limbs=.86, jaw=.9, nose=1.15, sleeve=.1, top="vesttee"),
 	"Munni": dict(skin="#ab7149", hair="#1a120f", shirt="#f39a2d", trim="#7b3f8f", shorts="#7b3f8f", shoe="#f7d04a", style="plaits", top="kurta", hem=.29, low="trouser", feet="sandal", wide=.95, limbs=.92, lash=True, cheek=1.2, nose=.8, jaw=.95),
@@ -65,8 +65,8 @@ def build(name, o, say):
 	waist = .9 if fem and be < .5 else 1.0
 	def rows(g=0.0):
 		fl = .8 if vest else 1.0
-		a = [ [ Y(.47), .112 * waist * fl ** .3, .082 * fl ** .3, 0 ], [ Y(.53), .099 * waist * fl ** .4, .075, 0 ], [ Y(.585), .098 * (waist * .5 + .5), .073, 0 ], [ Y(.64), .101, .073, 0 ], [ Y(.685), .100, .070, .002 ], [ Y(.72), .092, .060, .004 ], [ Y(.745), .072, .049, .005 ], [ Y(.772), .046, .040, .004 ] ]
-		h = [ [ hem, .121 * waist ** .5 * fl ** .3, .088, 0 ] ]
+		a = [ [ Y(.47), .112 * waist ** .3 * fl ** .3, .082 * fl ** .3, 0 ], [ Y(.53), .099 * waist * fl ** .4, .075, 0 ], [ Y(.585), .098 * (waist * .5 + .5), .073, 0 ], [ Y(.64), .101, .073, 0 ], [ Y(.685), .100, .070, .002 ], [ Y(.72), .092, .060, .004 ], [ Y(.745), .072, .049, .005 ], [ Y(.772), .046, .040, .004 ] ]
+		h = [ [ hem, .122 * fl ** .3, .088, 0 ] ]
 		if hem < .4: h = [ [ hem, .134 if kurta else .126, .098 if kurta else .092, 0 ], [ .40, .120, .089, 0 ] ]
 		r = np.array(h + a, F); y = r[:, 0]; bulge = np.exp(-((y - Y(.53)) / .075) ** 2) * be
 		r[:, 1] = r[:, 1] * W + bulge * .012 + g; r[:, 2] = r[:, 2] * (W * .5 + .5) + bulge * .022 + g; r[:, 3] = r[:, 3] - bulge * .016
@@ -141,7 +141,8 @@ def build(name, o, say):
 		palm = slab(q, (.0005, .026, 0), (.0185, .024, .0085), .0083); palm = smin(palm, limb(q, (0, -.015, 0), (0, .012, 0), .0140, .0130), .012); palm = smin(palm, ball(q, (.0135, .016, -.004), .0095), .008); f = None
 		for x, l in zip(fx, fl): e = path(q, [ v(x, .044, .0005), v(x * 1.06, .044 + l * .5, -.0005), v(x * 1.04, .044 + l, -.006) ], [ .0056, .0053, .0044 ], .003); f = e if f is None else np.minimum(f, e)
 		t = path(q, [ v(.0125, .012, -.002), v(.0245, .028, -.005), v(.0285, .043, -.0075) ], [ .0078, .0064, .0052 ], .003); return smin(smin(palm, f, .0035), t, .006)
-	hand = lambda p: handl(toh(p)) * F(hs)
+	thick = .0032 if o.get("gloves") else 0
+	hand = lambda p: (handl(toh(p)) - thick) * F(hs)
 	say("hands"); ph = carve(hand, wr + v(-.04, -.115, -.065), wr + v(.115, .045, .05), .0026, 1250)
 	def whand(P):
 		q = toh(P); y = q[:, 1]; th = smooth(q[:, 0] - (y - .02) * .15, .0165, .0215) * smooth(y, .008, .02) * (q[:, 0] > 0); th = th * (1 - smooth(y, .048, .052) * (q[:, 0] < .021)); f = smooth(y, .040, .050) * (1 - th); t2 = smooth(y, .0565, .068); a = smooth((P - sh) @ d, .306, .336); return { "thumbR": th, "tipR": f * t2, "fingR": f * (1 - t2), "handR": (1 - f) * (1 - th) * a + 1e-6, "farmR": (1 - a) * (1 - f) * (1 - th) }
@@ -203,7 +204,7 @@ def build(name, o, say):
 	body.add(pn, lit(pn[0], pn[1], skin, .5), SKIN, wneck(pn[0]))
 	hc = tint(ph[0], skin, [ (wr + d * .046 * hs + b * .006, .012, .7), (wr + d * .08 * hs, .012, .9) ]); hc = hc * (1 - (1 - shade(hand, ph[0], ph[1], (.004, .009, .018), .45)) * smooth((ph[0] - wr) @ d, .0, .02))[:, None]
 	for piece, col, reg, w in [ (pa, lit(pa[0], pa[1], arms_c, .5), SKIN, warm(pa[0])), (ph, hc, SKIN, whand(ph[0])) ] + ([ (pleg, lit(pleg[0], pleg[1], tint(pleg[0], skin, [ (kn + v(0, 0, -.03), .022, 1.3) ]), .5), SKIN, wleg(pleg[0])) ] if pleg else []) + [ (pc_, lit(pc_[0], pc_[1], col, .5), reg, wleg(pc_[0]) if i > 2 else { "footR": 1 - smooth(pc_[0][:, 1], .062, .085) * .7, "shinR": smooth(pc_[0][:, 1], .062, .085) * .7 }) for i, (pc_, col, reg, _) in enumerate(shoes) ]:
-		body.add(piece, col, reg, w); body.add(flip(piece), col, reg, { k_[:-1] + "L": a for k_, a in w.items() })
+		col = (hexc(o["gloves"]) * shade(hand, piece[0], piece[1], (.004, .009, .018), .5)[:, None]) if piece is ph and o.get("gloves") else col; reg = TOP + .2 if piece is ph and o.get("gloves") else reg; body.add(piece, col, reg, w); body.add(flip(piece), col, reg, { k_[:-1] + "L": a for k_, a in w.items() })
 	face(name, o, R, body, skin, say, seed)
 	return R, body
 

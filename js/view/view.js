@@ -1,6 +1,6 @@
 // Turns the state of the simulation into moving figures. It only reads the game; it never changes it.
 import * as THREE from "three";
-import { art, CAST, POSES, SWEET, clueOver, mirror } from "../art/index.js";
+import { art, CAST, POSES, SWEET, clueOver, mirror, stride } from "../art/index.js";
 import { FAR_STUMPS_Z, PROPS } from "../sim/layout.js";
 import { SCOOTER_PATH, onPath } from "../sim/game.js";
 import { SHOTS, SWING } from "../sim/batting.js";
@@ -28,7 +28,7 @@ const LENGTH = { SHORT: "#ff9d5c", GOOD: "#fff6d8", FULL: "#7fe3ff" };
 const PARTY = { fast: "plane", spin: "fist", mystery: "dance", didi: "fist", Pinky: "dance", Sonu: "plane", Munni: "cheer", Tinku: "dance", Montu: "fist", keeper: "cheer" };
 const GLAD = [ "cheer", "plane", "dance", "fist", "batUp" ];
 const MOOD = { cheer: "happy", plane: "happy", dance: "happy", fist: "happy", batUp: "happy", laugh: "happy", ouch: "shocked", appeal: "shocked", argue: "angry", scold: "angry", point: "angry", shrug: "sad" };
-const KEEP = new Set([ "elbow", "floor", "toeR", "toeL" ]);
+const KEEP = new Set([ "elbow", "floor", "toeR", "toeL", "palm", "hold", "free", "reach" ]);
 // Between two poses, so that nobody jumps from one to the next.
 function blend(a, b, u) {
 	const o = { ...b };
@@ -149,12 +149,35 @@ export class View {
 	placePerson(p, f, dt, face) {
 		p.root.visible = true;
 		const sp = Math.hypot(f.vx || 0, f.vz || 0);
-		p.root.position.set(f.x, 0, f.z);
-		p.phase += sp * dt * 2 * Math.PI / (p.height * 1.15);
+		this.walk(p, f.x, f.z, f.vz === 4.2 ? 1 : f.vz === 2.6 && !f.vx ? 0.6 : sp / 3.4);
 		const want = sp > 0.8 && !p.act ? yawTo(f.vx, f.vz) : yawTo(face.x - f.x, face.z - f.z);
 		if (!p.placed) { p.root.rotation.y = want; p.placed = true; }
 		turn(p.root, want, 1 - Math.exp(-dt * 11));
 		return sp;
+	}
+	// Moves someone, and turns their legs by exactly the ground they covered.
+	walk(p, x, z, speed) {
+		const o = p.root.position, d = Math.hypot(x - o.x, z - o.z); o.set(x, 0, z); p.pace = speed;
+		if (d < 0.6) { p.phase += d * 2 * Math.PI / (p.height * stride(speed)); }
+	}
+	// Keeps a foot where it was put down. When the body has moved or turned too far, that foot takes a small step.
+	plant(p, pose, dt) {
+		const F = p.feet || (p.feet = { R: {}, L: {} }), H = p.height, y = p.root.rotation.y, c = Math.cos(y), s = Math.sin(y), o = p.root.position;
+		if (pose.free || pose.roll || pose.pitch || (pose.jump || 0) > 0.01) { F.R.at = F.L.at = null; return pose; }
+		const out = { ...pose }, far = (pose.reach || 0.11) * H;
+		for (const k of [ "R", "L" ]) {
+			const f = pose["foot" + k], S = F[k], other = F[k === "R" ? "L" : "R"], toe = pose["toe" + k] ?? (k === "R" ? -0.12 : 0.12);
+			if (f[1] > 0.03) { S.at = null; continue; }
+			const wx = o.x + (f[0] * c + f[2] * s) * H, wz = o.z + (-f[0] * s + f[2] * c) * H, yaw = y + toe;
+			if (!S.at || Math.hypot(S.at[0] - wx, S.at[1] - wz) > 0.75 * H) { S.at = [ wx, wz, yaw ]; S.go = 0; }
+			const off = Math.hypot(S.at[0] - wx, S.at[1] - wz), spin = Math.abs(Math.atan2(Math.sin(yaw - S.at[2]), Math.cos(yaw - S.at[2])));
+			if (!S.go && (off > far || spin > 0.6) && !(other.go > 0 && other.go < 0.6 && off < far * 2.2)) { S.go = 0.001; S.from = [ ...S.at ]; }
+			let lift = 0;
+			if (S.go) { S.go = Math.min(1, S.go + dt / (off > far * 2 ? 0.11 : 0.17)); const u = ease(S.go); S.at = [ lerp(S.from[0], wx, u), lerp(S.from[1], wz, u), S.from[2] + Math.atan2(Math.sin(yaw - S.from[2]), Math.cos(yaw - S.from[2])) * u ]; lift = Math.sin(S.go * Math.PI) * 0.05; if (S.go >= 1) { S.go = 0; } }
+			const dx = (S.at[0] - o.x) / H, dz = (S.at[1] - o.z) / H;
+			out["foot" + k] = [ dx * c - dz * s, f[1] + lift, dx * s + dz * c, (f[3] || 0) - lift * 5 ]; out["toe" + k] = S.at[2] - y;
+		}
+		return out;
 	}
 	actPose(p) {
 		const a = p.act; if (!a) { return null; }
@@ -180,7 +203,7 @@ export class View {
 			const sp = this.placePerson(p, v, dt, live || game.phase === "dead" ? ballAt : home);
 			if (!f.dive && f !== game.holder) { p.lead = null; }
 			let pose = this.actPose(p), src = p.act && pose ? p.act.pose : null;
-			if (src && GLAD.includes(src) && sp > 1.2) { pose = { ...POSES.run(p.phase, 1.1), handR: [ 0.2, 1.05, -0.05 ], handL: [ -0.2, 1.05, -0.05 ], elbow: [ 1, 0, 0 ] }; src = "runup"; }
+			if (src && GLAD.includes(src) && sp > 1.2) { pose = { ...POSES.run(p.phase, p.pace), handR: [ 0.2, 1.05, -0.05 ], handL: [ -0.2, 1.05, -0.05 ], elbow: [ 1, 0, 0 ] }; src = "runup"; }
 			if (f.dive) {
 				// Turn so that the stretch goes the way of the dive, chest towards the batter if possible.
 				const D = f.dive; let y = Math.atan2(-D.dz, D.dx), left = false; const fx = -Math.sin(y), fz = -Math.cos(y); if (fx * (0 - f.x) + fz * (0 - f.z) < 0) { y += Math.PI; left = true; }
@@ -190,9 +213,9 @@ export class View {
 				const P = game.plan, dur = ACTION[P.style] * (P.clue === "jog" ? 1.25 : 1), left = P.runup - game.t, u = 1 - left / dur;
 				p.bowl = { style: P.style, low: P.clue === "low" ? 1 : 0, high: P.clue === "long" ? 1 : 0, dip: P.clue === "shoes" ? 1 : 0 }; src = u > 0 ? "bowl" : "run";
 				p.root.rotation.y = Math.PI;
-				if (u > 0) { pose = POSES.bowl(u, p.bowl); }
+				if (u > 0) { pose = { ...POSES.bowl(u, p.bowl), reach: 0.42 }; }
 				else {
-					pose = clueOver(POSES.run(p.phase, P.speed > 14 ? 1 : 0.6), left > dur ? P.clue : null, t);
+					pose = clueOver(POSES.run(p.phase, p.pace), left > dur ? P.clue : null, t);
 					// Uncle ji turns the ball from hand to hand while he walks in.
 					if (P.style === "spin" && !P.clue) { const k = Math.sin(t * 9); pose.handR = [ 0.07, 0.6 + Math.max(0, k) * 0.07, -0.2 ]; pose.handL = [ -0.07, 0.6 + Math.max(0, -k) * 0.07, -0.2 ]; }
 				}
@@ -202,7 +225,7 @@ export class View {
 			else {
 				const d = Math.hypot(b.x - f.x, b.z - f.z);
 				if (live && b.shown && d < 1.7 && b.y < 2.2 && game.live.chaser === f) { pose = b.y / H > 0.35 && game.live.bounces === 1 && game.rules.oneBounce ? POSES.oneHand(cl(b.y / H, 0.05, 1.12)) : POSES.take(cl(b.y / H, 0.02, 1.12)); }
-				else if (sp > 0.6) { pose = POSES.run(p.phase, sp / 3.4); }
+				else if (sp > 0.6) { pose = POSES.run(p.phase, p.pace); }
 				else if (f.role === "keeper" && waiting) { pose = POSES.squat(t); }
 				else if (waiting || live) { pose = POSES.ready(t + p.off); }
 				else { pose = p.off % 2 < 1 ? POSES.hips(t + p.off) : POSES.stand(t + p.off); }
@@ -215,7 +238,7 @@ export class View {
 	pose(p, pose, src, dt) {
 		if (p.src !== src && p.last && src !== "bowl" && src !== "after") { p.from = p.last; p.mix = 0; } p.src = src;
 		if (p.from) { p.mix += dt / 0.14; if (p.mix >= 1) { p.from = null; } else { pose = blend(p.from, pose, ease(p.mix)); } }
-		p.last = pose; p.setPose(pose);
+		p.last = pose; p.setPose(this.plant(p, pose, dt));
 	}
 	face(p, f, to, dt) { turn(p.root, yawTo(to.x - f.x, to.z - f.z), 1 - Math.exp(-dt * 6)); }
 
@@ -225,19 +248,19 @@ export class View {
 		const run = game.phase === "live" && (R.dir !== 0 || R.runs > 0 || R.atFar) || R.p > 0 || (game.phase === "dead" && R.p > 0);
 		// Partner waits at the bowler's end, on the off side.
 		const pz = lerp(-14.25, -1.2, R.p), px = lerp(1.7, 1.15, Math.min(1, R.p * 3));
-		q.root.position.set(px, 0, pz);
-		if (R.dir) { q.phase += dt * 6.2 * 5.2 / q.height * 0.95; turn(q.root, R.dir > 0 ? Math.PI : 0, 1 - Math.exp(-dt * 16)); } else { turn(q.root, R.p > 0.5 ? 0 : Math.PI, 1 - Math.exp(-dt * 8)); }
-		q.setPose(this.actPose(q) || (R.dir ? POSES.run(q.phase, 1.3) : game.phase === "runup" || game.phase === "flight" ? { ...POSES.stand(t), lean: 0.3, footL: [ -0.08, 0, -0.2 ] } : POSES.stand(t + 3)));
+		this.walk(q, px, pz, R.dir ? 1 : 0.4);
+		if (R.dir) { turn(q.root, R.dir > 0 ? Math.PI : 0, 1 - Math.exp(-dt * 16)); } else { turn(q.root, R.p > 0.5 ? 0 : Math.PI, 1 - Math.exp(-dt * 8)); }
+		const qa = this.actPose(q); this.pose(q, qa || (R.dir ? POSES.run(q.phase, 1) : game.phase === "runup" || game.phase === "flight" ? { ...POSES.stand(t), lean: 0.3, footL: [ -0.08, 0, -0.2 ] } : POSES.stand(t + 3)), qa && q.act ? q.act.pose : R.dir ? "run" : "idle", dt);
 
 		if (run) {
 			const x = lerp(this.bx.x, -0.75, Math.min(1, R.p * 4)), z = lerp(this.bx.z, -14.2, R.p);
-			p.root.position.set(x, 0, z);
-			if (R.dir) { p.phase += dt * 6.2 * 5.2 / H; turn(p.root, R.dir > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 16)); } else { turn(p.root, R.p > 0.5 ? Math.PI : 0, 1 - Math.exp(-dt * 8)); }
+			this.walk(p, x, z, 1);
+			if (R.dir) { turn(p.root, R.dir > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 16)); } else { turn(p.root, R.p > 0.5 ? Math.PI : 0, 1 - Math.exp(-dt * 8)); }
 			const act = this.actPose(p);
-			p.setPose(act || (R.dir ? POSES.run(p.phase, 1.35) : POSES.stand(t)));
+			const yaw = p.root.rotation.y, hold = { dir: [ 0.12, -0.5, -0.85 ], face: [ 0, 0, -1 ] };
+			this.pose(p, act || (R.dir ? { ...POSES.run(p.phase, 1), hold: { R: hold } } : { ...POSES.stand(t), hold: { R: hold } }), act && p.act ? p.act.pose : R.dir ? "run" : "idle", dt);
 			p.root.updateMatrixWorld(true);
-			const h = p.handPos(new V3()), f = new V3(-Math.sin(p.root.rotation.y), 0, -Math.cos(p.root.rotation.y));
-			this.setBat(h, new V3(f.x * 0.75, -0.65, f.z * 0.75), f);
+			this.batInHand(p, act ? [ 0.2, -0.75, -0.5 ] : hold.dir, yaw);
 			this.batIdle = null;
 			return;
 		}
@@ -274,11 +297,16 @@ export class View {
 		if (away.length() > far) { h3.copy(chest).addScaledVector(away.normalize(), far); }
 		const top = h3.clone().addScaledVector(D3, -0.05), bot = h3.clone().addScaledVector(D3, 0.045);
 		const act = (!sw || (game.phase === "dead" && game.t > 0.3 && st > 0.6) || game.phase === "over") && this.actPose(p);
-		if (act) { this.pose(p, act, p.act ? p.act.pose : "act", dt); p.root.updateMatrixWorld(true); const f = new V3(0, 0, -1), down = p.act && (p.act.pose === "argue" || p.act.pose === "shrug"); this.setBat(p.handPos(new V3()), down ? new V3(0.25, -0.9, -0.3) : new V3(0.2, 0.9, -0.2), f); return; }
+		if (act) { const down = p.act && (p.act.pose === "argue" || p.act.pose === "shrug" || p.act.pose === "ouch"), dir = down ? [ 0.25, -0.9, -0.3 ] : [ 0.2, 0.9, -0.2 ]; this.pose(p, { ...act, hold: { R: { dir, face: [ 0, 0, -1 ] } } }, p.act ? p.act.pose : "act", dt); this.batInHand(p, down ? [ 0.25, -0.9, -0.3 ] : [ 0.2, 0.9, -0.2 ], p.root.rotation.y); return; }
 		p.last = null; p.src = null;
 		const ang = sw ? SHOTS[sw.shot].angle * Math.PI / 180 : 0, FA = [ Math.sin(ang), 0.05, -Math.cos(ang) ];
-		p.setPose({ hip: [ 0, hip, 0.01 ], lean, twist, nod, look: sw && fl ? 0.05 : 0, side, handR: W(bot.x, bot.y, bot.z), handL: W(top.x, top.y, top.z), footL: [ 0.02, 0, front ], footR: [ -0.02, 0, 0.12 ], toeL: -1.0, toeR: -1.45, hold: { R: { dir: D3.toArray(), face: FA }, L: { dir: D3.toArray(), face: FA } }, knees: 0.9, elbow: [ 0.7, -0.5, 0.2 ] });
+		p.setPose(this.plant(p, { hip: [ 0, hip, 0.01 ], lean, twist, nod, look: sw && fl ? 0.05 : 0, side, handR: W(bot.x, bot.y, bot.z), handL: W(top.x, top.y, top.z), footL: [ 0.02, 0, front ], footR: [ -0.02, 0, 0.12 ], toeL: -1.0, toeR: -1.45, hold: { R: { dir: D3.toArray(), face: FA }, L: { dir: D3.toArray(), face: FA } }, knees: 0.9, elbow: [ 0.7, -0.5, 0.2 ], reach: 0.09 }, dt));
 		this.setBat(h3, D3, new V3(...FA));
+	}
+	// The bat in the right hand only. dir points from the grip to the toe, in the body's own directions.
+	batInHand(p, dir, yaw) {
+		p.root.updateMatrixWorld(true); const c = Math.cos(yaw), s = Math.sin(yaw), w = (x, y, z) => new V3(x * c + z * s, y, -x * s + z * c);
+		this.setBat(p.gripPos ? p.gripPos(new V3()) : p.handPos(new V3()), w(...dir), w(0, 0, -1));
 	}
 	setBat(pos, d, face) {
 		const y = d.clone().normalize().negate(), z = face.clone().negate(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 1e-4) { z.set(1, 0, 0).addScaledVector(y, -y.x); } z.normalize();
