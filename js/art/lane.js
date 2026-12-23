@@ -62,9 +62,9 @@ function wicketArt(c, x, y, s, colour) {
 const EXTRAS = {
 	L1: (c, w, h, k) => sign(c, w * 0.475, h - 2.15 * k, 150, 74, "#f2ead3", "#a3282c", [ "NO CRICKET", "HERE. -- Aunty" ], -0.03),
 	L2: (c, w, h, k) => { sign(c, w * 0.345, h - 2.5 * k, 190, 84, "#fbf0cf", "#1f5c86", [ "CHAI  Rs 10", "TALK  FREE" ], 0.015); wicketArt(c, w * 0.88, h - 6, 88, "rgba(250,245,230,.85)"); },
-	L3: (c, w, h, k) => { sign(c, w * 0.42, h - 2.4 * k, 170, 70, "#22557c", "#f6e7b8", [ "TUITION: MATHS" ], 0.02); },
+	L3: (c, w, h, k) => { sign(c, w * 0.475, h - 2.4 * k, 156, 66, "#22557c", "#f6e7b8", [ "TUITION: MATHS" ], 0.02); },
 	R1: (c, w, h, k) => sign(c, w * 0.575, h - 2.2 * k, 120, 60, "#d9b13b", "#3a2115", [ "NO PARKING" ], 0.02),
-	R2: (c, w, h, k) => { sign(c, w * 0.262, h - 2.35 * k, 146, 80, "#fbf0cf", "#7a2348", [ "TAILOR", "Ready yesterday" ], -0.02); },
+	R2: (c, w, h, k) => { sign(c, w * 0.297, h - 2.35 * k, 118, 74, "#fbf0cf", "#7a2348", [ "TAILOR", "Ready yesterday" ], -0.02); },
 	R3: (c, w, h, k) => { c.fillStyle = "rgba(252,248,235,.85)"; c.font = `bold 40px ${HAND}`; c.fillText("Raju was OUT", w * 0.41, h - 1.5 * k); }
 };
 

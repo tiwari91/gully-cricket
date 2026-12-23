@@ -67,10 +67,11 @@ def build(name, o, say):
 	waist = .9 if fem and be < .5 else 1.0
 	def rows(g=0.0):
 		fl = .8 if vest else 1.0
-		a = [ [ Y(.47), .112 * waist ** .3 * fl ** .3, .082 * fl ** .3, 0 ], [ Y(.53), .099 * waist * fl ** .4, .075, 0 ], [ Y(.585), .098 * (waist * .5 + .5), .073, 0 ], [ Y(.64), .101, .073, 0 ], [ Y(.685), .100, .070, .002 ], [ Y(.72), .092, .060, .004 ], [ Y(.745), .072, .049, .005 ], [ Y(.772), .046, .040, .004 ] ]
+		a = [ [ Y(.47), .112 * waist ** .3 * fl ** .3, .082 * fl ** .3, 0 ], [ Y(.53), .099 * waist * fl ** .4, .075, 0 ], [ Y(.585), .098 * (waist * .5 + .5), .073, 0 ], [ Y(.64), .101, .073, 0 ], [ Y(.685), .100, .070, .002 ], [ Y(.72), .092, .060, .004 ], [ Y(.745), .074, .052, .005 ], [ Y(.772), .0535, .047, .005 ] ]
 		h = [ [ hem, .122 * fl ** .3, .088, 0 ] ]
 		if hem < .4: h = [ [ hem, .134 if kurta else .126, .098 if kurta else .092, 0 ], [ .40, .120, .089, 0 ] ]
-		r = np.array(h + a, F); y = r[:, 0]; bulge = np.exp(-((y - Y(.53)) / .075) ** 2) * be
+		r = np.array(h + a, F); y = np.unique(np.concatenate([ r[:, 0], np.linspace(max(hem, .36), Y(.68), 12) ])); r = np.stack([ y ] + [ np.interp(y, r[:, 0], r[:, i]) for i in (1, 2, 3) ], 1)      # extra rows, so that a belly is round
+		bulge = np.exp(-((y - Y(.53)) / .075) ** 2) * be
 		r[:, 1] = r[:, 1] * W + bulge * .012 + g; r[:, 2] = r[:, 2] * (W * .5 + .5) + bulge * .022 + g; r[:, 3] = r[:, 3] - bulge * .016
 		return r
 	RT = rows(); RH = rows(-.0125); RH = np.concatenate([ RH[:1] + v(-.08, 0, 0, 0), RH ])
@@ -81,21 +82,21 @@ def build(name, o, say):
 		if vest:
 			t = smax(t, -limb(q, sh + v(.012, .05, 0), sh + v(.02, -.045, 0), .052, .044), .012); t = smax(t, -egg(p, (0, top + .012, -.012), (.052, .062, .09)), .01)
 			return t
-		a = path(q, [ sh - v(.045, .002, 0), sh + v(0, .002, 0), se ], [ .040, .0445 * (L * .5 + .5), .0465 * (L * .6 + .4) ], .01); a = np.maximum(a, (q - sh) @ d - sl); t = smin(t, a, .04)
+		a = path(q, [ sh - v(.045, .002, 0), sh + v(0, .002, 0), se ], [ .031, .0355 * (L * .5 + .5), .0395 * (L * .6 + .4) ], .01); a = np.maximum(a, (q - sh) @ d - sl); t = smin(t, a, .03)
 		return t
 	def folds(p):
 		q = mirror(p); y = p[:, 1]; n1 = noise(p, 16, seed); a = np.arctan2(p[:, 0], -p[:, 2])
-		low_ = np.exp(-((y - Y(.52)) / .05) ** 2) * crease(y * 48 + n1 * 1.6 + a * .7) * .0062
-		hem_ = smooth(y, hem + .09, hem) * crease(a * 4.5 + n1 * 1.5) * (.009 if kurta else .006)
-		pit = np.exp(-(length(q - (sh + v(-.022, -.045, 0))) / .06) ** 2) * crease((q @ v(.7, .7, .15)) * 70 + n1 * 1.4) * .0068
-		t = (q - sh) @ d; arm = smooth(t, .01, .04) * crease(t * 90 + n1 * 1.5 + q[:, 2] * 25) * .0045
+		low_ = np.exp(-((y - Y(.52)) / .05) ** 2) * crease(y * 48 + n1 * 1.6 + a * .7) * .0042
+		hem_ = smooth(y, hem + .09, hem) * crease(a * 4.5 + n1 * 1.5) * (.0042 if kurta else .0022)
+		pit = np.exp(-(length(q - (sh + v(-.022, -.045, 0))) / .06) ** 2) * crease((q @ v(.7, .7, .15)) * 70 + n1 * 1.4) * .0046
+		t = (q - sh) @ d; arm = smooth(t, .01, .04) * crease(t * 90 + n1 * 1.5 + q[:, 2] * 25) * .0020
 		return low_ + hem_ + pit + arm
 	def top_(p):
 		t = torso(p) - folds(p) * (.6 if vest else 1); q = mirror(p); y = p[:, 1]
 		t = smax(t, -smax(loft(p, RH), y - hem - .045, .012), .005); t = np.maximum(t, hem - y)      # open at the bottom
 		if not vest:
-			inn = limb(q, sh + d * (sl - .03), se + d * .05, .0315 * (L * .5 + .5), .0355 * (L * .6 + .4)); t = smax(t, -inn, .005)
-			t = smax(t, -limb(p, (0, top - .012, -.004), (0, top + .07, -.02), .034, .06), .006)
+			inn = limb(q, sh + d * (sl - .03), se + d * .05, .0265 * (L * .5 + .5), .0285 * (L * .6 + .4)); t = smax(t, -inn, .005)
+			t = smax(t, -limb(p, (0, top - .012, -.004), (0, top + .07, -.02), .042, .066), .006)
 		return t
 	say("top"); lo, hi = (-.24, hem - .03, -.16), (.24, top + .04, .16)
 	everything = []
@@ -123,7 +124,8 @@ def build(name, o, say):
 	# ---- skin: arms, legs, neck ----
 	b = v(s, c, 0)
 	def arm(p):      # thin inside the sleeve, so that it never pokes through
-		up = path(p, [ sh, sh + d * .06, el ], [ .036 * L, .0285 * L, .0235 * L ]) if vest else path(p, [ sh + d * .02, sh + d * sl * .6, sh + d * (sl - .004), el ], [ .012, .016, .0268 * L, .0235 * L ]); fo = path(p, [ el, el + d * .045, wr - d * .004 ], [ .0232 * L, .0252 * L, .0158 * (L * .5 + .5) ], .006); return smin(up, fo, .012)
+		up = path(p, [ sh, sh + d * .06, el ], [ .036 * L, .0285 * L, .0235 * L ]) if vest else path(p, [ sh + d * .02, sh + d * sl * .6, sh + d * (sl - .004), el ], [ .012, .016, .0240 * L, .0230 * L ]); fo = path(p, [ el, el + d * .045, wr - d * .004 ], [ .0232 * L, .0252 * L, .0158 * (L * .5 + .5) ], .006); return smin(up, fo, .012)
+	if vest: skin1 = lambda p: smin(neck(p), arm(mirror(p)), .03)
 	say("arms"); pa = carve(arm, (.06, .40, -.07), (.42, .80, .07), .0055, 620); everything.append(lambda p: arm(mirror(p)))
 	def warm(P):
 		t = (P - sh) @ d; e = smooth(t, .135, .195); h = smooth(t, .306, .336); return { "uarmR": 1 - e, "farmR": e * (1 - h), "handR": h }
@@ -132,8 +134,12 @@ def build(name, o, say):
 	def wleg(P): y = P[:, 1]; e = smooth(y, .285, .213); f = smooth(y, .062, .038); return { "thighR": 1 - e, "shinR": e * (1 - f), "footR": f }
 	head = J["head"]; hr = R["headR"]
 	sx_ = sh[0]
-	def neck(p): return smin(limb(p, (0, top - .035, .006), (0, head[1] - hr * .35, .008), .039 if kid else .039, .035 if kid else .036), limb(mirror(p), (.0, top - .02, .006), (sx_ - .010, sh[1] - .003, .001) if vest else (.066, top - .042, .008), .034, .0372 if vest else .020), .03)
-	pn = carve(neck, (-.15, top - .09, -.06), (.15, head[1], .07), .006, 560 if vest else 260)
+	def neck(p): return smin(limb(p, (0, top - .035, .006), (0, head[1] - hr * .35, .008), .0465 if kid else .044, .043 if kid else .041), limb(mirror(p), (.0, top - .02, .006), (sx_ - .010, sh[1] - .003, .001) if vest else (.066, top - .042, .008), .034, .0372 if vest else .020), .03)
+	pn = carve(neck, (-.15, top - .09, -.06), (.15, head[1], .07), .006, 260) if not vest else carve(skin1, (-.42, .40, -.07), (.42, head[1], .07), .0055, 2100)
+	def wskin(P):
+		q = mirror(P); w = warm(q); a = smooth((q - sh) @ d, -.035, .030) * smooth(q[:, 0], sx_ - .045, sx_ - .005); n_ = wneck(P); o_ = { k_: a_ * (1 - a) for k_, a_ in n_.items() }
+		for k_, a_ in w.items(): o_[k_] = a_ * a * (P[:, 0] > 0); o_[k_[:-1] + "L"] = a_ * a * (P[:, 0] <= 0)
+		return o_
 	def wneck(P): h = smooth(P[:, 1], top + .005, top + .05); return { "chest": 1 - h, "head": h }
 	# ---- hands ----
 	hs = R["hand"] * (L * .4 + .6) * 1.06; Mh = np.stack([ v(0, 0, -1), d, b ])      # rows: thumb side, fingers, back of the hand
@@ -194,8 +200,8 @@ def build(name, o, say):
 	ct = cloth(pc[0], shirt)
 	body.add(pc, lit(pc[0], pc[1], ct), TOP, wtop(pc[0])); body.add(pl, lit(pl[0], pl[1], cloth(pl[0], low)), LOW, wlow(pl[0]))
 	if not vest:
-		def collar(p): e = ring(p, (0, top - .003, -.003), .0415, .0062, 1, 1.0, .95); q = p[:, 2] * .35; return ring(p + np.stack([ 0 * q, -q * .55, 0 * q ], 1), (0, top - .004, -.003), .0425, .0060, 1, 1.0, .94)
-		body.add(carve(collar, (-.06, top - .05, -.06), (.06, top + .04, .06), .0038, 460), hexc(o["collar"]) if o["collar"] else trim, TOP, { "chest": 1 })
+		def collar(p): e = ring(p, (0, top - .003, -.001), .0490, .0060, 1, 1.0, .95); q = p[:, 2] * .35; return ring(p + np.stack([ 0 * q, -q * .55, 0 * q ], 1), (0, top - .004, -.001), .0498, .0058, 1, 1.0, .94)
+		body.add(carve(collar, (-.068, top - .05, -.068), (.068, top + .04, .068), .0038, 460), hexc(o["collar"]) if o["collar"] else trim, TOP, { "chest": 1 })
 	if o["low"] == "trouser" and vest:      # belt
 		def belt(p): return smax(np.abs(low_(p, True) - .001) - .003, np.abs(p[:, 1] - .492) - .008, .002)
 		body.add(carve(belt, (-.15, .47, -.13), (.15, .51, .13), .0036, 500), hexc("#3a251a"), SHOE, { "pelvis": 1 })
@@ -203,9 +209,9 @@ def build(name, o, say):
 		def scarf(p):
 			t = torso(p) - folds(p) - .0065; a = smax(np.abs(t) - .005, np.abs(p[:, 0] * .55 + p[:, 1] - top + .055 + .05 * (p[:, 2] > 0)) - .034 - .006 * np.sin(p[:, 0] * 60), .004); return smax(a, .43 - p[:, 1], .004)
 		sc = carve(lambda p: scarf(p) - .0022 * crease((p @ v(.5, 1, 0)) * 110), (-.27, .4, -.17), (.27, top + .07, .17), .005, 1700); w = wtop(sc[0]); body.add(sc, lit(sc[0], sc[1], cloth(sc[0], hexc(o["scarf"])), .4), LOW, w)
-	body.add(pn, lit(pn[0], pn[1], skin, .5), SKIN, wneck(pn[0]))
+	body.add(pn, lit(pn[0], pn[1], skin, .5), SKIN, wskin(pn[0]) if vest else wneck(pn[0]))
 	hc = tint(ph[0], skin, [ (wr + d * .046 * hs + b * .006, .012, .7), (wr + d * .08 * hs, .012, .9) ]); hc = hc * (1 - (1 - shade(hand, ph[0], ph[1], (.004, .009, .018), .45)) * smooth((ph[0] - wr) @ d, .0, .02))[:, None]
-	for piece, col, reg, w in [ (pa, lit(pa[0], pa[1], arms_c, .5), SKIN, warm(pa[0])), (ph, hc, SKIN, whand(ph[0])) ] + ([ (pleg, lit(pleg[0], pleg[1], tint(pleg[0], skin, [ (kn + v(0, 0, -.03), .022, 1.3) ]), .5), SKIN, wleg(pleg[0])) ] if pleg else []) + [ (pc_, lit(pc_[0], pc_[1], col, .5), reg, wleg(pc_[0]) if i > 2 else { "footR": 1 - smooth(pc_[0][:, 1], .062, .085) * .7, "shinR": smooth(pc_[0][:, 1], .062, .085) * .7 }) for i, (pc_, col, reg, _) in enumerate(shoes) ]:
+	for piece, col, reg, w in ([] if vest else [ (pa, lit(pa[0], pa[1], arms_c, .5), SKIN, warm(pa[0])) ]) + [ (ph, hc, SKIN, whand(ph[0])) ] + ([ (pleg, lit(pleg[0], pleg[1], tint(pleg[0], skin, [ (kn + v(0, 0, -.03), .022, 1.3) ]), .5), SKIN, wleg(pleg[0])) ] if pleg else []) + [ (pc_, lit(pc_[0], pc_[1], col, .5), reg, wleg(pc_[0]) if i > 2 else { "footR": 1 - smooth(pc_[0][:, 1], .062, .085) * .7, "shinR": smooth(pc_[0][:, 1], .062, .085) * .7 }) for i, (pc_, col, reg, _) in enumerate(shoes) ]:
 		col = (hexc(o["gloves"]) * shade(hand, piece[0], piece[1], (.004, .009, .018), .5)[:, None]) if piece is ph and o.get("gloves") else col; reg = TOP + .2 if piece is ph and o.get("gloves") else reg; body.add(piece, col, reg, w); body.add(flip(piece), col, reg, { k_[:-1] + "L": a for k_, a in w.items() })
 	face(name, o, R, body, skin, say, seed)
 	return R, body
@@ -365,8 +371,18 @@ def hair(o, f, col, seed):
 			make(bun, 600, .05, None, HAIR, ((-.6, -.2, .6), (.6, 1.0, 1.7))); make(lambda p: np.min(np.stack([ ball(p, (np.cos(a) * .44, .42 + np.sin(a) * .42, 1.0), .075) for a in np.linspace(0, 6.28, 13) ]), 0), 700, .034, hexc("#fff6e6"), TOP, ((-.6, -.2, .7), (.6, 1.0, 1.3)))
 			make(lambda p: ball(p, (0, .30, -.965), .048), 80, .02, hexc("#b3202a"), TOP, ((-.1, .15, -1.1), (.1, .4, -.85)))
 	elif st == "uncle":
-		def fn(p): t = smax(scalp(p, .07), np.abs(p[:, 1] + .02 - .12 * p[:, 2]) - .36, .08); return smax(t, -(p[:, 2] + .16), .08) + strands(p, (0, 1, .2), .014, 26)
-		make(fn, 900, .046)
+		# Short, combed down and back. It is thickest low on the sides and fades out towards the bald top, the forehead and the nape.
+		skull = lambda p: f(p, False)
+		def fade(p):
+			x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; n_ = noise(p, 5, seed); up = .46 + .16 * smooth(z, .45, .95) * (1 - .55 * smooth(x, .0, .45)) + .07 * n_; dn = np.interp(z, [ -.5, -.12, .02, .12, .34, .9 ], [ -.30, -.34, -.30, .02, -.42, -.74 ]) + .16 * smooth(x, .30, .62) * smooth(z, .3, .6) + .05 * n_
+			fr = np.interp(y, [ -.4, -.05, .15, .45 ], [ -.20, -.22, -.12, .22 ]) + .03 * n_
+			return smooth(y, up + .12, up - .26) * smooth(y, dn - .06, dn + .24) * smooth(z, fr - .05, fr + .12)
+		def comb(p):
+			a = np.arctan2(p[:, 0], p[:, 2] + .2); q = a * 27 + p[:, 1] * 4.5 * np.sign(p[:, 0]) + 2.6 * noise(p, 5, seed + 1); return np.sin(q) * .6 + np.sin(q * 2.3 + 1.1) * .4
+		def fn(p):
+			k = fade(p); q = p.copy(); q[:, 0] = np.abs(q[:, 0]); t = skull(p) - (-.035 + k * (.088 + .015 * comb(p))); return smax(t, -egg(q, (1.02, -.06, .08), (.20, .27, .20), rot(0, -.35, .12)), .05)
+		tone = lambda P: (.93 + .20 * comb(P) + .10 * noise(P, 12, 4))[:, None]
+		pc = carve(fn, *box, .032, 3600); k = np.clip(fade(pc[0]) * 1.7 - .25, 0, 1)[:, None]; sk = hexc(o["skin"]) * .86; out.append((pc, shadec(pc) * tone(pc[0]) * k + sk * (1 - k), HAIR))
 	elif st in ("cap", "capback"):
 		capc = hexc(o["trim"]); fr = -1 if st == "cap" else 1
 		make(lambda p: smax(cap(p, .05), p[:, 1] - .45, .05) + strands(p, (1, 0, .3)), 800, .046)

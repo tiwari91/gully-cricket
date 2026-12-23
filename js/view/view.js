@@ -8,19 +8,12 @@ import { flightAtZ, lengthName } from "../sim/bowling.js";
 import { Bits, Trail } from "./scene.js";
 import { Director } from "./director.js";
 import { Replay } from "./replay.js";
+import { plant } from "./feet.js";
+import { FOLLOW, backswing, contact, swingAt } from "./swing.js";
 
 const V3 = THREE.Vector3, lerp = (a, b, u) => a + (b - a) * u, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = u => u * u * (3 - 2 * u);
 const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 function turn(o, want, k) { let d = want - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * k; }
-
-// Where the hands and blade are at the top of the backswing, at contact, and after it. Blade directions point from grip to toe.
-const SWINGS = {
-	drive: { d: [ 0.05, -1, -0.16 ], end: { h: [ 0.12, 1.22, -0.5 ], d: [ -0.35, 0.75, -0.55 ] } },
-	loft: { d: [ 0.05, -0.93, -0.42 ], end: { h: [ 0.0, 1.42, -0.12 ], d: [ -0.45, 0.35, 0.82 ] } },
-	cut: { d: [ 0.94, -0.16, -0.28 ], end: { h: [ 0.42, 1.02, -0.42 ], d: [ 0.1, 0.5, -0.86 ] } },
-	pull: { d: [ 0.9, -0.1, -0.42 ], end: { h: [ -0.08, 1.12, -0.36 ], d: [ -0.86, 0.3, 0.3 ] } },
-	flick: { d: [ 0.12, -0.97, -0.12 ], end: { h: [ 0.02, 0.98, -0.42 ], d: [ -0.75, 0.25, -0.6 ] } }
-};
 
 // Seconds from the last stride to the ball leaving the hand, for each action.
 const ACTION = { fast: 0.62, left: 0.6, spin: 0.55, chuck: 0.5, lob: 0.6 };
@@ -165,25 +158,7 @@ export class View {
 		const o = p.root.position, d = Math.hypot(x - o.x, z - o.z); o.set(x, 0, z); p.pace = speed;
 		if (d < 0.6) { p.phase += d * 2 * Math.PI / (p.height * stride(speed)); }
 	}
-	// Keeps a foot where it was put down. When the body has moved or turned too far, that foot takes a small step.
-	plant(p, pose, dt) {
-		const F = p.feet || (p.feet = { R: {}, L: {} }), H = p.height, y = p.root.rotation.y, c = Math.cos(y), s = Math.sin(y), o = p.root.position;
-		if (pose.free || pose.roll || pose.pitch || (pose.jump || 0) > 0.01) { F.R.at = F.L.at = null; return pose; }
-		const out = { ...pose }, far = (pose.reach || 0.11) * H;
-		for (const k of [ "R", "L" ]) {
-			const f = pose["foot" + k], S = F[k], other = F[k === "R" ? "L" : "R"], toe = pose["toe" + k] ?? (k === "R" ? -0.12 : 0.12);
-			if (f[1] > 0.03) { S.at = null; continue; }
-			const wx = o.x + (f[0] * c + f[2] * s) * H, wz = o.z + (-f[0] * s + f[2] * c) * H, yaw = y + toe;
-			if (!S.at || Math.hypot(S.at[0] - wx, S.at[1] - wz) > 0.75 * H) { S.at = [ wx, wz, yaw ]; S.go = 0; }
-			const off = Math.hypot(S.at[0] - wx, S.at[1] - wz), spin = Math.abs(Math.atan2(Math.sin(yaw - S.at[2]), Math.cos(yaw - S.at[2])));
-			if (!S.go && (off > far || spin > 0.6) && !(other.go > 0 && other.go < 0.6 && off < far * 2.2)) { S.go = 0.001; S.from = [ ...S.at ]; }
-			let lift = 0;
-			if (S.go) { S.go = Math.min(1, S.go + dt / (off > far * 2 ? 0.11 : 0.17)); const u = ease(S.go); S.at = [ lerp(S.from[0], wx, u), lerp(S.from[1], wz, u), S.from[2] + Math.atan2(Math.sin(yaw - S.from[2]), Math.cos(yaw - S.from[2])) * u ]; lift = Math.sin(S.go * Math.PI) * 0.05; if (S.go >= 1) { S.go = 0; } }
-			const dx = (S.at[0] - o.x) / H, dz = (S.at[1] - o.z) / H;
-			out["foot" + k] = [ dx * c - dz * s, f[1] + lift, dx * s + dz * c, (f[3] || 0) - lift * 5 ]; out["toe" + k] = S.at[2] - y;
-		}
-		return out;
-	}
+	plant(p, pose, dt) { const o = p.root.position; return plant(p, pose, { x: o.x, z: o.z, yaw: p.root.rotation.y }, dt); }
 	actPose(p) {
 		const a = p.act; if (!a) { return null; }
 		const u = (this.t - a.t0) / a.dur;
@@ -274,38 +249,36 @@ export class View {
 		const sw = game.swing, fl = game.phase === "flight" || (sw && (game.phase === "live" || game.phase === "dead"));
 		const st = sw ? (game.phase === "flight" ? game.t - sw.press : this.swingClock = (this.swingClock || SWING) + dt) : null;
 		if (sw && game.phase === "flight") { this.swingClock = st; }
-		let want = { x: -0.5, z: -0.85 };
-		let c = null;
-		if (sw) { const at = sw.res.reach || sw.res.at; c = { x: at.x, y: Math.max(0.05, at.y), z: cl(at.z, -2, 0.1) }; const S = SHOTS[sw.shot]; if (sw.res.miss) { c = { x: sw.res.at.x + 0.1, y: Math.max(0.08, sw.res.at.y), z: S.cz }; } want = { x: c.x - (sw.shot === "cut" || sw.shot === "pull" ? 0.72 : 0.46), z: Math.min(-0.8, c.z) + (sw.shot === "cut" || sw.shot === "pull" ? 0.22 : 0.34) }; }
+		let want = { x: -0.5, z: -0.85 }, hit = null;
+		if (sw) {
+			const at = sw.res.reach || sw.res.at, c = sw.res.miss ? { x: sw.res.at.x + 0.1, y: Math.max(0.08, sw.res.at.y), z: SHOTS[sw.shot].cz } : { x: at.x, y: Math.max(0.05, at.y), z: cl(at.z, -2, 0.1) };
+			hit = contact(sw.shot, c, H, SWEET); want = { x: hit.stand.x, z: Math.min(-0.46, hit.stand.z) };
+		}
 		else if (game.phase === "flight" && game.t > game.flight.bounce.t * 0.6) { const a = flightAtZ(game.flight, -1); want = { x: cl(a.x, -0.7, 0.7) - 0.5, z: -0.85 }; }
+		want.x = cl(want.x, -1.35, 0.35);
 		const k = 1 - Math.exp(-dt * (sw ? 26 : 7));
-		this.bx.x += (cl(want.x, -1.35, 0.35) - this.bx.x) * k; this.bx.z += (want.z - this.bx.z) * k;
+		this.bx.x += (want.x - this.bx.x) * k; this.bx.z += (want.z - this.bx.z) * k;
 		p.root.position.set(this.bx.x, 0, this.bx.z);
 		const W = (x, y, z) => [ (x - this.bx.x) / H, y / H, (z - this.bx.z) / H ];
 		const lift = game.phase === "runup" ? cl((game.t - game.plan.runup + 0.45) / 0.45) * 0.55 : game.phase === "flight" ? 0.55 + 0.45 * cl(game.t / 0.3) : 0;
 		const tap = game.phase === "runup" || game.phase === "ready" ? Math.max(0, Math.sin(t * 5.5)) * 0.03 : 0;
-		// Three key moments for hands (h) and blade (d).
-		const rest = { h: [ this.bx.x + 0.3, 0.6 + tap, this.bx.z - 0.02 ], d: [ 0.18, -1, -0.12 ] }, back = { h: [ this.bx.x + 0.24, 0.92, this.bx.z + 0.24 ], d: [ 0.25, 0.8, 0.62 ] };
+		const rest = { h: [ this.bx.x + 0.3, 0.6 + tap, this.bx.z - 0.02 ], d: [ 0.18, -1, -0.12 ] }, back = backswing(this.bx, H);
 		const L3 = (a, b2, u) => a.map((v, i) => lerp(v, b2[i], u));
-		let h = L3(rest.h, back.h, ease(lift)), d = L3(rest.d, back.d, ease(lift)), lean = 0.32, twist = -1.25, nod = 0.1, front = -0.17, hip = 0.455, side = 0;
+		let h = L3(rest.h, back.h, ease(lift)), d = L3(rest.d, back.d, ease(lift)), lean = 0.32, twist = -1.25, nod = 0.1, front = -0.17, hip = 0.455;
 		if (sw) {
-			const S = SWINGS[sw.shot], dl = Math.hypot(...S.d), cd = S.d.map(v => v / dl), ch = [ c.x - cd[0] * SWEET, c.y - cd[1] * SWEET, c.z - cd[2] * SWEET ];
-			const end = { h: [ this.bx.x + 0.28 + S.end.h[0], S.end.h[1], this.bx.z + S.end.h[2] ], d: S.end.d };
-			const a = cl(st / SWING), z = cl((st - SWING) / 0.24), i = a * a;
-			if (st < SWING) { h = L3(back.h, ch, i); d = L3(back.d, cd, i); h[2] += Math.sin(a * Math.PI) * 0.1; }
-			else { const o = 1 - (1 - z) * (1 - z); h = L3(ch, end.h, o); d = L3(cd, end.d, o); if (sw.shot === "drive" || sw.shot === "loft" || sw.shot === "flick") { d[2] -= Math.sin(z * Math.PI) * 1.1; } if (sw.shot === "pull") { d[2] -= Math.sin(z * Math.PI) * 1.0; } }
-			const low = cl((0.55 - c.y) / 0.5) * (1 - z * 0.6);
-			hip = 0.455 - low * 0.075; lean = 0.3 + low * 0.35 - (sw.shot === "loft" ? z * 0.35 : 0); twist = -1.25 + (sw.shot === "cut" ? -0.1 : 0.95) * ease(cl(st / 0.3)); front = sw.shot === "cut" || sw.shot === "pull" ? -0.14 : -0.27; nod = 0.18 - z * 0.3;
+			({ h, d } = swingAt(sw.shot, st, SWING, hit, want, H));
+			const z = cl((st - SWING) / FOLLOW), cross = sw.shot === "cut" || sw.shot === "pull", low = cl((0.55 - hit.h[1] + 0.25) / 0.4) * (1 - z * 0.6);
+			hip = 0.45 - low * 0.05; lean = 0.24 + low * 0.3 - (sw.shot === "loft" ? z * 0.3 : z * 0.12); twist = -1.25 + (sw.shot === "cut" ? 0.55 : 1.05) * ease(cl(st / 0.42)); front = cross ? -0.14 : -0.24; nod = 0.18 - z * 0.3;
 		}
 		// Keep the grip within reach of the arms, however wild the ball.
-		const D3 = new V3(...d).normalize(), h3 = new V3(...h), chest = new V3(this.bx.x + 0.1, H * 0.7, this.bx.z - 0.03), away = h3.clone().sub(chest), far = H * 0.4;
+		const D3 = new V3(...d).normalize(), h3 = new V3(...h), chest = new V3(this.bx.x + 0.1, H * 0.7, this.bx.z - 0.03), away = h3.clone().sub(chest), far = H * 0.42;
 		if (away.length() > far) { h3.copy(chest).addScaledVector(away.normalize(), far); }
 		const top = h3.clone().addScaledVector(D3, -0.05), bot = h3.clone().addScaledVector(D3, 0.045);
 		const act = (!sw || (game.phase === "dead" && game.t > 0.3 && st > 0.6) || game.phase === "over") && this.actPose(p);
 		if (act) { const down = p.act && (p.act.pose === "argue" || p.act.pose === "shrug" || p.act.pose === "ouch"), dir = down ? [ 0.25, -0.9, -0.3 ] : [ 0.2, 0.9, -0.2 ]; this.pose(p, { ...act, hold: { R: { dir, face: [ 0, 0, -1 ] } } }, p.act ? p.act.pose : "act", dt); this.batInHand(p, down ? [ 0.25, -0.9, -0.3 ] : [ 0.2, 0.9, -0.2 ], p.root.rotation.y); return; }
 		p.last = null; p.src = null;
 		const ang = sw ? SHOTS[sw.shot].angle * Math.PI / 180 : 0, FA = [ Math.sin(ang), 0.05, -Math.cos(ang) ];
-		p.setPose(this.plant(p, { hip: [ 0, hip, 0.01 ], lean, twist, nod, look: sw && fl ? 0.05 : 0, side, handR: W(bot.x, bot.y, bot.z), handL: W(top.x, top.y, top.z), footL: [ 0.02, 0, front ], footR: [ -0.02, 0, 0.12 ], toeL: -1.0, toeR: -1.45, hold: { R: { dir: D3.toArray(), face: FA }, L: { dir: D3.toArray(), face: FA } }, knees: 0.9, elbow: [ 0.7, -0.5, 0.2 ], reach: 0.09 }, dt));
+		p.setPose(this.plant(p, { hip: [ 0, hip, 0.01 ], lean, twist, nod, look: sw && fl ? 0.05 : 0, handR: W(bot.x, bot.y, bot.z), handL: W(top.x, top.y, top.z), footL: [ 0.02, 0, front ], footR: [ -0.02, 0, 0.12 ], toeL: -1.0, toeR: -1.45, hold: { R: { dir: D3.toArray(), face: FA }, L: { dir: D3.toArray(), face: FA } }, knees: 0.9, elbow: [ 0.7, -0.5, 0.2 ], reach: 0.09 }, dt));
 		this.setBat(h3, D3, new V3(...FA));
 	}
 	// The bat in the right hand only. dir points from the grip to the toe, in the body's own directions.
