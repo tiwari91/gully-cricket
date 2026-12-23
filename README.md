@@ -2,6 +2,8 @@
 
 Quick cricket chases in a narrow Indian lane. You bat, because it is your bat.
 
+Play it: https://tiwari91.github.io/gully-cricket/ (desktop browser, keyboard)
+
 A 3D browser game for desktop. No build step. It loads three.js 0.186 from jsdelivr, so the first load needs the internet. The models and pictures are 8 MB.
 
 ## Run it
