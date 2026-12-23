@@ -358,11 +358,11 @@ def hair(o, f, col, seed):
 			make(tail, 900, .045, None, HAIR, ((-.6, -1.6, .4), (.6, 1.8, 2.3))); make(lambda p: egg(p, h0 + v(0, .0, .02), (.2, .2, .13)), 150, .05, hexc(o["shirt"] if st == "pony" else o["trim"]), TOP)
 		if st == "plaits":
 			for k in (1, -1):
-				A = v(k * .86, -.12, .42); Bp = v(k * 1.02, -1.32, .12); cs = [ A + (Bp - A) * t for t in np.linspace(0, 1, 7) ]
+				A = v(k * .86, -.12, .42); Bp = v(k * 1.03, -1.0, .2); cs = [ A + (Bp - A) * t for t in np.linspace(0, 1, 7) ]
 				def pl(p, cs=cs, k=k):
 					t = None
 					for i, c_ in enumerate(cs): e = egg(p, c_ + v(.05 * (-1) ** i, 0, 0), (.155 - i * .008, .135, .14), rot(0, 0, .5 * (-1) ** i)); t = e if t is None else smin(t, e, .03)
-					return smin(t, limb(p, cs[-1], cs[-1] + v(0, -.26, 0), .075, .03), .03)
+					return smin(t, limb(p, cs[-1], cs[-1] + v(0, -.2, 0), .075, .03), .03)
 				bx = ((min(0, k * 1.5), -1.85, -.3), (max(0, k * 1.5), .2, .8)); make(pl, 620, .045, None, HAIR, bx)
 				def bow(p, c_=cs[-1] + v(0, -.06, -.02)): return np.minimum(np.minimum(egg(p, c_ + v(.13, .03, -.03), (.15, .10, .06), rot(0, 0, .3)), egg(p, c_ + v(-.13, .03, -.03), (.15, .10, .06), rot(0, 0, -.3))), ball(p, c_, .085))
 				make(bow, 220, .032, hexc("#e8402f"), TOP, bx)
