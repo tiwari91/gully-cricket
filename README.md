@@ -44,10 +44,18 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - Every person, the lane, the cow, the dog, the scooter, the bat and the wickets are sculpted models with real hands, cloth folds, hair, moods and blinking.
 - Feet stay where they land. A new run, new swings and a proper way to get up after a dive.
 - A bowler remembers. If you play one shot two times in a row, the next ball is less likely to suit it.
-- Chases 3 to 7 need fewer runs than in version 2. Shot hints now help up to chase 3.
+- Shot hints now help up to chase 3.
 - In a power cut, everybody gets an edge of moonlight, so you can find the fielders.
 - A replay lasts 3.4 seconds at most. The camera moves to the side where nobody stands in front of the ball.
 - A loading screen. If a model does not arrive, the game uses the simple shapes of version 2 for that thing.
+
+## What is new in version 3.1
+
+- New swings for all five shots. The hands stay between waist and shoulder, the blade meets the ball where it is, and the bat stays clear of the face.
+- A foot that is on the ground stays there, also for the bowlers.
+- Uncle ji has real short hair. Sleeves, shirts and necks look more natural.
+- Chases 6, 7 and 8 need fewer runs: 22 from 14 balls, 30 from 16 and 35 from 16.
+- "Graphics: low" is much lighter: half the triangles, half the pixels and a third fewer draw calls. People have a soft dark spot under them instead of a shadow.
 
 The timing windows, the speeds of the first three bowlers and the batting camera are the same as in version 1. A test makes sure that they stay the same.
 
@@ -58,9 +66,9 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 | Folder | What is in it |
 |---|---|
 | `js/sim/` | The game itself: lane, ball flight, bowling, shots, fielding, rules, chases. No drawing. Fixed step of 1/120 s and a seeded random generator, so it also runs in Node |
-| `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `people.js` has the poses and the simple people |
+| `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `poses.js` has the poses, `people.js` has the simple people |
 | `models/` | The sculpted models (`.glb`) and the painted walls and ground (`.webp`). Made by the scripts in `tools/blender/` |
-| `js/view/` | Reads the simulation and moves the art. Camera, slow motion, replay, light, dust, ball trail |
+| `js/view/` | Reads the simulation and moves the art. `swing.js` is the way of the bat, `feet.js` keeps feet in place. Camera, slow motion, replay, light, dust, ball trail |
 | `js/ui.js`, `js/audio.js`, `js/lines.js`, `js/store.js` | Text on screen, sounds, spoken lines, saved results |
 
 ## Tests
@@ -112,7 +120,7 @@ Units are metres. Up is plus y. The origin is on the ground, and the front of ev
 
 **Walls and collisions.** `js/sim/layout.js` holds every wall, window, drain, balcony, wire and prop box. The simulation uses the same numbers, so a new model must fill its box and not stick out of it. To move something, change `layout.js`, not only the model.
 
-**Poses.** `setPose` receives hips, hands and feet as fractions of body height, with lean, twist, nod and look angles in radians. See `POSES` in `js/art/people.js`. The sculpted people use these as targets for hands and feet. The replay stores the position and rotation of `root`, `body` and the direct children of `body`, so every bone must be a direct child of `body`.
+**Poses.** `setPose` receives hips, hands and feet as fractions of body height, with lean, twist, nod and look angles in radians. See `POSES` in `js/art/poses.js`. The sculpted people use these as targets for hands and feet. The replay stores the position and rotation of `root`, `body` and the direct children of `body`, so every bone must be a direct child of `body`.
 
 **Faces.** `setMood` takes calm, happy, shocked, angry or sad.
 

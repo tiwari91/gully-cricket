@@ -52,6 +52,9 @@ export class View {
 		this.ball = art.ball(); this.scene.add(this.ball);
 		this.blob = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: "#1c120c", transparent: true, opacity: 0.5, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.scene.add(this.blob);
 		this.ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 36), new THREE.MeshBasicMaterial({ color: "#fffbe0", transparent: true, opacity: 0, depthWrite: false })); this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.014; this.scene.add(this.ring);
+		// Low graphics: one soft dark spot under everybody who moves, all in one draw call.
+		const soft = document.createElement("canvas"); soft.width = soft.height = 64; const sx = soft.getContext("2d"), sg = sx.createRadialGradient(32, 32, 4, 32, 32, 32); sg.addColorStop(0, "rgba(24,15,10,.92)"); sg.addColorStop(0.55, "rgba(24,15,10,.6)"); sg.addColorStop(1, "rgba(24,15,10,0)"); sx.fillStyle = sg; sx.fillRect(0, 0, 64, 64);
+		this.spots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(soft), transparent: true, depthWrite: false }), 20); this.spots.frustumCulled = false; this.spots.visible = false; this.scene.add(this.spots);
 		this.words = Object.fromEntries(Object.entries(LENGTH).map(([ k, c ]) => { const w = art.word(k, c); w.visible = false; w.position.y = 0.016; w.scale.set(0.95, 2.3, 1); this.scene.add(w); return [ k, w ]; }));
 		this.hints = true; this.dark = 0; this.place = "day"; this.brokenBefore = []; this.replay = new Replay(this);
 		// Everything that flies off is remembered, so the replay can throw it again.
@@ -66,7 +69,20 @@ export class View {
 		this.sA = art.stumps(game.chase.stumps); this.sB = art.stumps(game.chase.stumps); this.sB.root.position.z = FAR_STUMPS_Z; this.sB.root.rotation.y = Math.PI; this.scene.add(this.sA.root, this.sB.root);
 		for (const p of Object.values(this.people)) { p.act = null; p.placed = false; p.feeling = null; p.last = p.from = p.src = null; p.ox = 0; }
 		this.bx = { x: -0.5, z: -0.85 }; this.swingFrom = null; this.game = game; this.dark = 0; this.place = game.setting; this.setLight(0); this.replay.clear(); this.replay.nodes();
-		this.director.reset();
+		this.director.reset(); this.graded = null;
+	}
+	// Follows the Graphics setting: in low, only things that stand still throw a real shadow.
+	grade() {
+		const high = this.sc.high, list = [ ...Object.values(this.people), this.cow, this.dog, this.moving ];
+		if (this.graded !== high) {
+			this.graded = high; this.spots.visible = !high;
+			for (const r of [ ...list.map(p => p.root), this.bat, this.ball, this.sA && this.sA.root, this.sB && this.sB.root ]) { if (r) { r.traverse(o => { if (o.isMesh) { o.userData.casts ??= o.castShadow; o.castShadow = high && o.userData.casts; } }); } }
+			this.sc.renderer.shadowMap.needsUpdate = true;
+		}
+		if (high) { return; }
+		let n = 0; const m = this.spotAt || (this.spotAt = new THREE.Matrix4());
+		for (const p of list) { const r = p.root; if (!r.visible) { continue; } const w = p.height ? p.height * 0.62 : p === this.dog ? 0.8 : 1.3, l = p.height ? w : w * 1.7; m.makeRotationY(r.rotation.y).scale(new V3(w, 1, l)).setPosition(r.position.x, r.position.y + 0.013, r.position.z); this.spots.setMatrixAt(n++, m); }
+		this.spots.count = n; this.spots.instanceMatrix.needsUpdate = true;
 	}
 	setLight(d) { this.sc.setPlace(this.place, d); this.lane.setPlace(this.place, d); art.night(d); this.ball.material.emissiveIntensity = 0.35 + (this.place === "evening" ? 0.35 : 0) + d * 1.5; }
 	// Shows everybody for one picture, so the graphics card has all of it before the first ball.
@@ -133,7 +149,7 @@ export class View {
 		this.updateBall(game, k, dt);
 		this.updateSide(game, dt);
 		this.updateBatters(game, dt);
-		this.updateLane(game, dt);
+		this.updateLane(game, dt); this.grade();
 		this.sA.update(dt); this.sB.update(dt); this.bits.update(dt);
 		for (const p of Object.values(this.people)) { const f = p.feeling; p.setMood(f && t >= f.from && t < f.to ? f.mood : "calm"); p.live(dt); }
 		this.director.update(game, rt, dt);

@@ -62,7 +62,7 @@ function wicketArt(c, x, y, s, colour) {
 const EXTRAS = {
 	L1: (c, w, h, k) => sign(c, w * 0.475, h - 2.15 * k, 150, 74, "#f2ead3", "#a3282c", [ "NO CRICKET", "HERE. -- Aunty" ], -0.03),
 	L2: (c, w, h, k) => { sign(c, w * 0.345, h - 2.5 * k, 190, 84, "#fbf0cf", "#1f5c86", [ "CHAI  Rs 10", "TALK  FREE" ], 0.015); wicketArt(c, w * 0.88, h - 6, 88, "rgba(250,245,230,.85)"); },
-	L3: (c, w, h, k) => { sign(c, w * 0.475, h - 2.4 * k, 156, 66, "#22557c", "#f6e7b8", [ "TUITION: MATHS" ], 0.02); },
+	L3: (c, w, h, k) => { sign(c, w * 0.492, h - 2.4 * k, 148, 64, "#22557c", "#f6e7b8", [ "TUITION: MATHS" ], 0.02); },
 	R1: (c, w, h, k) => sign(c, w * 0.575, h - 2.2 * k, 120, 60, "#d9b13b", "#3a2115", [ "NO PARKING" ], 0.02),
 	R2: (c, w, h, k) => { sign(c, w * 0.297, h - 2.35 * k, 118, 74, "#fbf0cf", "#7a2348", [ "TAILOR", "Ready yesterday" ], -0.02); },
 	R3: (c, w, h, k) => { c.fillStyle = "rgba(252,248,235,.85)"; c.font = `bold 40px ${HAND}`; c.fillText("Raju was OUT", w * 0.41, h - 1.5 * k); }
@@ -422,10 +422,10 @@ function chaiCorner(b) {
 function lampsOf(root) {
 	const group = new THREE.Group(), b = new Builder(), glow = new THREE.MeshBasicMaterial({ color: "#5b564c" }), bulbs = new Builder(), lights = [], halos = [];
 	const halo = canvas(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,214,140,1)"); g.addColorStop(0.3, "rgba(255,190,100,.35)"); g.addColorStop(1, "rgba(255,170,80,0)"); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
-	for (const [ x, y, z, power, wall ] of [ [ -3.05, 5.5, -12.24, 95, -3.9 ], [ 3.75, 4.5, -24.6, 34, HALF_W ], [ 3.7, 4.6, 0.8, 50, HALF_W ] ]) {
+	for (const [ x, y, z, power, wall ] of [ [ -3.05, 5.5, -12.24, 84, -3.9 ], [ 3.75, 4.5, -24.6, 20, HALF_W ], [ 3.7, 4.6, 0.8, 26, HALF_W ] ]) {
 		b.tube(0.025, 0.025, Math.abs(wall - x) + 0.1, "#4a4540", (x + wall) / 2, y + 0.24, z, 0, 0, Math.PI / 2).add(new THREE.ConeGeometry(0.24, 0.16, 14, 1, true), "#3e6f63", x, y + 0.17, z);
 		bulbs.ball(0.085, "#ffffff", x, y + 0.04, z);
-		const l = new THREE.PointLight("#ffbe73", 0, 24, 1.7); l.position.set(x - Math.sign(wall) * 0.95, y - 0.3, z);       // a little away from its own wall, or that wall burns white
+		const l = new THREE.PointLight("#ffbe73", 0, 24, 1.7); l.position.set(x - Math.sign(wall) * 1.9, y - 0.6, z);       // well away from its own wall, or that wall burns white
 		 l.userData.power = power; group.add(l); lights.push(l);
 		const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); h.position.set(x, y, z); h.scale.setScalar(2.1); group.add(h); halos.push(h);
 	}

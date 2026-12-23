@@ -13,6 +13,9 @@ import { makeBot } from "../js/sim/bot.js";
 import { fresh, load, record, save, unlocked } from "../js/store.js";
 import { LINES, pickLine } from "../js/lines.js";
 import { makeRng } from "../js/sim/rng.js";
+import { contact } from "../js/view/swing.js";
+import { ballOf, plant } from "../js/view/feet.js";
+import { POSES, stride } from "../js/art/poses.js";
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; console.log("ok   " + name); } catch (e) { console.log("FAIL " + name + "\n     " + e.message); process.exitCode = 1; } };
@@ -284,6 +287,36 @@ test("the same shot again and again stops working, and a repeated shot gets a di
 	for (const s of [ "loft", "pull", "drive" ]) { const r = rate(s, 25); assert.ok(r <= 0.2, `${s} wins ${r}`); }
 	const fit = n => { let f = 0; for (let i = 0; i < 300; i++) { const g = new Game({ seed: 50 + i, chase: 5 }); g.habit = { shot: "loft", n }; f += fitFor(buildFlight(g.pickBall()), "loft").fit; } return f / 300; };
 	assert.ok(fit(3) < fit(0) * 0.75, `${fit(3)} against ${fit(0)}`); const g = new Game({ seed: 4, chase: 5 }); g.habit = { shot: "loft", n: 2 }; assert.ok(g.pickBall().seen);
+});
+test("swings: at the ball the hands are between waist and shoulder and the blade is where the ball is", () => {
+	const r = makeRng(3), H = 1.42, long = 0.47;
+	for (const kind of [ "fast", "spin", "mystery", "didi" ]) {
+		for (let i = 0; i < 150; i++) {
+			const f = buildFlight(chooseBall(r, kind, CHASES[4]));
+			for (const s of Object.keys(SHOTS)) {
+				const { at, fit } = fitFor(f, s); if (fit < 0.6) { continue; }
+				const q = contact(s, at, H, long), hands = q.h[1] / H, cross = s === "cut" || s === "pull";
+				assert.ok(hands >= 0.379 && hands <= (cross ? 0.811 : 0.721), `${s}: hands at ${hands.toFixed(2)} of body height`);
+				// Nearest point of the blade to the ball, for every ball that a bat of this length can reach from there.
+				const v = [ at.x - q.h[0], at.y - q.h[1], at.z - q.h[2] ], u = Math.max(0.15, Math.min(0.66, v[0] * q.d[0] + v[1] * q.d[1] + v[2] * q.d[2]));
+				const gap = Math.hypot(...v.map((n, k) => n - q.d[k] * u)); assert.ok(gap < 0.12 || at.y < 0.12, `${s}: the blade is ${gap.toFixed(2)} m from a ball at ${at.y.toFixed(2)}`);
+				if (s === "drive" && at.y < 0.6) { assert.ok(q.d[1] < -0.75, `drive: blade not upright (${q.d[1].toFixed(2)}) for a ball at ${at.y.toFixed(2)}`); }
+			}
+		}
+	}
+});
+test("feet: a planted foot does not slide, in the run-up, the bowling action and a run", () => {
+	const H = 1.7, dt = 1 / 60;
+	const spot = (at, out, k) => { const [ x, z ] = ballOf(out["foot" + k], out["toe" + k]), c = Math.cos(at.yaw), s = Math.sin(at.yaw); return [ at.x + (x * c + z * s) * H, at.z + (-x * s + z * c) * H ]; };
+	for (const style of [ "fast", "left", "spin", "chuck", "lob" ]) {
+		const p = { height: H }, v = style === "fast" || style === "left" ? 4.2 : 2.6; let z = -20, ph = 0, worst = 0, held = 0; const last = {};
+		for (let i = 0; i < 150; i++) {
+			z += v * dt; ph += v * dt * 2 * Math.PI / (H * stride(v / 4.2)); const u = (i - 90) / 36, at = { x: 0, z, yaw: Math.PI };
+			const out = plant(p, u > 0 ? { ...POSES.bowl(Math.min(u, 1), { style }), reach: 0.42 } : POSES.run(ph, v / 4.2), at, dt);
+			for (const k of [ "R", "L" ]) { const now = p.feet[k].down ? spot(at, out, k) : null, f = out["foot" + k], leg = Math.hypot(f[0] - out.hip[0] - (k === "R" ? 0.062 : -0.062), f[1] + 0.04 - out.hip[1] + 0.012, f[2] - (out.hip[2] || 0)); if (now) { assert.ok(leg < 0.437, `${style}: the leg cannot reach (${leg.toFixed(3)})`); } if (now && last[k]) { held++; worst = Math.max(worst, Math.hypot(now[0] - last[k][0], now[1] - last[k][1]) / dt); } last[k] = now; }
+		}
+		assert.ok(held > 30, `${style}: feet are hardly ever down (${held})`); assert.ok(worst < 0.1, `${style}: planted foot moves at ${worst.toFixed(2)} m/s`);
+	}
 });
 test("models: every file the game asks for is there, and all of them together stay near 8 MB", () => {
 	const root = new URL("../models/", import.meta.url), has = [ ...readdirSync(root), ...readdirSync(new URL("tex/", root)) ];

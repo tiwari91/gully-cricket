@@ -4,7 +4,7 @@ import { makeBot, playOut } from "../js/sim/bot.js";
 import { SHOTS } from "../js/sim/batting.js";
 import { CHASES } from "../js/sim/chases.js";
 
-const N = Number(process.argv[2] || 300);
+const N = Number(process.argv[2] || 800);
 const pct = v => (100 * v).toFixed(0).padStart(3) + "%";
 function run(chase, bot, n = N) {
 	let won = 0, runs = 0, balls = 0, secs = 0;
@@ -22,7 +22,7 @@ function run(chase, bot, n = N) {
 }
 console.log("Average player (timing error 52 ms, sometimes the wrong shot)");
 for (const c of CHASES) {
-	const a = run(c.id, {}), g = run(c.id, { sigma: 0.03, wrong: 0.08 }, N / 2), b = run(c.id, { sigma: 0.075, wrong: 0.4 }, N / 2);
+	const a = run(c.id, {}), g = run(c.id, { sigma: 0.03, wrong: 0.08 }, N / 2), b = run(c.id, { sigma: 0.075, wrong: 0.4 });
 	console.log(`chase ${c.id}  need ${c.target} in ${c.balls}  average ${pct(a.win)}  good ${pct(g.win)}  beginner ${pct(b.win)}  ${a.rpb.toFixed(2)} runs a ball  ${a.secs.toFixed(0)} s`);
 	if (process.argv[3]) { console.log("   out:", JSON.stringify(a.outs), "\n   how:", JSON.stringify(a.whys)); }
 }

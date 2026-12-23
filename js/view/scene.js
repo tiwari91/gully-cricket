@@ -39,10 +39,12 @@ export function makeScene(canvas, high) {
 		},
 		quality(h) {
 			api.high = h;
-			renderer.setPixelRatio(h ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.85);
+			renderer.setPixelRatio(h ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.7);
 			renderer.shadowMap.enabled = true;
 			renderer.shadowMap.type = THREE.PCFShadowMap;
 			sun.shadow.mapSize.set(h ? 2048 : 1024, h ? 2048 : 1024);
+			// Low draws the shadow of the houses once and keeps it. People get a soft dark spot instead (see View.grade).
+			renderer.shadowMap.autoUpdate = h; renderer.shadowMap.needsUpdate = true;
 			if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
 			scene.traverse(o => { if (o.material) { for (const m of [].concat(o.material)) { m.needsUpdate = true; } } });
 			api.resize();
