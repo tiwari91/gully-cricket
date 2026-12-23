@@ -54,8 +54,8 @@ export const POSES = {
 		const k = cl(speed), g = gait(k), arms = 0.35 + 0.65 * k;
 		const leg = p => {
 			p = ((p / 6.28319) % 1 + 1) % 1; const a = g.on * g.len / 2;
-			if (p < g.on) { const u = p / g.on, up = cl((u - 0.55) / 0.45) ** 1.5 * 0.85, heel = cl(1 - u / 0.18) * 0.28; return [ 0, Math.sin(up) * 0.09, -a + 2 * a * u - 0.09 * (1 - Math.cos(up)), heel - up ]; }
-			const u = (p - g.on) / (1 - g.on), e = ease(u); return [ 0, Math.sin(0.85) * 0.09 * (1 - e) + Math.sin(Math.PI * u ** 0.8) * mix(0.03, 0.17, k), mix(a - 0.03, -a, e), mix(-0.85, 0.28, ease(cl(u * 1.15))) - Math.sin(Math.PI * cl(u * 1.6)) * 0.5 * k ];
+			if (p < g.on) { const u = p / g.on, up = cl((u - 0.55) / 0.45) ** 1.5 * 0.85, heel = cl(1 - u / 0.18) * 0.28; return [ 0, Math.sin(up) * 0.09, -a + 2 * a * u - 0.09 * (1 - Math.cos(up)) - 0.04 * Math.sin(up), heel - up ]; }
+			const u = (p - g.on) / (1 - g.on), e = ease(u); return [ 0, Math.sin(0.85) * 0.09 * (1 - e) + Math.sin(Math.PI * u ** 0.8) * mix(0.03, 0.17, k), mix(a - 0.06, -a, e), mix(-0.85, 0.28, ease(cl(u * 1.15))) - Math.sin(Math.PI * cl(u * 1.6)) * 0.5 * k ];
 		};
 		const r = leg(ph), l = leg(ph + Math.PI), w = (ph / 6.28319 - g.on / 2) * 6.28319, c = co(w);
 		return { hip: [ co(w) * 0.008, mix(0.462, 0.448, k) - co(2 * w) * 0.014 * (0.4 + k), 0 ], lean: 0.05 + 0.2 * k, nod: 0.1 * k, twist: -s(w) * 0.22 * arms, side: c * 0.03, curl: 0.8,

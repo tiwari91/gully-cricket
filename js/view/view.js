@@ -146,7 +146,9 @@ export class View {
 
 	placePerson(p, f, dt, face) {
 		p.root.visible = true;
-		const sp = Math.hypot(f.vx || 0, f.vz || 0);
+		// Real speed over the ground, so that nobody who has arrived stays in a running pose.
+		const o = p.root.position, gone = Math.min(9, Math.hypot(f.x - o.x, f.z - o.z) / Math.max(dt, 0.004)); p.real = p.placed ? lerp(p.real || 0, gone, 1 - Math.exp(-dt * 14)) : 0;
+		const sp = Math.min(Math.hypot(f.vx || 0, f.vz || 0), p.real * 1.3);
 		this.walk(p, f.x, f.z, f.vz === 4.2 ? 1 : f.vz === 2.6 && !f.vx ? 0.6 : sp / 3.4);
 		const want = sp > 0.8 && !p.act ? yawTo(f.vx, f.vz) : yawTo(face.x - f.x, face.z - f.z);
 		if (!p.placed) { p.root.rotation.y = want; p.placed = true; }
