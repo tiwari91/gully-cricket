@@ -78,10 +78,10 @@ export class Replay {
 	}
 	// Tries the camera on both sides, low and high, and keeps the one where nobody stands in front of the ball.
 	aim() {
-		const c = this.clip, ball = this.v.ball.position, ways = [ [ 1, 0 ], [ -1, 0 ], [ 1, 1.3 ], [ -1, 1.3 ] ].map(way => ({ way, cost: way[1] ? 0.6 : way[0] < 0 ? 0.3 : 0 })), p = new V3();
+		const c = this.clip, ball = this.v.ball, ways = [ [ 1, 0 ], [ -1, 0 ], [ 1, 1.3 ], [ -1, 1.3 ] ].map(way => ({ way, cost: way[1] ? 0.6 : way[0] < 0 ? 0.3 : 0 })), p = new V3();
 		c.rate = Math.max(0.85, (c.to - c.from - SLOW) / (LONGEST - SLOW / SLOW_RATE));
-		for (let i = 0; i <= 14; i++) {
-			this.put(c.from + (c.to - c.from) * i / 14); if (!ball.visible) { continue; }
+		for (let i = 0; i <= 24; i++) {
+			this.put(c.from + (c.to - c.from) * i / 24); if (!ball.visible) { continue; }
 			for (const w of ways) {
 				c.way = w.way; const K = this.camera(); p.set(...K.p);
 				for (const k of [ ...this.cast, this.v.cow ]) {
@@ -98,7 +98,7 @@ export class Replay {
 		const c = this.clip, at = c.at, ball = this.v.ball.position;
 		switch (c.kind) {
 			case "six": return { p: [ -3.1, 3.3, -30.8 ], l: ball, f: 48 };
-			case "over": return { p: [ -c.side * 3.2, 1.3, cl(at.z + 6, -24, 1) ], l: ball, f: 54 };
+			case "over": return { p: [ -c.side * 3.2, 1.3, cl(at.z + 6, -24, 1) ], l: new V3(ball.x, ball.y > 4 ? 4 + (ball.y - 4) * 0.7 : ball.y, ball.z), f: 54 };
 			case "bowled": return { p: [ 1.75, 0.6, -2.9 ], l: new V3(-0.05, 0.55, 0), f: 44 };
 			case "runout": return { p: [ 3.3, 1.05, at.z + (at.z < -7 ? 2.6 : -2.6) ], l: at, f: 46 };
 			case "window": return { p: [ -c.side * 3.5, 1.9, cl(at.z + 3, -28, 2) ], l: ball, f: 52 };

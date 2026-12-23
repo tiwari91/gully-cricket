@@ -2,7 +2,7 @@
 
 Quick cricket chases in a narrow Indian lane. You bat, because it is your bat.
 
-A 3D browser game for desktop. No build step. It loads three.js 0.186 from jsdelivr, so the first load needs the internet.
+A 3D browser game for desktop. No build step. It loads three.js 0.186 from jsdelivr, so the first load needs the internet. The models and pictures are 8 MB.
 
 ## Run it
 
@@ -37,16 +37,27 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - A kit bag. Stars open bats, lanes for Endless and a new bowler. Endless keeps a best score for each lane.
 - Replays of sixes and wickets from a second camera. SPACE skips one. "Replays" turns them off.
 
+## What is new in version 3
+
+- Every person, the lane, the cow, the dog, the scooter, the bat and the wickets are sculpted models with real hands, cloth folds, hair, moods and blinking.
+- Feet stay where they land. A new run, new swings and a proper way to get up after a dive.
+- A bowler remembers. If you play one shot two times in a row, the next ball is less likely to suit it.
+- Chases 3 to 7 need fewer runs than in version 2. Shot hints now help up to chase 3.
+- In a power cut, everybody gets an edge of moonlight, so you can find the fielders.
+- A replay lasts 3.4 seconds at most. The camera moves to the side where nobody stands in front of the ball.
+- A loading screen. If a model does not arrive, the game uses the simple shapes of version 2 for that thing.
+
 The timing windows, the speeds of the first three bowlers and the batting camera are the same as in version 1. A test makes sure that they stay the same.
 
-For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?endless&go&place=rain`, `?endless&go&bowler=didi`, `?chase=1&go&bat=gold`.
+For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?endless&go&place=rain`, `?endless&go&bowler=didi`, `?chase=1&go&bat=gold`. `?simple` plays with the simple shapes and downloads no models.
 
 ## How the code is arranged
 
 | Folder | What is in it |
 |---|---|
 | `js/sim/` | The game itself: lane, ball flight, bowling, shots, fielding, rules, chases. No drawing. Fixed step of 1/120 s and a seeded random generator, so it also runs in Node |
-| `js/art/` | Everything you can see. The only folder that stage 2 has to replace |
+| `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `people.js` has the poses and the simple people |
+| `models/` | The sculpted models (`.glb`) and the painted walls and ground (`.webp`). Made by the scripts in `tools/blender/` |
 | `js/view/` | Reads the simulation and moves the art. Camera, slow motion, replay, light, dust, ball trail |
 | `js/ui.js`, `js/audio.js`, `js/lines.js`, `js/store.js` | Text on screen, sounds, spoken lines, saved results |
 
@@ -55,7 +66,27 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 ```bash
 npm test          # rules, every way of getting out, same seed = same game, 2,000 balls
 npm run balance   # how often pretend players win each chase
-npm run smoke     # one short Chrome run (needs Playwright; set PLAYWRIGHT_FROM to a package.json that has it)
+npm run smoke     # two short Chrome runs, one of them without models (needs Playwright; set PLAYWRIGHT_FROM to a package.json that has it)
+```
+
+## The models
+
+All models and pictures are our own work. Scripts make them from numbers. No downloaded models, photos or textures are in this repository, so there is nothing to credit. The licence is the same as for the code.
+
+| Script in `tools/blender/` | What it makes |
+|---|---|
+| `people.py` | 14 people: `batter`, `partner`, `keeper`, `Pinky`, `Sonu`, `Munni`, `Tinku`, `Montu`, `fast` (Raju), `spin` (Uncle ji), `mystery` (Guddu), `didi` (Meera didi), `aunty`, `rider`. The table `CAST` at the top holds colours, clothes, hair and build |
+| `lane.py` | `lane.glb` and all pictures in `models/tex/`. It reads the sizes from `js/sim/layout.js` |
+| `things.py` | `things.glb`: cow, dog, scooter, chair, bricks, bat |
+| `sculpt.py`, `glb.py` | Shared code: shapes, painting, writing small files |
+
+To make them again (Blender 5.3):
+
+```bash
+blender -b --factory-startup -P tools/blender/people.py               # everybody
+blender -b --factory-startup -P tools/blender/people.py -- aunty spin # only these two
+blender -b --factory-startup -P tools/blender/lane.py
+blender -b --factory-startup -P tools/blender/things.py
 ```
 
 ## Replacing the art
@@ -67,21 +98,22 @@ Units are metres. Up is plus y. The origin is on the ground, and the front of ev
 | Maker | Size (m) | Must return |
 |---|---|---|
 | `lane()` | 9 wide, z from 6.5 to -32, houses 4.6 to 6.4 high | `root`, `anchors` (`aunty`, `washing`, `gate`, `endWall`), `breakWindow(id)`, `mendWindows()`, `hitWashing(t)`, `setPlace(place, dark)`, `update(t, still)` |
-| `person(kind)` | Height in `CAST` (1.10 to 1.74) | `root`, `height`, `body` (moving parts are its direct children), `setPose(pose)`, `setMood(mood)`, `mood`, `handPos(vector, side)`, `anchors.head` |
+| `person(kind)` | Height in `CAST` (1.10 to 1.74) | `root`, `height`, `body` (moving parts are its direct children), `setPose(pose)`, `setMood(mood)`, `live(seconds)` (eases the mood and blinks), `mood`, `handPos(vector, side)`, `anchors.head` |
 | `cow()` | 1.9 long, 0.72 wide, 1.35 high | `root`, `anchors.head`, `update(t, walking, surprised)` |
 | `dog()` | 0.75 long, 0.55 high | `root`, `anchors.mouth`, `update(t, moving, hasBall)` |
 | `scooter(colour)` | 1.7 long, 0.7 wide, 1.05 high | `root`, `anchors.seat`, `anchors.headlight`, `update(distance)` |
 | `stumps(kind)` | bricks 0.38 x 0.66, chair 0.46 x 0.78 | `root`, `smash(direction)`, `reset()`, `update(dt)` |
 | `bat({ blade, grip, mark })` | 0.80 long, 0.105 wide | a mesh. Origin at the grip, blade pointing to minus y, sweet spot 0.47 below |
 | `ball(r)` | radius 0.036 | a mesh centred on its origin |
+| `night(d)` | d from 0 to 1 | nothing. Adds moonlight to the people in a power cut |
 | `word(text, colour)` | 1 wide | a flat mesh on the ground |
 
 **Walls and collisions.** `js/sim/layout.js` holds every wall, window, drain, balcony, wire and prop box. The simulation uses the same numbers, so a new model must fill its box and not stick out of it. To move something, change `layout.js`, not only the model.
 
-**Poses.** `setPose` receives hips, hands and feet as fractions of body height, with lean, twist, nod and look angles in radians. See `POSES` in `js/art/people.js`. A rigged model can use these as IK targets, or play its own clips. The replay stores the position and rotation of `root`, `body` and the direct children of `body`, so a rigged model must also add its bones to the list in `js/view/replay.js`.
+**Poses.** `setPose` receives hips, hands and feet as fractions of body height, with lean, twist, nod and look angles in radians. See `POSES` in `js/art/people.js`. The sculpted people use these as targets for hands and feet. The replay stores the position and rotation of `root`, `body` and the direct children of `body`, so every bone must be a direct child of `body`.
 
 **Faces.** `setMood` takes calm, happy, shocked, angry or sad.
 
 ## Licence
 
-MIT. See `LICENSE`. No recorded sound or music, no real players, teams or brands.
+MIT. See `LICENSE`. three.js is MIT too and is loaded from jsdelivr. No recorded sound or music, no real players, teams or brands.

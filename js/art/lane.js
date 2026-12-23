@@ -88,6 +88,33 @@ function sculptedLane(root) {
 		const flat = new THREE.MeshStandardMaterial({ map: sides[o.colour] ??= painted("side-" + o.colour, 4, 6.4, 64), roughness: 0.93 });
 		const m = new THREE.Mesh(g, [ new THREE.MeshStandardMaterial({ map: painted(o.id, len, o.h, 64, EXTRAS[o.id]), roughness: 0.93 }), flat ]); m.position.set(o.side * (HALF_W + 2), o.h / 2, (o.z0 + o.z1) / 2); m.castShadow = m.receiveShadow = true; root.add(m);
 	}
+	sideLanes(root, c => sides[c] ??= painted("side-" + c, 4, 6.4, 64));
+}
+// The two side lanes: the same painted plaster, with small doors and windows, so a replay can look down them.
+function sideLanes(root, paint) {
+	const b = new Builder(), floor = painted("ground", 9, 40, 64); floor.wrapS = floor.wrapT = THREE.RepeatWrapping;
+	// A wall w metres wide whose left end is at x, z when you look at it; `turn` is the way it faces.
+	const wall = (x, z, turn, w, h, colour, bits, shutter) => {
+		const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv, s = Math.sin(turn), c = Math.cos(turn); for (let i = 0; i < 4; i++) { uv.setXY(i, uv.getX(i) * w / 4, uv.getY(i) * h / 6.4); }
+		const map = paint(colour); map.wrapS = THREE.RepeatWrapping;
+		const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, roughness: 0.93 })); m.position.set(x + c * w / 2, h / 2, z - s * w / 2); m.rotation.y = turn; m.receiveShadow = true; root.add(m);
+		const box = (u, y, wide, tall, out, col) => b.box(wide, tall, out, col, x + c * u + s * out / 2, y, z - s * u + c * out / 2, 0, turn, 0);
+		box(w / 2, h + 0.06, w + 0.1, 0.14, 0.14, "#efe3c8");
+		for (const [ kind, u, y ] of bits) {
+			if (kind === "door") { box(u, 1.08, 1.2, 2.16, 0.05, "#5b3420"); box(u - 0.26, 1.02, 0.48, 1.98, 0.09, shutter); box(u + 0.26, 1.02, 0.48, 1.98, 0.09, shutter); box(u, 0.08, 1.5, 0.16, 0.4, "#b7a58f"); }
+			else { box(u, y, 1.06, 1.26, 0.06, "#efe3c8"); for (const q of [ -0.24, 0.24 ]) { box(u + q, y, 0.44, 1.12, 0.09, shutter); for (let i = 0; i < 6; i++) { box(u + q, y - 0.45 + i * 0.18, 0.34, 0.03, 0.12, "#2a1d18"); } } box(u, y - 0.68, 1.24, 0.07, 0.2, "#d8c9ac"); box(u, y + 0.76, 1.3, 0.06, 0.34, "#a94f3e"); }
+		}
+	};
+	const pave = (x, z0, z1, w) => { const g = new THREE.PlaneGeometry(w, z0 - z1), uv = g.attributes.uv; for (let i = 0; i < 4; i++) { uv.setXY(i, uv.getX(i) * w / 9, uv.getY(i) * (z0 - z1) / 40 + 0.55); } const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: floor, roughness: 0.97 })); m.rotation.x = -Math.PI / 2; m.position.set(x, -0.006, (z0 + z1) / 2); m.receiveShadow = true; root.add(m); };
+	const [ A, B ] = ALLEYS, L = -HALF_W, R = HALF_W, q = Math.PI / 2;
+	pave(L - 6.5, A.z0 + 0.1, A.z1 - 0.1, 13); pave(R + 6, B.z0 + 0.1, B.z1 - 0.1, 12);
+	wall(L - 9, A.z1 + 0.01, 0, 5, 4.6, "pink", [ [ "door", 1.2 ], [ "window", 3.4, 1.75 ], [ "window", 3.4, 3.6 ] ], "#2f6f86");
+	wall(L - 4, A.z0 - 0.01, 2 * q, 5, 5.4, "green", [ [ "window", 1.3, 1.75 ], [ "door", 3.6 ], [ "window", 1.3, 4 ], [ "window", 3.6, 4 ] ], "#b4502f");
+	wall(L - 12.98, A.z0 + 5, q, 14.5, 6, "ochre", [ [ "window", 3.4, 1.8 ], [ "door", 6.2 ], [ "window", 8.3, 1.8 ], [ "window", 10.8, 1.8 ], [ "window", 3.4, 4.5 ], [ "window", 6.2, 4.5 ], [ "window", 8.8, 4.5 ] ], "#3e7a5a");
+	wall(R + 4, B.z1 + 0.01, 0, 5, 5, "blue", [ [ "window", 1.2, 1.75 ], [ "door", 3.4 ], [ "window", 2.4, 3.9 ] ], "#c2452f");
+	wall(R + 9, B.z0 - 0.01, 2 * q, 5, 4.6, "ochre", [ [ "door", 1.4 ], [ "window", 3.6, 1.75 ] ], "#2f6f86");
+	wall(R + 11.98, B.z1 - 3.5, -q, 12, 5.5, "pink", [ [ "window", 2.6, 1.8 ], [ "door", 5.4 ], [ "window", 8, 1.8 ], [ "window", 5.4, 4.3 ] ], "#3e7a5a");
+	root.add(b.mesh(matte));
 }
 export function buildLane() {
 	const root = new THREE.Group(), done = !!model("lane") && PICTURES.every(picture), solid = done ? nobody : new Builder(), shiny = done ? nobody : new Builder();
@@ -395,10 +422,11 @@ function chaiCorner(b) {
 function lampsOf(root) {
 	const group = new THREE.Group(), b = new Builder(), glow = new THREE.MeshBasicMaterial({ color: "#5b564c" }), bulbs = new Builder(), lights = [], halos = [];
 	const halo = canvas(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,214,140,1)"); g.addColorStop(0.3, "rgba(255,190,100,.35)"); g.addColorStop(1, "rgba(255,170,80,0)"); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
-	for (const [ x, y, z, power, wall ] of [ [ -3.05, 5.5, -12.24, 95, -3.9 ], [ 3.75, 4.5, -24.6, 60, HALF_W ], [ 3.7, 4.6, 0.8, 38, HALF_W ] ]) {
+	for (const [ x, y, z, power, wall ] of [ [ -3.05, 5.5, -12.24, 95, -3.9 ], [ 3.75, 4.5, -24.6, 34, HALF_W ], [ 3.7, 4.6, 0.8, 50, HALF_W ] ]) {
 		b.tube(0.025, 0.025, Math.abs(wall - x) + 0.1, "#4a4540", (x + wall) / 2, y + 0.24, z, 0, 0, Math.PI / 2).add(new THREE.ConeGeometry(0.24, 0.16, 14, 1, true), "#3e6f63", x, y + 0.17, z);
 		bulbs.ball(0.085, "#ffffff", x, y + 0.04, z);
-		const l = new THREE.PointLight("#ffbe73", 0, 24, 1.7); l.position.set(x, y - 0.1, z); l.userData.power = power; group.add(l); lights.push(l);
+		const l = new THREE.PointLight("#ffbe73", 0, 24, 1.7); l.position.set(x - Math.sign(wall) * 0.95, y - 0.3, z);       // a little away from its own wall, or that wall burns white
+		 l.userData.power = power; group.add(l); lights.push(l);
 		const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); h.position.set(x, y, z); h.scale.setScalar(2.1); group.add(h); halos.push(h);
 	}
 	const small = new Builder(), cs = [ "#ffd46a", "#ff7a5c", "#7fe0c0", "#ff9ed0" ], mat = new THREE.MeshBasicMaterial({ vertexColors: true });

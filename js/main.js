@@ -17,7 +17,7 @@ const params = new URLSearchParams(location.search);
 const data = load(), sound = new Sound(data.sound), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("reduced");
 const sc = makeScene(document.getElementById("scene"), params.has("low") ? false : data.high);
 const loading = document.getElementById("loading"), LOADING = [ "Marking the crease...", "Finding the ball...", "Calling everybody down...", "Stacking the bricks...", "Moving the scooter..." ];
-await loadArt(k => {
+const failed = await loadArt(k => {
 	document.getElementById("loadBar").style.transform = `scaleX(${Math.max(0.03, k)})`;
 	document.getElementById("loadText").textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * LOADING.length))];
 }, !params.has("simple"));
@@ -214,4 +214,4 @@ requestAnimationFrame(frame);
 // The first picture is drawn behind the loading screen, so nothing pops in.
 view.warm(() => render(performance.now()));
 loading.classList.add("done"); setTimeout(() => loading.remove(), 400);
-app.loaded = Math.round(performance.now());
+app.failed = failed; app.loaded = Math.round(performance.now());

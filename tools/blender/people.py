@@ -79,7 +79,7 @@ def build(name, o, say):
 	def torso(p):
 		q = mirror(p); t = loft(p, RT)
 		if vest:
-			t = smax(t, -limb(q, sh + v(.012, .05, 0), sh + v(.02, -.045, 0), .046, .038), .012); t = smax(t, -egg(p, (0, top + .012, -.012), (.052, .062, .09)), .01)
+			t = smax(t, -limb(q, sh + v(.012, .05, 0), sh + v(.02, -.045, 0), .052, .044), .012); t = smax(t, -egg(p, (0, top + .012, -.012), (.052, .062, .09)), .01)
 			return t
 		a = path(q, [ sh - v(.045, .002, 0), sh + v(0, .002, 0), se ], [ .040, .0445 * (L * .5 + .5), .0465 * (L * .6 + .4) ], .01); a = np.maximum(a, (q - sh) @ d - sl); t = smin(t, a, .04)
 		return t
@@ -132,7 +132,7 @@ def build(name, o, say):
 	def wleg(P): y = P[:, 1]; e = smooth(y, .285, .213); f = smooth(y, .062, .038); return { "thighR": 1 - e, "shinR": e * (1 - f), "footR": f }
 	head = J["head"]; hr = R["headR"]
 	sx_ = sh[0]
-	def neck(p): return smin(limb(p, (0, top - .035, .006), (0, head[1] - hr * .35, .008), .039 if kid else .039, .035 if kid else .036), limb(mirror(p), (.0, top - .02, .006), (sx_ - .004, sh[1] - .002, .002) if vest else (.066, top - .042, .008), .034, .040 if vest else .020), .03)
+	def neck(p): return smin(limb(p, (0, top - .035, .006), (0, head[1] - hr * .35, .008), .039 if kid else .039, .035 if kid else .036), limb(mirror(p), (.0, top - .02, .006), (sx_ - .010, sh[1] - .003, .001) if vest else (.066, top - .042, .008), .034, .0372 if vest else .020), .03)
 	pn = carve(neck, (-.15, top - .09, -.06), (.15, head[1], .07), .006, 560 if vest else 260)
 	def wneck(P): h = smooth(P[:, 1], top + .005, top + .05); return { "chest": 1 - h, "head": h }
 	# ---- hands ----
@@ -201,8 +201,8 @@ def build(name, o, say):
 		body.add(carve(belt, (-.15, .47, -.13), (.15, .51, .13), .0036, 500), hexc("#3a251a"), SHOE, { "pelvis": 1 })
 	if o.get("scarf"):
 		def scarf(p):
-			t = torso(p) - .006; a = smax(np.abs(t) - .0035, np.abs(p[:, 0] * .55 + p[:, 1] - top + .055 + .05 * (p[:, 2] > 0)) - .034 - .006 * np.sin(p[:, 0] * 60), .004); return smax(a, .43 - p[:, 1], .004)
-		sc = carve(lambda p: scarf(p) - .0022 * crease((p @ v(.5, 1, 0)) * 110), (-.2, .4, -.16), (.2, top + .05, .16), .005, 1100); w = wtop(sc[0]); body.add(sc, lit(sc[0], sc[1], cloth(sc[0], hexc(o["scarf"])), .4), LOW, w)
+			t = torso(p) - folds(p) - .0065; a = smax(np.abs(t) - .005, np.abs(p[:, 0] * .55 + p[:, 1] - top + .055 + .05 * (p[:, 2] > 0)) - .034 - .006 * np.sin(p[:, 0] * 60), .004); return smax(a, .43 - p[:, 1], .004)
+		sc = carve(lambda p: scarf(p) - .0022 * crease((p @ v(.5, 1, 0)) * 110), (-.27, .4, -.17), (.27, top + .07, .17), .005, 1700); w = wtop(sc[0]); body.add(sc, lit(sc[0], sc[1], cloth(sc[0], hexc(o["scarf"])), .4), LOW, w)
 	body.add(pn, lit(pn[0], pn[1], skin, .5), SKIN, wneck(pn[0]))
 	hc = tint(ph[0], skin, [ (wr + d * .046 * hs + b * .006, .012, .7), (wr + d * .08 * hs, .012, .9) ]); hc = hc * (1 - (1 - shade(hand, ph[0], ph[1], (.004, .009, .018), .45)) * smooth((ph[0] - wr) @ d, .0, .02))[:, None]
 	for piece, col, reg, w in [ (pa, lit(pa[0], pa[1], arms_c, .5), SKIN, warm(pa[0])), (ph, hc, SKIN, whand(ph[0])) ] + ([ (pleg, lit(pleg[0], pleg[1], tint(pleg[0], skin, [ (kn + v(0, 0, -.03), .022, 1.3) ]), .5), SKIN, wleg(pleg[0])) ] if pleg else []) + [ (pc_, lit(pc_[0], pc_[1], col, .5), reg, wleg(pc_[0]) if i > 2 else { "footR": 1 - smooth(pc_[0][:, 1], .062, .085) * .7, "shinR": smooth(pc_[0][:, 1], .062, .085) * .7 }) for i, (pc_, col, reg, _) in enumerate(shoes) ]:

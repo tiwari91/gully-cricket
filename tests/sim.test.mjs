@@ -1,7 +1,7 @@
 // Rules, fairness and repeatability. Runs in Node with no browser: npm test
 import assert from "node:assert/strict";
 import { DT, Game } from "../js/sim/game.js";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { GOOD, MISS, PERFECT, POOR, SHOTS, SWING, bestShot, fitFor, resolveShot } from "../js/sim/batting.js";
 import { BOWLERS, buildFlight, chooseBall } from "../js/sim/bowling.js";
 import { ALLEYS, BALL_R, DRAINS, GATE, HALF_W, HOUSES, PUDDLES, TWO_LINE, WINDOWS } from "../js/sim/layout.js";
@@ -278,6 +278,18 @@ test("chases get harder: a middling player wins less often each time", () => {
 	const wins = CHASES.map(c => { let w = 0; for (let i = 0; i < 60; i++) { const g = new Game({ seed: 1000 + i * 17, chase: c.id }), b = makeBot({ seed: 5 + i * 31 }); while (g.phase !== "over") { g.step(b(g)); } w += g.result === "won"; } return w / 60; });
 	// Sixty games is a small sample, so compare halves, not neighbours.
 	const avg = l => l.reduce((a, b) => a + b, 0) / l.length; assert.ok(wins[0] > 0.65, `first ${wins[0]}`); assert.ok(wins[7] < 0.4, `last ${wins[7]}`); assert.ok(avg(wins.slice(0, 3)) > avg(wins.slice(3, 5)) && avg(wins.slice(3, 5)) > avg(wins.slice(5)), wins.map(w => w.toFixed(2)).join(" "));
+});
+test("the same shot again and again stops working, and a repeated shot gets a different ball", () => {
+	const rate = (only, n) => { let w = 0; for (const c of CHASES) { for (let i = 0; i < n; i++) { const g = new Game({ seed: 1000 + i * 17, chase: c.id }), b = makeBot({ seed: 5 + i * 31, only }); while (g.phase !== "over") { g.step(b(g)); } w += g.result === "won"; } } return w / n / 8; };
+	for (const s of [ "loft", "pull", "drive" ]) { const r = rate(s, 25); assert.ok(r <= 0.2, `${s} wins ${r}`); }
+	const fit = n => { let f = 0; for (let i = 0; i < 300; i++) { const g = new Game({ seed: 50 + i, chase: 5 }); g.habit = { shot: "loft", n }; f += fitFor(buildFlight(g.pickBall()), "loft").fit; } return f / 300; };
+	assert.ok(fit(3) < fit(0) * 0.75, `${fit(3)} against ${fit(0)}`); const g = new Game({ seed: 4, chase: 5 }); g.habit = { shot: "loft", n: 2 }; assert.ok(g.pickBall().seen);
+});
+test("models: every file the game asks for is there, and all of them together stay near 8 MB", () => {
+	const root = new URL("../models/", import.meta.url), has = [ ...readdirSync(root), ...readdirSync(new URL("tex/", root)) ];
+	for (const n of [ "batter", "partner", "keeper", "Pinky", "Sonu", "Munni", "Tinku", "Montu", "fast", "spin", "mystery", "didi", "aunty", "rider", "lane", "things" ]) { assert.ok(has.includes(n + ".glb"), n); }
+	for (const h of HOUSES) { assert.ok(has.includes(h.id + ".webp"), h.id); assert.ok(has.includes(`side-${h.colour}.webp`), h.colour); } for (const n of [ "end", "back", "ground" ]) { assert.ok(has.includes(n + ".webp"), n); }
+	const size = [ root, new URL("tex/", root) ].flatMap(d => readdirSync(d).filter(f => f.includes(".")).map(f => statSync(new URL(f, d)).size)).reduce((a, b) => a + b, 0) / 1e6; assert.ok(size < 8.1, `${size} MB`);
 });
 test("lines: every moment has at least three, and none comes back before all were used", () => {
 	for (const [ k, l ] of Object.entries(LINES)) { assert.ok(l.length >= 3, k); for (let r = 0; r < 4; r++) { let last = null; const set = new Set(); for (let i = 0; i < l.length; i++) { const t = pickLine(k).text; assert.notEqual(t, last, k); last = t; set.add(t); } assert.equal(set.size, new Set(l.map(x => x[1])).size, k); } }

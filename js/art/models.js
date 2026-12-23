@@ -38,7 +38,7 @@ const pictures = new Map();
 export const picture = name => pictures.get(name) || null;
 async function look(name, base) { const i = new Image(); i.src = new URL("tex/" + name.slice(4) + ".webp", base).href; await i.decode(); pictures.set(name.slice(4), i); }
 export async function loadModels(names, step = () => {}) {
-	const base = new URL("../../models/", import.meta.url), failed = []; let done = 0;
-	await Promise.all(names.map(n => (n.startsWith("tex/") ? look(n, base) : one(n, base)).catch(() => { failed.push(n); }).finally(() => step(++done / names.length))));
+	const base = new URL("../../models/", import.meta.url), failed = [], heavy = n => n === "lane" ? 7 : n.startsWith("tex/") ? 0.4 : 1, all = names.reduce((s, n) => s + heavy(n), 0); let done = 0;
+	await Promise.all(names.map(n => (n.startsWith("tex/") ? look(n, base) : one(n, base)).catch(() => { failed.push(n); }).finally(() => step((done += heavy(n)) / all))));
 	return failed;
 }
