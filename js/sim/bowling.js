@@ -12,7 +12,7 @@ export const BOWLERS = {
 		name: "Raju", role: "Fast. Bowls first, thinks later.", runup: 1.75, from: -23.5, height: 2.1, x: -0.3, err: 0.8,
 		balls: {
 			stock: { w: 5, speed: 16.4, line: 0.18, len: 6, swing: 0.9, turn: 0, e: 0.66 },
-			short: { w: 3, speed: 16.8, line: 0.12, len: 8, swing: 0, turn: 0, e: 0.75, clue: "long", tip: "Extra long run-up: short ball, up near your chest. Pull or cut." },
+			short: { w: 3, speed: 16.8, line: 0.12, len: 7.8, swing: 0, turn: 0, e: 0.68, clue: "long", tip: "Extra long run-up: short ball, up near your chest. Pull or cut." },
 			yorker: { w: 2, speed: 17, line: 0.03, len: 2.2, swing: 0.4, turn: 0, e: 0.5, clue: "shoes", tip: "He is staring at your shoes: full and fast. Drive it." },
 			slower: { w: 2, speed: 12, line: 0.02, len: 4.6, swing: 0, turn: 0, e: 0.62, clue: "jog", tip: "Lazy run-up: slower ball. Wait for it, then loft." },
 			wideOff: { w: 2, speed: 16, line: 0.55, len: 6.6, swing: 1.2, turn: 0.2, e: 0.68 }
@@ -35,7 +35,7 @@ export const BOWLERS = {
 			moon: { w: 3, speed: 7, line: 0.04, len: 2.2, swing: 0, turn: 0, e: 0.6, clue: "moon", tip: "Both arms up: a moon ball. Patience, then loft." },
 			grubber: { w: 2, speed: 13.4, line: 0.04, len: 9, swing: 0, turn: 0, e: 0.14, clue: "low", tip: "He ducked: it will roll along the ground. Drive, do not be fancy." },
 			zigzag: { w: 3, speed: 11.4, line: -0.6, len: 5.6, swing: 2.4, turn: 1.6, e: 0.64, clue: "wiggle", tip: "He wiggled: big swing, then big turn to the off. Cut." },
-			bounceBall: { w: 3, speed: 11.2, line: -0.05, len: 6.2, swing: 0, turn: -0.2, e: 0.88, clue: "hop", tip: "He hopped: it will jump at you. Pull." }
+			bounceBall: { w: 3, speed: 11.2, line: -0.05, len: 6.2, swing: 0, turn: -0.2, e: 0.84, clue: "hop", tip: "He hopped: it will jump at you. Pull." }
 		}
 	}
 };

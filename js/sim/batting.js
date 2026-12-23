@@ -8,9 +8,9 @@ export const PERFECT = 0.03, GOOD = 0.065, POOR = 0.105, MISS = 0.14;
 
 // angle: degrees from straight, plus is the off side (right). cz: where the bat meets the ball.
 export const SHOTS = {
-	drive: { label: "Straight drive", key: "SPACE", angle: 1, cz: -1.55, v: 26, el: 1.5, x: [ -0.3, 0.42, 0.24 ], y: [ 0, 0.62, 0.24 ], line: 9 },
+	drive: { label: "Straight drive", key: "SPACE", angle: 1, cz: -1.55, v: 26.5, el: -1, x: [ -0.32, 0.42, 0.3 ], y: [ 0, 0.68, 0.32 ], line: 9 },
 	cut: { label: "Cut", key: "RIGHT", angle: 30, cz: -0.55, v: 20.5, el: -3, x: [ 0.3, 1.2, 0.17 ], y: [ 0.25, 1.35, 0.25 ], line: 5 },
-	pull: { label: "Pull", key: "LEFT", angle: -33, cz: -1, v: 21, el: -4, x: [ -0.7, 0.34, 0.22 ], y: [ 0.72, 1.6, 0.2 ], line: 5 },
+	pull: { label: "Pull", key: "LEFT", angle: -33, cz: -1, v: 21, el: -4, x: [ -0.7, 0.24, 0.19 ], y: [ 0.74, 1.6, 0.17 ], line: 5 },
 	flick: { label: "Flick", key: "DOWN", angle: -29, cz: -0.95, v: 17.8, el: -2, x: [ -0.95, -0.02, 0.16 ], y: [ 0.05, 0.95, 0.25 ], line: 5 },
 	loft: { label: "Loft", key: "UP", angle: 0, cz: -1.5, v: 21.9, el: 35.5, x: [ -0.32, 0.36, 0.2 ], y: [ 0.12, 0.72, 0.2 ], line: 7 }
 };

@@ -50,11 +50,11 @@ export class Game {
 		this.dog = { on: false, x: -8, z: -9, state: "away" };
 		this.traffic = null;
 		this.bowler = { x: 0, z: -18, kind: this.chase.bowlers[0], name: "bowler", role: "bowler", cool: 0, vx: 0, vz: 0 };
-		this.keeper = { x: 1.15, z: 1.7, name: "keeper", role: "keeper", cool: 0, vx: 0, vz: 0 };
+		this.keeper = { x: 1.95, z: 0.7, name: "keeper", role: "keeper", cool: 0, vx: 0, vz: 0 };
 		this.fielders = [];
 		this.setField(true);
 		this.enter("ready");
-		this.readyFor = 1.6;
+		this.readyFor = 2.4;
 	}
 	emit(type, data = {}) { this.events.push({ type, time: this.time, ...data }); }
 	drain() { const e = this.events; this.events = []; return e; }
@@ -130,7 +130,7 @@ export class Game {
 	}
 	walkHome(speed) {
 		for (const f of this.fielders) { f.tx = f.hx; f.tz = f.hz; this.move(f, speed); }
-		this.keeper.tx = 1.15; this.keeper.tz = 1.7; this.move(this.keeper, speed);
+		this.keeper.tx = 1.95; this.keeper.tz = 0.7; this.move(this.keeper, speed);
 		const c = this.cow, dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz);
 		c.walking = d > 0.1;
 		if (c.walking) { c.x += dx / d * 0.75 * DT; c.z += dz / d * 0.75 * DT; c.heading = Math.atan2(dx, dz); }
@@ -201,7 +201,7 @@ export class Game {
 	}
 	followThrough() {
 		const B = this.bowler;
-		B.tx = -1.5; B.tz = -12.4; this.move(B, 3);
+		B.tx = -1.8; B.tz = -12.4; this.move(B, 3);
 	}
 
 	// ---- ball in play ----
@@ -226,14 +226,18 @@ export class Game {
 		for (const f of this.everyone) {
 			if (f.role === "keeper" && !path.some(p => p.z > -4 && p.t > 0.3)) { continue; }
 			const speed = this.speedOf(f);
+			let first = null;
 			for (const p of path) {
+				if (first !== null && p.t > first + 0.9) { break; }
 				if (p.y > REACH_Y) { continue; }
 				const d = Math.max(0, Math.hypot(p.x - f.x, p.z - f.z) - REACH * 0.7);
 				if (d / speed + react <= p.t) {
 					// A fair catch is worth a small wait.
-					const score = p.t - (p.bounces === 0 && !p.wall && L.bounces === 0 ? 0.8 : 0);
+					first ??= p.t;
+					const catchable = p.bounces === 0 && L.bounces === 0 && (!p.wall || this.rules.wallCatch);
+					const one = this.rules.oneBounce && p.bounces === 1 && p.high && (!p.wall || this.rules.wallCatch) && p.y > 0.5 && p.y < 1.4;
+					const score = p.t - (catchable ? 0.8 : one ? 0.6 : 0);
 					if (!best || score < best.score) { best = { f, p, score }; }
-					break;
 				}
 			}
 		}
@@ -349,6 +353,8 @@ export class Game {
 			const skill = this.chase.skill, stretch = Math.min(1, d / REACH);
 			const air = L.bounces === 0 && (!L.wall || this.rules.wallCatch);
 			const one = this.rules.oneBounce && L.bounces === 1 && L.high && (!L.wall || this.rules.wallCatch) && b.y > 0.3;
+			// Wait half a moment for a ball that is coming up nicely off its one bounce.
+			if (!air && !one && this.rules.oneBounce && L.bounces === 1 && L.high && !L.wall && b.vy > 1.5) { continue; }
 			f.cool = 0.55;
 			if (air || one) {
 				const p = air ? clamp((1.1 - 0.024 * speed - 0.22 * stretch) * (0.35 + 0.65 * skill), 0.08, 0.97) : clamp((0.9 - 0.035 * speed - 0.2 * stretch) * skill, 0.05, 0.85);
@@ -366,7 +372,7 @@ export class Game {
 			}
 			const p = clamp(1.18 - 0.036 * speed - 0.2 * stretch, 0.25, 0.98) * (0.4 + 0.6 * skill) + (speed < 6 ? 0.2 : 0);
 			if (this.rng.chance(p)) {
-				this.holder = f; f.hold = 0.46; f.vx = f.vz = 0;
+				this.holder = f; f.hold = 0.58; f.vx = f.vz = 0;
 				b.vx = b.vy = b.vz = 0;
 				this.emit("stop", { by: f.name });
 			} else {
@@ -489,7 +495,7 @@ export class Game {
 		else {
 			const f = this.holder || L.chaser, at = this.holder ? f : L.search || L.meet || f;
 			const d = Math.min(Math.hypot(at.x, at.z), Math.hypot(at.x, at.z - FAR_STUMPS_Z));
-			const wait = this.holder ? Math.max(0, f.hold) : L.search ? (L.search.there ? L.search.t : 3) + 0.4 : L.eta + 0.46;
+			const wait = this.holder ? Math.max(0, f.hold) : L.search ? (L.search.there ? L.search.t : 3) + 0.4 : L.eta + 0.58;
 			have = wait + d / THROW + 0.2;
 		}
 		return { need, have, margin: have - need, from };
