@@ -7,6 +7,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys
 from sculpt import *
 from glb import Glb
 OUT = os.path.join(HERE, "..", "..", "models")
+_carve = carve
+carve = lambda f, lo, hi, h, n: _carve(f, lo, hi, h, int(n * .8))      # one place to make everyone lighter
 BONES = [ "pelvis", "chest", "head" ] + [ b + s for s in "RL" for b in ("uarm", "farm", "hand", "fing", "tip", "thumb", "thigh", "shin", "foot") ]
 B = { n: i for i, n in enumerate(BONES) }
 SKIN, TOP, LOW, HAIR, SHOE, EYE = 0, .2, .4, .6, .8, 1

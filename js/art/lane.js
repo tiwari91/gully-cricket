@@ -2,6 +2,7 @@
 // Every size comes from sim/layout.js, so the walls you see are the walls the ball hits.
 import * as THREE from "three";
 import { ALLEYS, BACK_Z, CREASE_Z, DRAINS, END_H, END_Z, FAR_CREASE_Z, GATE, HALF_W, HOUSES, PUDDLES, TWO_LINE, WASHING, WINDOWS, WIRES, wireY } from "../sim/layout.js";
+import { model, picture } from "./models.js";
 import { Builder, HAND, canvas, matte, noise, satin } from "./kit.js";
 
 const PAINT = {
@@ -59,18 +60,41 @@ function wicketArt(c, x, y, s, colour) {
 	c.beginPath(); c.moveTo(x - s * 0.24, y - s * 1.03); c.lineTo(x + s * 0.24, y - s * 1.05); c.stroke();
 }
 const EXTRAS = {
-	L1: (c, w, h, k) => sign(c, w * 0.62, h - 2.1 * k, 150, 74, "#f2ead3", "#a3282c", [ "NO CRICKET", "HERE. -- Aunty" ], -0.03),
-	L2: (c, w, h, k) => { sign(c, w * 0.36, h - 2.4 * k, 190, 84, "#fbf0cf", "#1f5c86", [ "CHAI  Rs 10", "TALK  FREE" ], 0.015); wicketArt(c, w * 0.88, h - 6, 88, "rgba(250,245,230,.85)"); },
-	L3: (c, w, h, k) => { sign(c, w * 0.3, h - 2.6 * k, 170, 70, "#22557c", "#f6e7b8", [ "TUITION: MATHS" ], 0.02); },
-	R1: (c, w, h, k) => sign(c, w * 0.12, h - 2.2 * k, 120, 60, "#d9b13b", "#3a2115", [ "NO PARKING" ], 0.02),
-	R2: (c, w, h, k) => { sign(c, w * 0.42, h - 2.5 * k, 170, 86, "#fbf0cf", "#7a2348", [ "TAILOR", "Ready yesterday" ], -0.02); },
-	R3: (c, w, h, k) => { c.fillStyle = "rgba(252,248,235,.85)"; c.font = `bold 40px ${HAND}`; c.fillText("Raju was OUT", w * 0.1, h - 1.5 * k); }
+	L1: (c, w, h, k) => sign(c, w * 0.475, h - 2.15 * k, 150, 74, "#f2ead3", "#a3282c", [ "NO CRICKET", "HERE. -- Aunty" ], -0.03),
+	L2: (c, w, h, k) => { sign(c, w * 0.345, h - 2.5 * k, 190, 84, "#fbf0cf", "#1f5c86", [ "CHAI  Rs 10", "TALK  FREE" ], 0.015); wicketArt(c, w * 0.88, h - 6, 88, "rgba(250,245,230,.85)"); },
+	L3: (c, w, h, k) => { sign(c, w * 0.42, h - 2.4 * k, 170, 70, "#22557c", "#f6e7b8", [ "TUITION: MATHS" ], 0.02); },
+	R1: (c, w, h, k) => sign(c, w * 0.575, h - 2.2 * k, 120, 60, "#d9b13b", "#3a2115", [ "NO PARKING" ], 0.02),
+	R2: (c, w, h, k) => { sign(c, w * 0.262, h - 2.35 * k, 146, 80, "#fbf0cf", "#7a2348", [ "TAILOR", "Ready yesterday" ], -0.02); },
+	R3: (c, w, h, k) => { c.fillStyle = "rgba(252,248,235,.85)"; c.font = `bold 40px ${HAND}`; c.fillText("Raju was OUT", w * 0.41, h - 1.5 * k); }
 };
 
+export const PICTURES = [ ...HOUSES.map(h => h.id), ...Object.keys(PAINT).map(c => "side-" + c), "end", "back", "ground" ];
+// Takes every call and builds nothing: the sculpted lane already has those parts.
+const nobody = new Proxy({}, { get: () => () => nobody });
+// A painted wall with today's signs and scribbles on top. `k` is the scale the signs were drawn in.
+function painted(name, metres, tall, k, draw) {
+	const img = picture(name), w = img.naturalWidth, h = img.naturalHeight, q = w / metres / k;
+	return canvas(w, h, c => { c.drawImage(img, 0, 0); if (draw) { c.scale(q, q); draw(c, Math.round(metres * k), Math.round(tall * k), k); } });
+}
+function sculptedLane(root) {
+	const kinds = { solid: matte, metal: satin, leaves: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }) };
+	for (const [ n, p ] of Object.entries(model("lane").parts)) { if (n.startsWith("wash")) { continue; } const m = new THREE.Mesh(p.geo, kinds[n.replace(/\d+$/, "")]); m.castShadow = m.receiveShadow = true; m.name = "lane:" + n; root.add(m); }
+	const sides = {};
+	for (const o of HOUSES) {
+		const len = o.z0 - o.z1, g = new THREE.BoxGeometry(4, o.h, len), uv = g.attributes.uv, front = o.side < 0 ? 0 : 1;
+		for (let i = 0; i < 24; i++) { const f = i >> 2; if (f > 3) { uv.setY(i, uv.getY(i) * o.h / 6.4); } else if (f > 1) { uv.setXY(i, 0.5, 0.5); } }
+		// Two parts only: the wall you play against, and everything else.
+		g.clearGroups(); g.addGroup(front * 6, 6, 0); g.addGroup(12, 24, 1);
+		const flat = new THREE.MeshStandardMaterial({ map: sides[o.colour] ??= painted("side-" + o.colour, 4, 6.4, 64), roughness: 0.93 });
+		const m = new THREE.Mesh(g, [ new THREE.MeshStandardMaterial({ map: painted(o.id, len, o.h, 64, EXTRAS[o.id]), roughness: 0.93 }), flat ]); m.position.set(o.side * (HALF_W + 2), o.h / 2, (o.z0 + o.z1) / 2); m.castShadow = m.receiveShadow = true; root.add(m);
+	}
+}
 export function buildLane() {
-	const root = new THREE.Group(), solid = new Builder(), shiny = new Builder();
+	const root = new THREE.Group(), done = !!model("lane") && PICTURES.every(picture), solid = done ? nobody : new Builder(), shiny = done ? nobody : new Builder();
 	root.name = "lane";
-	groundOf(root);
+	groundOf(root, done);
+	if (done) { sculptedLane(root); }
+	else {
 
 	HOUSES.forEach((o, i) => {
 		const len = o.z0 - o.z1, depth = 4, x = o.side * (HALF_W + depth / 2), p = PAINT[o.colour];
@@ -94,17 +118,18 @@ export function buildLane() {
 		}
 	});
 	doors(solid);
+	}
 	const windows = windowsOf(root, solid);
 	gateOf(root, shiny, solid);
-	endWall(root, solid);
-	backWall(solid, root);
+	endWall(root, solid, done);
+	backWall(solid, root, done);
 	balconies(solid, shiny);
 	drainsOf(solid);
 	overhead(root, solid);
 	plants(solid);
 	chaiCorner(solid);
 
-	root.add(solid.mesh(matte), shiny.mesh(satin));
+	if (!done) { root.add(solid.mesh(matte), shiny.mesh(satin)); }
 	const washing = washingOf(root), lamps = lampsOf(root), pools = puddlesOf(root);
 	return {
 		// day, evening or rain; dark goes from 0 to 1 when the power fails.
@@ -123,10 +148,11 @@ export function buildLane() {
 	};
 }
 
-function groundOf(root) {
+function groundOf(root, done) {
 	const w = 9, len = BACK_Z - END_Z + 1, k = 52;
-	const tex = canvas(w * k, Math.round(len * k), (c, W, H) => {
+	const tex = (done ? d => painted("ground", w, len, k, d) : d => canvas(w * k, Math.round(len * k), d))((c, W, H) => {
 		const r = noise(4242), px = x => (x + w / 2) * k, pz = z => (z - (END_Z - 0.5)) * k;
+		if (!done) {
 		c.fillStyle = "#a89680"; c.fillRect(0, 0, W, H);
 		for (let i = 0; i < 700; i++) { c.globalAlpha = 0.03 + r() * 0.05; c.fillStyle = r() < 0.55 ? "#5d4c3f" : "#f0dfc0"; c.beginPath(); c.ellipse(r() * W, r() * H, 8 + r() * 70, 6 + r() * 34, r() * 3, 0, 7); c.fill(); }
 		c.globalAlpha = 1;
@@ -140,6 +166,7 @@ function groundOf(root) {
 		const g = c.createLinearGradient(px(-1.25), 0, px(1.25), 0);
 		g.addColorStop(0, "rgba(232,214,182,0)"); g.addColorStop(0.18, "rgba(214,194,160,.5)"); g.addColorStop(0.82, "rgba(214,194,160,.5)"); g.addColorStop(1, "rgba(232,214,182,0)");
 		c.fillStyle = g; c.fillRect(px(-1.25), pz(-15.8), 2.5 * k, 16.6 * k);
+		}
 		// Chalk.
 		const chalk = (x0, z0, x1, z1) => {
 			for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(255,252,242,${0.5 + r() * 0.3})`; c.lineWidth = 2.4; c.beginPath(); c.moveTo(px(x0) + (r() - 0.5) * 3, pz(z0) + (r() - 0.5) * 3); c.lineTo(px(x1) + (r() - 0.5) * 3, pz(z1) + (r() - 0.5) * 3); c.stroke(); }
@@ -186,7 +213,12 @@ function doors(b) {
 }
 
 function windowsOf(root, b) {
-	const glassMat = new THREE.MeshStandardMaterial({ color: "#a9d5de", roughness: 0.12, metalness: 0.35, emissive: "#ffd48a", emissiveIntensity: 0.12 });
+	const pane = canvas(256, 256, c => {      // the sky and a curtain in the glass
+		const g = c.createLinearGradient(0, 0, 60, 256); g.addColorStop(0, "#d3ecf3"); g.addColorStop(0.45, "#8fbccb"); g.addColorStop(1, "#3f6672"); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+		for (const [ a, q ] of [ [ 0, 70 ], [ 186, 256 ] ]) { for (let x = a; x < q; x += 14) { c.fillStyle = `rgba(${x % 28 ? "214,120,96" : "240,160,128"},.42)`; c.fillRect(x, 0, 14, 256); } }
+		c.fillStyle = "rgba(255,255,255,.34)"; for (const [ x, w ] of [ [ 70, 34 ], [ 122, 14 ] ]) { c.beginPath(); c.moveTo(x + 60, 0); c.lineTo(x + 60 + w, 0); c.lineTo(x - 40 + w, 256); c.lineTo(x - 40, 256); c.fill(); }
+	});
+	const glassMat = new THREE.MeshStandardMaterial({ map: pane, emissiveMap: pane, roughness: 0.12, metalness: 0.1, emissive: "#ffd48a", emissiveIntensity: 0.12 });
 	const dark = new THREE.MeshStandardMaterial({ color: "#1d1613", roughness: 1 });
 	const out = {};
 	Object.defineProperty(out, "w", { value: { glassMat } });
@@ -234,14 +266,16 @@ function gateOf(root, sh, b) {
 	for (const [ dx, y, dz, r ] of [ [ 0, 3.2, 0, 1.05 ], [ -0.8, 2.8, 0.6, 0.75 ], [ 0.7, 2.9, -0.7, 0.8 ], [ -0.2, 3.8, -0.5, 0.75 ] ]) { b.add(new THREE.IcosahedronGeometry(r, 1), dx > 0 ? "#4d7a38" : "#5f8f42", x + 2.3 + dx, y, -7.3 + dz); }
 }
 
-function endWall(root, b) {
+function endWall(root, b, done) {
 	const w = 9.6, h = END_H, k = 100;
-	const tex = canvas(w * k, h * k, (c, W, H) => {
+	const tex = (done ? d => painted("end", w, h, k, d) : d => canvas(w * k, h * k, d))((c, W, H) => {
 		const r = noise(77);
+		if (!done) {
 		c.fillStyle = "#e8d9b9"; c.fillRect(0, 0, W, H);
 		for (let i = 0; i < 80; i++) { c.globalAlpha = 0.05 + r() * 0.05; c.fillStyle = r() < 0.5 ? "#fff" : "#6b4a34"; c.beginPath(); c.ellipse(r() * W, r() * H, 20 + r() * 90, 14 + r() * 40, r(), 0, 7); c.fill(); }
 		c.globalAlpha = 1;
 		c.fillStyle = "#a94f3e"; c.fillRect(0, H - 105, W, 105); c.fillStyle = "#fff7e4"; c.fillRect(0, H - 112, W, 7);
+		}
 		wicketArt(c, W / 2, H - 6, 175, "rgba(255,250,235,.95)");
 		c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b03a2e"; c.font = `bold 190px ${HAND}`;
 		c.fillText("6", W * 0.27, H * 0.34); c.fillText("6", W * 0.73, H * 0.34);
@@ -258,12 +292,12 @@ function endWall(root, b) {
 	b.tube(0.25, 0.16, 6, "#6e4d33", 5.6, 3, -35);
 	for (const [ dx, y, dz, q ] of [ [ 0, 6.8, 0, 2 ], [ -1.4, 6.1, 0.4, 1.4 ], [ 1.5, 6.3, -0.4, 1.5 ], [ 0.2, 8.1, 0, 1.3 ] ]) { b.add(new THREE.IcosahedronGeometry(q, 1), dx < 0 ? "#6b9447" : "#55803b", 5.6 + dx, y, -35 + dz); }
 }
-function backWall(b, root) {
+function backWall(b, root, done) {
 	b.span(-HALF_W, HALF_W, 0, 2.6, BACK_Z, BACK_Z + 0.3, "#c9a67a"); b.span(-HALF_W, HALF_W, 2.6, 2.7, BACK_Z - 0.05, BACK_Z + 0.35, "#a94f3e");
-	const tex = canvas(900, 260, (c, W, H) => {
-		const r = noise(55); c.fillStyle = "#7fb0b8"; c.fillRect(0, 0, W, H);
+	const tex = (done ? d => painted("back", 9, 2.6, 100, d) : d => canvas(900, 260, d))((c, W, H) => {
+		if (!done) { const r = noise(55); c.fillStyle = "#7fb0b8"; c.fillRect(0, 0, W, H);
 		for (let i = 0; i < 60; i++) { c.globalAlpha = 0.06; c.fillStyle = r() < 0.5 ? "#fff" : "#3a2a22"; c.beginPath(); c.ellipse(r() * W, r() * H, 20 + r() * 70, 12 + r() * 30, r(), 0, 7); c.fill(); }
-		c.globalAlpha = 1; c.fillStyle = "#2f6d99"; c.fillRect(0, H - 70, W, 70);
+		c.globalAlpha = 1; c.fillStyle = "#2f6d99"; c.fillRect(0, H - 70, W, 70); }
 		sign(c, 60, 40, 250, 100, "#fbf0cf", "#a3282c", [ "HOMEWORK", "FIRST" ], -0.02); sign(c, 620, 50, 210, 90, "#d9b13b", "#3a2115", [ "LOST BALLS", "SOLD HERE" ], 0.02);
 		c.fillStyle = "rgba(255,250,235,.9)"; c.font = `bold 44px ${HAND}`; c.fillText("Raju 12*", 370, 80); c.font = `bold 32px ${HAND}`; c.fillText("Me 100 (true)", 360, 128);
 	});
@@ -316,6 +350,8 @@ function washingOf(root) {
 	root.add(new THREE.Line(rope, new THREE.LineBasicMaterial({ color: "#efe6d2" })));
 	const step = (W.x1 - W.x0) / n;
 	for (let i = 0; i < n; i++) {
+		const ready = model("lane") && model("lane").parts["wash" + i];
+		if (ready) { const m = new THREE.Mesh(ready.geo, matte); m.castShadow = m.receiveShadow = true; m.position.set(W.x0 + step * (i + 0.5), W.rope - 0.01, W.z); root.add(m); list.push(m); continue; }
 		const b = new Builder(), w = step * 0.86, h = (W.rope - W.y0) * (i % 2 ? 0.82 : 1), c = cs[i];
 		if (i % 2 === 0) { b.box(w * 0.62, h, 0.02, c, 0, -h / 2, 0).box(w, h * 0.32, 0.02, c, 0, -h * 0.18, 0); }
 		else { b.box(w * 0.8, h * 0.3, 0.02, c, 0, -h * 0.15, 0).box(w * 0.34, h * 0.75, 0.02, c, -w * 0.21, -h * 0.6, 0).box(w * 0.34, h * 0.75, 0.02, c, w * 0.21, -h * 0.6, 0); }

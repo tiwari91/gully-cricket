@@ -33,8 +33,12 @@ async function one(name, base) {
 	for (const m of gltf.scene.children) { if (m.isMesh) { parts[m.name] = { geo: unpack(m), extras: m.userData }; } }
 	ready.set(name, { parts, ...gltf.scene.userData });
 }
+// Pictures for the walls and the ground.
+const pictures = new Map();
+export const picture = name => pictures.get(name) || null;
+async function look(name, base) { const i = new Image(); i.src = new URL("tex/" + name.slice(4) + ".webp", base).href; await i.decode(); pictures.set(name.slice(4), i); }
 export async function loadModels(names, step = () => {}) {
 	const base = new URL("../../models/", import.meta.url), failed = []; let done = 0;
-	await Promise.all(names.map(n => one(n, base).catch(() => { failed.push(n); }).finally(() => step(++done / names.length))));
+	await Promise.all(names.map(n => (n.startsWith("tex/") ? look(n, base) : one(n, base)).catch(() => { failed.push(n); }).finally(() => step(++done / names.length))));
 	return failed;
 }
