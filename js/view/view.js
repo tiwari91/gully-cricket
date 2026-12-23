@@ -75,7 +75,12 @@ export class View {
 		this.bx = { x: -0.5, z: -0.85 }; this.swingFrom = null; this.game = game; this.dark = 0; this.place = game.setting; this.setLight(0); this.replay.clear(); this.replay.nodes();
 		this.director.reset();
 	}
-	setLight(d) { this.sc.setPlace(this.place, d); this.lane.setPlace(this.place, d); this.ball.material.emissiveIntensity = 0.35 + (this.place === "evening" ? 0.35 : 0) + d * 1.5; }
+	setLight(d) { this.sc.setPlace(this.place, d); this.lane.setPlace(this.place, d); art.night(d); this.ball.material.emissiveIntensity = 0.35 + (this.place === "evening" ? 0.35 : 0) + d * 1.5; }
+	// Shows everybody for one picture, so the graphics card has all of it before the first ball.
+	warm(draw) {
+		const list = [ ...Object.values(this.people), this.cow, this.dog, this.moving ].map(p => p.root), was = list.map(r => r.visible);
+		list.forEach(r => { r.visible = true; }); draw(); list.forEach((r, i) => { r.visible = was[i]; });
+	}
 	brokenNow() { return this.game ? this.game.broken : []; }
 	act(who, pose, dur, delay = 0) { const p = this.people[who]; if (p) { p.act = { pose, t0: this.t + delay, dur }; if (MOOD[pose]) { this.feel(who, MOOD[pose], dur + 0.4, delay); } } }
 	feel(who, mood, dur = 1.5, delay = 0) { const p = this.people[who]; if (p) { p.feeling = { mood, from: this.t + delay, to: this.t + delay + dur }; } }

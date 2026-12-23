@@ -16,7 +16,11 @@ import { load, record, save } from "./store.js";
 const params = new URLSearchParams(location.search);
 const data = load(), sound = new Sound(data.sound), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("reduced");
 const sc = makeScene(document.getElementById("scene"), params.has("low") ? false : data.high);
-await loadArt(() => {}, !params.has("simple"));
+const loading = document.getElementById("loading"), LOADING = [ "Marking the crease...", "Finding the ball...", "Calling everybody down...", "Stacking the bricks...", "Moving the scooter..." ];
+await loadArt(k => {
+	document.getElementById("loadBar").style.transform = `scaleX(${Math.max(0.03, k)})`;
+	document.getElementById("loadText").textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * LOADING.length))];
+}, !params.has("simple"));
 const view = new View(sc, { reduced });
 const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, replaying: false, bot: null, frames: [], speed: 1 };
 const keys = { left: false, right: false, up: false, down: false, hit: false };
@@ -87,7 +91,7 @@ function handle(e) {
 	if (app.state === "title") { return; }
 	sound.onEvent(e);
 	switch (e.type) {
-		case "runup": app.hint = null; ui.hush(); ui.score(g); ui.rightSide(g); if (g.lesson) { ui.showTip(LESSON.steps[g.lesson.step].text, 9); } else if (e.tip && data.hints && (g.endless ? g.balls < 12 : g.chase.id <= 4)) { ui.showTip(e.tip, 2.6); } else if (g.bowled % 3 === 1) { speak("ready", false); } break;
+		case "runup": app.hint = null; ui.hush(); ui.score(g); ui.rightSide(g); if (g.lesson) { ui.showTip(LESSON.steps[g.lesson.step].text, 9); } else if (e.seen) { speak("habit"); } else if (e.tip && data.hints && (g.endless ? g.balls < 12 : g.chase.id <= 4)) { ui.showTip(e.tip, 2.6); } else if (g.bowled % 3 === 1) { speak("ready", false); } break;
 		case "newBowler": speak(e.kind); break;
 		case "release": app.hint = g.lesson ? (LESSON.steps[g.lesson.step].shot === "run" ? "drive" : LESSON.steps[g.lesson.step].shot) : data.hints && !g.endless && g.chase.glow ? bestShot(g.flight).shot : null; break;
 		case "hit": app.hint = null; ui.showTiming(e.res, e.kph); if (g.lesson && LESSON.steps[g.lesson.step].shot === "run") { ui.showTip("Now HOLD SPACE and run!", 3); } break;
@@ -207,3 +211,7 @@ title();
 if (params.has("lesson")) { play(true); }
 else if (params.has("chase") || params.has("endless")) { openCard(params.has("endless") ? 0 : Number(params.get("chase"))); if (params.has("go")) { play(); } }
 requestAnimationFrame(frame);
+// The first picture is drawn behind the loading screen, so nothing pops in.
+view.warm(() => render(performance.now()));
+loading.classList.add("done"); setTimeout(() => loading.remove(), 400);
+app.loaded = Math.round(performance.now());

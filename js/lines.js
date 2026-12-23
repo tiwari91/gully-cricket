@@ -39,6 +39,7 @@ export const LINES = {
 	appeal: [ [ "bowler", "HOWZAT!" ], [ "keeper", "HOWZAT! ...For what? For fun." ], [ "bowler", "That is OUT in some country." ], [ "keeper", "Umpire says not out. I am sorry to myself." ] ],
 	line: [ [ "partner", "Over the line! Two! I did not even move." ], [ "batter", "Straight. Like in the books." ], [ "bowler", "Who drew that line so close?" ], [ "keeper", "Two runs. The chalk does not lie." ] ],
 	dive: [ [ "fielder", "My knees! My new knees!" ], [ "keeper", "Flying! Somebody saw that?" ], [ "bowler", "THAT is commitment. Look and learn." ], [ "fielder", "Mummy will ask about this shirt." ] ],
+	habit: [ [ "bowler", "Same shot again? I have seen this film." ], [ "keeper", "He only knows one shot. Bowl him the other one!" ], [ "bowler", "Ah, that shot. My turn to think." ], [ "partner", "Play something else, yaar. They are learning!" ], [ "bowler", "Three times? No, no. Not with me." ] ],
 	diveMiss: [ [ "fielder", "I hugged the ground. Ground is nice." ], [ "keeper", "Full marks for style. Zero for ball." ], [ "bowler", "Swimming is on Sunday." ] ],
 	roof: [ [ "fielder", "It is on the roof! Shh. Listen..." ], [ "keeper", "Wait... wait... is it rolling?" ], [ "partner", "Stay up there! Stay!" ] ],
 	roofDrop: [ [ "fielder", "It is coming back! Catch it! No, field it!" ], [ "batter", "Not out! Not out! Play on!" ], [ "keeper", "Good roof. Honest roof." ] ],

@@ -7,13 +7,17 @@ const V3 = THREE.Vector3, Q4 = THREE.Quaternion, cl = (v, a = 0, b = 1) => Math.
 const FACES = [ "happy", "shocked", "angry", "sad", "blink" ], MOODS = [ "calm", "happy", "shocked", "angry", "sad" ];
 const M = new THREE.Matrix4(), X = new V3(), Y = new V3(), Z = new V3(), FWD = new V3(0, 0, -1);
 
+// In a power cut everybody gets a cool edge of moonlight and a little light of their own, so they stay easy to find.
+const night = { value: 0 };
+export const setNight = d => { night.value = d; };
+
 // Cloth, skin, hair and shoes share one material; the region number stored in the model tells them apart.
 function cloth(trim, stripe, band) {
 	const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
 	m.onBeforeCompile = s => {
-		s.uniforms.trim = { value: new THREE.Color(trim) }; s.uniforms.stripe = { value: stripe }; s.uniforms.band = { value: new THREE.Vector4(...band) };
+		s.uniforms.night = night; s.uniforms.trim = { value: new THREE.Color(trim) }; s.uniforms.stripe = { value: stripe }; s.uniforms.band = { value: new THREE.Vector4(...band) };
 		s.vertexShader = "attribute float region; varying float vR; varying vec3 vRest;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvR = region; vRest = position;");
-		s.fragmentShader = "uniform vec3 trim; uniform float stripe; uniform vec4 band; varying float vR; varying vec3 vRest;\n" + s.fragmentShader
+		s.fragmentShader = "uniform float night; uniform vec3 trim; uniform float stripe; uniform vec4 band; varying float vR; varying vec3 vRest;\n" + s.fragmentShader
 			.replace("#include <color_fragment>", `#include <color_fragment>
 	float isTop = step(.1, vR) * step(vR, .3), isCloth = step(.1, vR) * step(vR, .5), body = 1. - smoothstep(.118, .135, abs(vRest.x));
 	float w = fwidth(vRest.y) + .0006, k = 0.;
@@ -25,7 +29,7 @@ function cloth(trim, stripe, band) {
 	diffuseColor.rgb *= 1. + isCloth * weave * .05 * smoothstep(.004, .0008, fwidth(vRest.y));`)
 			.replace("#include <roughnessmap_fragment>", "float roughnessFactor = vR < .1 ? .58 : vR < .5 ? .9 : vR < .7 ? .56 : vR < .9 ? .55 : .1;")
 			// A soft warm edge: light passing through skin and thin cloth.
-			.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat rim = pow(1. - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 3.); totalEmissiveRadiance += diffuseColor.rgb * rim * (vR < .1 ? vec3(.3, .17, .12) : vec3(.12));");
+			.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat rim = pow(1. - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 3.); totalEmissiveRadiance += diffuseColor.rgb * rim * (vR < .1 ? vec3(.3, .17, .12) : vec3(.12)); totalEmissiveRadiance += night * (diffuseColor.rgb * .2 + vec3(.42, .58, .85) * rim);");
 	};
 	m.customProgramCacheKey = () => "person";
 	return m;

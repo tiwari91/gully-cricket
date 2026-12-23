@@ -17,7 +17,13 @@
 <body>
 <canvas id="scene" aria-label="The lane"></canvas>
 <div id="ui"></div>
+<div id="loading" role="status">
+	<div class="logo">Gully<span>Cricket</span></div>
+	<p id="loadText">Marking the crease...</p>
+	<div class="bar"><i id="loadBar"></i></div>
+	<a href="?simple">Slow internet? Play with the simple pictures</a>
+</div>
 <noscript>Gully Cricket needs JavaScript.</noscript>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="document.getElementById('loadText').textContent='Could not load the game. Check the internet and reload the page.'"></script>
 </body>
 </html>

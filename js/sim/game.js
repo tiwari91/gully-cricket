@@ -4,7 +4,7 @@ import { makeRng, clamp, lerp } from "./rng.js";
 import { BALL_R, CREASE_Z, FAR_CREASE_Z, FAR_STUMPS_Z, HALF_W, HOUSES, PROPS, RUN_LEN, TWO_LINE, buildWorld } from "./layout.js";
 import { SUB, exitOf, newBall, predict, stepBall } from "./physics.js";
 import { RELEASE_Z, buildFlight, chooseBall, flightAt, flightAtZ } from "./bowling.js";
-import { SWING, resolveShot } from "./batting.js";
+import { SWING, fitFor, resolveShot } from "./batting.js";
 import { rulesFor } from "./rules.js";
 import { BATS, SETTINGS } from "./settings.js";
 import { CHASES, FIELDS, FIELDER_NAMES, LESSON, endlessAt } from "./chases.js";
@@ -42,6 +42,7 @@ export class Game {
 		this.world = buildWorld();
 		this.runs = 0; this.balls = 0; this.wickets = 0; this.bowled = 0;
 		this.log = [];
+		this.habit = { shot: null, n: 0 };     // the shot you keep playing, and how many times in a row
 		this.broken = [];
 		this.stats = { fours: 0, sixes: 0, perfect: 0 };
 		this.time = 0;
@@ -96,8 +97,16 @@ export class Game {
 		this.enter("ready");
 		this.readyFor = 1.35;
 	}
+	// The same shot again and again: the bowler has seen it, and looks for a ball that does not suit it.
+	pickBall() {
+		const draw = () => chooseBall(this.rng, this.bowler.kind, this.chase), H = this.habit;
+		let plan = draw(); if (H.n < 2) { return plan; }
+		let fit = fitFor(buildFlight(plan), H.shot).fit;
+		for (let i = 0; i < Math.min(2, H.n - 1); i++) { const p = draw(), f = fitFor(buildFlight(p), H.shot).fit; if (f < fit) { plan = p; fit = f; } }
+		return { ...plan, seen: H.n === 2 };
+	}
 	startRunup() {
-		this.plan = this.lesson ? { ...LESSON.steps[this.lesson.step].plan } : chooseBall(this.rng, this.bowler.kind, this.chase);
+		this.plan = this.lesson ? { ...LESSON.steps[this.lesson.step].plan } : this.pickBall();
 		this.flight = buildFlight(this.plan);
 		this.swing = null;
 		this.live = null;
@@ -111,7 +120,7 @@ export class Game {
 		this.trafficKind = this.rng.chance(0.4) ? "cow" : "scooter";
 		Object.assign(this.run, { p: 0, dir: 0, runs: 0, atFar: false, armed: false });
 		this.enter("runup");
-		this.emit("runup", { kind: this.plan.kind, clue: this.plan.clue, tip: this.plan.tip });
+		this.emit("runup", { kind: this.plan.kind, clue: this.plan.clue, tip: this.plan.tip, seen: !!this.plan.seen });
 	}
 	startTraffic() {
 		this.lastTraffic = this.time;
@@ -423,7 +432,7 @@ export class Game {
 		for (const f of this.everyone) {
 			const D = f.dive; if (!D) { continue; }
 			const was = D.t; D.t += DT;
-			if (D.t < 0.3) { f.x = clamp(f.x + D.dx * D.reach / 0.3 * DT, -4.2, 4.2); f.z += D.dz * D.reach / 0.3 * DT; }
+			if (D.t < 0.3) { f.x = clamp(f.x + D.dx * D.reach / 0.3 * DT, -4.2, 4.2); f.z = clamp(f.z + D.dz * D.reach / 0.3 * DT, -31.6, 5); }
 			if (D.good && was < D.at && D.t >= D.at && !this.holder && !this.thrown && !L.search && !L.roof && b.shown && Math.hypot(b.x - f.x, b.z - f.z) < 1.8) {
 				const air = L.bounces === 0 && (!L.wall || this.rules.wallCatch), one = this.rules.oneBounce && L.bounces === 1 && L.high && !L.wall && b.y > 0.25;
 				this.holder = f; f.hold = 0.95; b.vx = b.vy = b.vz = 0;
@@ -598,7 +607,7 @@ export class Game {
 		const wx = d > 0.02 ? dx / d * v : 0, wz = d > 0.02 ? dz / d * v : 0, k = Math.min(1, DT * 9);
 		f.vx += (wx - f.vx) * k; f.vz += (wz - f.vz) * k;
 		f.x += f.vx * DT; f.z += f.vz * DT;
-		f.x = clamp(f.x, -HALF_W + 0.25, HALF_W - 0.25);
+		f.x = clamp(f.x, -HALF_W + 0.25, HALF_W - 0.25); f.z = Math.max(-31.7, f.z);
 		for (const o of PROPS) { if (o.y0 < 1) { pushOut(f, o.x0 - 0.2, o.x1 + 0.2, o.z0 - 0.2, o.z1 + 0.2); } }
 		const c = this.cow;
 		if (this.cowBox && this.phase === "live") { const o = this.cowBox; pushOut(f, o.x0 - 0.2, o.x1 + 0.2, o.z0 - 0.2, o.z1 + 0.2); }
@@ -639,6 +648,7 @@ export class Game {
 		if (r.boundary && runs >= 4) { if (r.why === "over" || (r.why === "end" && r.runs === 6) || (r.runs === 6)) { this.stats.sixes++; } else { this.stats.fours++; } }
 		this.last = { ...r, runs, shot: this.swing ? this.swing.shot : null, swing: this.swing };
 		this.log.push({ runs, out: r.out || null, wide: !!r.wide, replay: !!r.replay, why: r.why || null, shot: this.last.shot });
+		if (this.last.shot) { const H = this.habit; H.n = H.shot === this.last.shot ? H.n + 1 : 1; H.shot = this.last.shot; }
 		this.run.dir = 0;
 		this.enter("dead");
 		this.deadFor = r.out ? 2.6 : r.boundary ? 2.3 : r.why === "dog" ? 2.8 : 1.25;

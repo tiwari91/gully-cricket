@@ -395,7 +395,7 @@ function chaiCorner(b) {
 function lampsOf(root) {
 	const group = new THREE.Group(), b = new Builder(), glow = new THREE.MeshBasicMaterial({ color: "#5b564c" }), bulbs = new Builder(), lights = [], halos = [];
 	const halo = canvas(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,214,140,1)"); g.addColorStop(0.3, "rgba(255,190,100,.35)"); g.addColorStop(1, "rgba(255,170,80,0)"); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
-	for (const [ x, y, z, power, wall ] of [ [ -3.05, 5.5, -12.24, 95, -3.9 ], [ 3.75, 4.5, -24.6, 60, HALF_W ], [ 3.7, 4.6, 0.8, 60, HALF_W ] ]) {
+	for (const [ x, y, z, power, wall ] of [ [ -3.05, 5.5, -12.24, 95, -3.9 ], [ 3.75, 4.5, -24.6, 60, HALF_W ], [ 3.7, 4.6, 0.8, 38, HALF_W ] ]) {
 		b.tube(0.025, 0.025, Math.abs(wall - x) + 0.1, "#4a4540", (x + wall) / 2, y + 0.24, z, 0, 0, Math.PI / 2).add(new THREE.ConeGeometry(0.24, 0.16, 14, 1, true), "#3e6f63", x, y + 0.17, z);
 		bulbs.ball(0.085, "#ffffff", x, y + 0.04, z);
 		const l = new THREE.PointLight("#ffbe73", 0, 24, 1.7); l.position.set(x, y - 0.1, z); l.userData.power = power; group.add(l); lights.push(l);

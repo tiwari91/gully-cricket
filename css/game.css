@@ -12,6 +12,15 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; pointer-even
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 kbd { font: 700 13px/1 var(--body); background: var(--cream); color: var(--ink); border-radius: 5px; padding: 4px 7px; border-bottom: 3px solid #c9b48a; display: inline-block; white-space: nowrap; }
 
+/* Loading */
+#loading { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; justify-content: center; padding: 0 0 2vh 6vw; background: var(--teal); transition: opacity .35s; }
+#loading.done { opacity: 0; pointer-events: none; }
+#loading p { font: 600 21px/1.3 var(--body); margin: 40px 0 14px; }
+#loading .bar { width: min(420px, 70vw); height: 14px; border-radius: 99px; background: #0a2a30; overflow: hidden; }
+#loading .bar i { display: block; height: 100%; width: 100%; background: var(--gold); border-radius: 99px; transform: scaleX(.03); transform-origin: left; transition: transform .2s; }
+#loading a { color: var(--cream); font: 600 16px/1 var(--body); margin-top: 26px; opacity: 0; animation: late .4s 7s forwards; width: max-content; }
+@keyframes late { to { opacity: 1; } }
+
 /* Title */
 .title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 0 2vh 6vw; background: linear-gradient(90deg, rgba(12,40,46,.86) 0, rgba(12,40,46,.62) 32%, rgba(12,40,46,0) 58%); }
 .logo { font: 900 clamp(64px, 9.4vw, 132px)/.86 var(--sign); letter-spacing: -.03em; color: var(--gold); text-shadow: 0 3px 0 #b5561d, 0 6px 0 #7d2f16, 0 14px 30px rgba(0,0,0,.35); transform: rotate(-3deg); transform-origin: left; }

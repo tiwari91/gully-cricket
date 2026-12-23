@@ -1,9 +1,22 @@
 // Remembers where every moving thing was during the last ball, and shows sixes and wickets again
 // from a second camera. The game itself stands still meanwhile and is never changed.
 import * as THREE from "three";
+import { PROPS } from "../sim/layout.js";
 
 const N = 9, MAX = 480, V3 = THREE.Vector3;
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+// A replay lasts at most LONGEST seconds. The moment itself, SLOW seconds of the ball, plays at SLOW_RATE.
+export const LONGEST = 3.4;
+const SLOW = 0.6, SLOW_RATE = 0.42;
+// Does the straight line from p to q pass through this box?
+function crosses(p, q, b) {
+	let a = 0, z = 1;
+	for (const [ s, e, lo, hi ] of [ [ p.x, q.x, b.x0, b.x1 ], [ p.y, q.y, b.y0 ?? 0, b.y1 ], [ p.z, q.z, b.z0, b.z1 ] ]) {
+		const d = e - s; if (Math.abs(d) < 1e-6) { if (s < lo || s > hi) { return false; } continue; }
+		const u = (lo - s) / d, v = (hi - s) / d; a = Math.max(a, Math.min(u, v)); z = Math.min(z, Math.max(u, v));
+	}
+	return a < z;
+}
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export class Replay {
 	constructor(view) { this.v = view; this.list = []; this.clip = null; this.playing = false; this.pos = new V3(); this.look = new V3(); this.clear(); }
@@ -60,10 +73,28 @@ export class Replay {
 	get ready() { return !!this.clip && !this.v.reduced; }
 	start() {
 		this.playing = true; this.clock = this.clip.from; this.real = 0; this.clip.to = Math.min(this.clip.to, this.times[this.n - 1]);
-		this.first = true; this.v.lane.mendWindows(); for (const id of this.v.brokenBefore) { this.v.lane.breakWindow(id); }
+		this.aim(); this.first = true; this.v.lane.mendWindows(); for (const id of this.v.brokenBefore) { this.v.lane.breakWindow(id); }
 		this.v.bits.clear(); this.v.trail.clear(); this.v.showLanding(0);
 	}
-	camera() {
+	// Tries the camera on both sides, low and high, and keeps the one where nobody stands in front of the ball.
+	aim() {
+		const c = this.clip, ball = this.v.ball.position, ways = [ [ 1, 0 ], [ -1, 0 ], [ 1, 1.3 ], [ -1, 1.3 ] ].map(way => ({ way, cost: way[1] ? 0.6 : way[0] < 0 ? 0.3 : 0 })), p = new V3();
+		c.rate = Math.max(0.85, (c.to - c.from - SLOW) / (LONGEST - SLOW / SLOW_RATE));
+		for (let i = 0; i <= 14; i++) {
+			this.put(c.from + (c.to - c.from) * i / 14); if (!ball.visible) { continue; }
+			for (const w of ways) {
+				c.way = w.way; const K = this.camera(); p.set(...K.p);
+				for (const k of [ ...this.cast, this.v.cow ]) {
+					const r = k.root.position, body = k === this.v.cow ? 0.6 : 0.3; if (!k.root.visible || Math.hypot(r.x - p.x, r.z - p.z) < 1.9 || Math.hypot(r.x - K.l.x, r.z - K.l.z) < 0.9) { continue; }
+					if (crosses(p, K.l, { x0: r.x - body, x1: r.x + body, y1: 1.5, z0: r.z - body, z1: r.z + body })) { w.cost++; }
+				}
+				if (PROPS.some(b => crosses(p, K.l, b))) { w.cost += 0.7; }
+			}
+		}
+		c.way = ways.reduce((a, b) => b.cost < a.cost ? b : a).way; c.cost = Math.min(...ways.map(w => w.cost)); c.first = ways[0].cost;
+	}
+	camera() { const K = this.spot(), [ side, up ] = this.clip.way; K.p[0] *= side; K.p[1] += up; return K; }
+	spot() {
 		const c = this.clip, at = c.at, ball = this.v.ball.position;
 		switch (c.kind) {
 			case "six": return { p: [ -3.1, 3.3, -30.8 ], l: ball, f: 48 };
@@ -76,8 +107,8 @@ export class Replay {
 	}
 	// Returns false when it is over.
 	step(rt, cam) {
-		const c = this.clip, near = Math.abs(this.clock - c.slow - 0.18) < 0.3, was = this.clock;
-		this.real += rt; this.clock += rt * (near ? 0.42 : 0.85);
+		const c = this.clip, near = Math.abs(this.clock - c.slow - 0.18) < SLOW / 2, was = this.clock;
+		this.real += rt; this.clock += rt * (near ? SLOW_RATE : c.rate);
 		if (this.clock >= c.to) { return false; }
 		this.put(this.clock); this.cast.forEach(p => p.live(rt));
 		for (const [ t, run ] of this.fx) { if (t > was && t <= this.clock) { run(); } }

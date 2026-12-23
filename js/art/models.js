@@ -28,7 +28,7 @@ function unpack(m) {
 	return g;
 }
 async function one(name, base) {
-	const res = await fetch(new URL(name + ".glb", base)); if (!res.ok) { throw new Error(res.status); }
+	const res = await fetch(new URL(name + ".glb", base), { signal: AbortSignal.timeout(60000) }); if (!res.ok) { throw new Error(res.status); }
 	const gltf = await new GLTFLoader().parseAsync(await res.arrayBuffer(), ""), parts = {};
 	for (const m of gltf.scene.children) { if (m.isMesh) { parts[m.name] = { geo: unpack(m), extras: m.userData }; } }
 	ready.set(name, { parts, ...gltf.scene.userData });
