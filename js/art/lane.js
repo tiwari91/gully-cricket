@@ -1,7 +1,7 @@
 // The lane: ground, houses, gate, end wall, windows, balconies, wires, washing, plants.
 // Every size comes from sim/layout.js, so the walls you see are the walls the ball hits.
 import * as THREE from "three";
-import { ALLEYS, BACK_Z, CREASE_Z, DRAINS, END_H, END_Z, FAR_CREASE_Z, GATE, HALF_W, HOUSES, WASHING, WINDOWS, WIRES, wireY } from "../sim/layout.js";
+import { ALLEYS, BACK_Z, CREASE_Z, DRAINS, END_H, END_Z, FAR_CREASE_Z, GATE, HALF_W, HOUSES, PUDDLES, TWO_LINE, WASHING, WINDOWS, WIRES, wireY } from "../sim/layout.js";
 import { Builder, HAND, canvas, matte, noise, satin } from "./kit.js";
 
 const PAINT = {
@@ -97,7 +97,7 @@ export function buildLane() {
 	const windows = windowsOf(root, solid);
 	gateOf(root, shiny, solid);
 	endWall(root, solid);
-	backWall(solid);
+	backWall(solid, root);
 	balconies(solid, shiny);
 	drainsOf(solid);
 	overhead(root, solid);
@@ -105,8 +105,14 @@ export function buildLane() {
 	chaiCorner(solid);
 
 	root.add(solid.mesh(matte), shiny.mesh(satin));
-	const washing = washingOf(root);
+	const washing = washingOf(root), lamps = lampsOf(root), pools = puddlesOf(root);
 	return {
+		// day, evening or rain; dark goes from 0 to 1 when the power fails.
+		setPlace(place, dark = 0) {
+			const on = place === "evening" ? 1 - dark : 0;
+			lamps.set(on); pools.visible = place === "rain";
+			windows.w.glassMat.emissiveIntensity = place === "evening" ? 0.03 + 1.25 * on : 0.12;
+		},
 		root,
 		anchors: { aunty: new THREE.Vector3(-4, 2.98, -17.4), washing: new THREE.Vector3(-1.2, 4.2, WASHING.z), gate: new THREE.Vector3(HALF_W, 1.4, (GATE.z0 + GATE.z1) / 2), endWall: new THREE.Vector3(0, 2.6, END_Z) },
 		windows,
@@ -140,6 +146,11 @@ function groundOf(root) {
 		};
 		chalk(-1.35, CREASE_Z, 1.35, CREASE_Z); chalk(-1.35, FAR_CREASE_Z, 1.35, FAR_CREASE_Z);
 		chalk(-0.95, 0.1, -0.95, CREASE_Z); chalk(0.95, 0.1, 0.95, CREASE_Z);
+		// The two-run line, right across the lane.
+		for (let q = 0; q < 4; q++) { chalk(-3.5, TWO_LINE, 3.5, TWO_LINE); }
+		c.fillStyle = "#fffaf0"; c.textAlign = "center"; c.textBaseline = "middle"; c.globalAlpha = 0.9; c.font = `bold ${k * 1.5}px ${HAND}`;
+		for (const x of [ -2.1, 2.1 ]) { c.save(); c.translate(px(x), pz(TWO_LINE - 1.1)); c.scale(1, 1.9); c.fillText("2", 0, 0); c.restore(); }
+		c.globalAlpha = 1;
 		// Hopscotch that the cricketers ignored.
 		for (let i = 0; i < 6; i++) { c.strokeStyle = "rgba(255,240,200,.45)"; c.lineWidth = 2; const y = pz(-26 + i * 0.52); if (i % 3 === 2) { c.strokeRect(px(-1), y, 26, 26); c.strokeRect(px(-0.5), y, 26, 26); } else { c.strokeRect(px(-0.75), y, 26, 26); } }
 		// Side lane boundaries, with the number everyone agreed on.
@@ -175,8 +186,10 @@ function doors(b) {
 }
 
 function windowsOf(root, b) {
-	const out = {}, glassMat = new THREE.MeshStandardMaterial({ color: "#a9d5de", roughness: 0.12, metalness: 0.35, emissive: "#ffd48a", emissiveIntensity: 0.12 });
+	const glassMat = new THREE.MeshStandardMaterial({ color: "#a9d5de", roughness: 0.12, metalness: 0.35, emissive: "#ffd48a", emissiveIntensity: 0.12 });
 	const dark = new THREE.MeshStandardMaterial({ color: "#1d1613", roughness: 1 });
+	const out = {};
+	Object.defineProperty(out, "w", { value: { glassMat } });
 	for (const w of WINDOWS) {
 		const s = w.side, f = s * HALF_W, i = s * (HALF_W - 0.07), zc = (w.z0 + w.z1) / 2, yc = (w.y0 + w.y1) / 2, wd = w.z0 - w.z1, hg = w.y1 - w.y0;
 		const fr = "#f1e8d2", sh = [ "#2f7f78", "#b4502f", "#7b4b8e", "#2f6da0" ][Number(w.id[1]) % 4];
@@ -245,7 +258,19 @@ function endWall(root, b) {
 	b.tube(0.25, 0.16, 6, "#6e4d33", 5.6, 3, -35);
 	for (const [ dx, y, dz, q ] of [ [ 0, 6.8, 0, 2 ], [ -1.4, 6.1, 0.4, 1.4 ], [ 1.5, 6.3, -0.4, 1.5 ], [ 0.2, 8.1, 0, 1.3 ] ]) { b.add(new THREE.IcosahedronGeometry(q, 1), dx < 0 ? "#6b9447" : "#55803b", 5.6 + dx, y, -35 + dz); }
 }
-function backWall(b) { b.span(-HALF_W, HALF_W, 0, 2.2, BACK_Z, BACK_Z + 0.3, "#c9a67a"); }
+function backWall(b, root) {
+	b.span(-HALF_W, HALF_W, 0, 2.6, BACK_Z, BACK_Z + 0.3, "#c9a67a"); b.span(-HALF_W, HALF_W, 2.6, 2.7, BACK_Z - 0.05, BACK_Z + 0.35, "#a94f3e");
+	const tex = canvas(900, 260, (c, W, H) => {
+		const r = noise(55); c.fillStyle = "#7fb0b8"; c.fillRect(0, 0, W, H);
+		for (let i = 0; i < 60; i++) { c.globalAlpha = 0.06; c.fillStyle = r() < 0.5 ? "#fff" : "#3a2a22"; c.beginPath(); c.ellipse(r() * W, r() * H, 20 + r() * 70, 12 + r() * 30, r(), 0, 7); c.fill(); }
+		c.globalAlpha = 1; c.fillStyle = "#2f6d99"; c.fillRect(0, H - 70, W, 70);
+		sign(c, 60, 40, 250, 100, "#fbf0cf", "#a3282c", [ "HOMEWORK", "FIRST" ], -0.02); sign(c, 620, 50, 210, 90, "#d9b13b", "#3a2115", [ "LOST BALLS", "SOLD HERE" ], 0.02);
+		c.fillStyle = "rgba(255,250,235,.9)"; c.font = `bold 44px ${HAND}`; c.fillText("Raju 12*", 370, 80); c.font = `bold 32px ${HAND}`; c.fillText("Me 100 (true)", 360, 128);
+	});
+	const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.6), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })); m.position.set(0, 1.3, BACK_Z - 0.01); m.rotation.y = Math.PI; m.receiveShadow = true; root.add(m);
+	const r = noise(8), cs = [ "#d8b98a", "#c98482", "#8fb0b5", "#c98f6a" ];
+	for (let i = 0; i < 5; i++) { const x = -11 + i * 4.6, h = 4.4 + r() * 3.4; b.span(x, x + 4.3, 0, h, BACK_Z + 4, BACK_Z + 9, cs[i % 4]); b.span(x - 0.05, x + 4.35, h, h + 0.14, BACK_Z + 3.9, BACK_Z + 9, "#efe3c8"); for (let q = 0; q < 2; q++) { b.span(x + 0.7 + q * 1.8, x + 1.6 + q * 1.8, h - 1.9, h - 0.8, BACK_Z + 3.95, BACK_Z + 4, "#5a4a44"); } }
+}
 
 function balconies(b, s) {
 	const one = (side, z0, z1, y, out, slab, rail) => {
@@ -328,4 +353,32 @@ function chaiCorner(b) {
 	for (let i = 0; i < 6; i++) { b.span(x - 3.6 + i * 0.4, x - 3.4 + i * 0.4, 2.02, 2.25, z1 + 1.49, z1 + 1.52, i % 2 ? "#f3e6c8" : "#d8463c"); }
 	b.ball(0.17, "#b9bcbf", x - 2.1, 1.15, z1 + 0.5); for (let i = 0; i < 4; i++) { b.tube(0.03, 0.035, 0.09, "#c9803f", x - 2.6 - i * 0.12, 1.07, z1 + 0.6); }
 	b.span(HALF_W + 4, HALF_W + 9, 0, 5, -35, -30.52, "#c98482"); b.span(HALF_W + 4, HALF_W + 9, 0, 4.6, -26.48, -22, "#7f9f8a"); b.span(HALF_W + 12, HALF_W + 14, 0, 5.5, -34, -22, "#d8b98a");
+}
+
+// Street bulbs, a string of festival lights, and the light they throw. Off in the daytime.
+function lampsOf(root) {
+	const group = new THREE.Group(), b = new Builder(), glow = new THREE.MeshBasicMaterial({ color: "#5b564c" }), bulbs = new Builder(), lights = [], halos = [];
+	const halo = canvas(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,214,140,1)"); g.addColorStop(0.3, "rgba(255,190,100,.35)"); g.addColorStop(1, "rgba(255,170,80,0)"); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+	for (const [ x, y, z, power, wall ] of [ [ -3.05, 5.5, -12.24, 95, -3.9 ], [ 3.75, 4.5, -24.6, 60, HALF_W ], [ 3.7, 4.6, 0.8, 60, HALF_W ] ]) {
+		b.tube(0.025, 0.025, Math.abs(wall - x) + 0.1, "#4a4540", (x + wall) / 2, y + 0.24, z, 0, 0, Math.PI / 2).add(new THREE.ConeGeometry(0.24, 0.16, 14, 1, true), "#3e6f63", x, y + 0.17, z);
+		bulbs.ball(0.085, "#ffffff", x, y + 0.04, z);
+		const l = new THREE.PointLight("#ffbe73", 0, 24, 1.7); l.position.set(x, y - 0.1, z); l.userData.power = power; group.add(l); lights.push(l);
+		const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); h.position.set(x, y, z); h.scale.setScalar(2.1); group.add(h); halos.push(h);
+	}
+	const small = new Builder(), cs = [ "#ffd46a", "#ff7a5c", "#7fe0c0", "#ff9ed0" ], mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+	for (let i = 0; i < 34; i++) { const u = i / 33, x = -4.4 + 8.8 * u; small.ball(0.045, cs[i % 4], x, END_H + 0.02 - Math.abs(Math.sin(u * Math.PI * 4)) * 0.32, END_Z + 0.09, 1, 6); }
+	for (let i = 0; i < 26; i++) { const u = i / 25; small.ball(0.045, cs[i % 4], 3.5, 3.95 - Math.abs(Math.sin(u * Math.PI * 3)) * 0.22, -12.6 - 3 * u, 1, 6); }
+	const string = small.mesh(mat, { cast: false, receive: false }), bulb = bulbs.mesh(glow, { cast: false, receive: false }); bulb.geometry.deleteAttribute("color");
+	group.add(b.mesh(matte), bulb, string); root.add(group);
+	return { set(on) { glow.color.set(on > 0.02 ? "#fff1cf" : "#8d877a"); string.visible = on > 0.02; for (const l of lights) { l.visible = on > 0; l.intensity = l.userData.power * on; } for (const h of halos) { h.visible = on > 0.02; h.material.opacity = on; } } };
+}
+function puddlesOf(root) {
+	const g = new THREE.Group(), r = noise(99);
+	const sky = canvas(128, 128, c => { const q = c.createLinearGradient(0, 0, 40, 128); q.addColorStop(0, "#dfeaf0"); q.addColorStop(0.55, "#a9c3d0"); q.addColorStop(1, "#6f8d9c"); c.fillStyle = q; c.fillRect(0, 0, 128, 128); });
+	for (const [ x, z, a, b ] of PUDDLES) {
+		const blob = k => { const s = new THREE.Shape(), n = 14; for (let i = 0; i <= n; i++) { const t = i / n * Math.PI * 2, w = k * (0.9 + 0.14 * Math.sin(t * 3 + x) + 0.06 * Math.sin(t * 5 + z)); s[i ? "lineTo" : "moveTo"](Math.cos(t) * a * w, Math.sin(t) * b * w); } const geo = new THREE.ShapeGeometry(s), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i) / a / 2.4 + 0.5, p.getY(i) / b / 2.4 + 0.5); } return geo; };
+		const wet = new THREE.Mesh(blob(1.16), new THREE.MeshBasicMaterial({ color: "#3b332d", transparent: true, opacity: 0.42, depthWrite: false })), water = new THREE.Mesh(blob(1), new THREE.MeshBasicMaterial({ map: sky, transparent: true, opacity: 0.88, depthWrite: false }));
+		wet.position.set(x, 0.006, z); water.position.set(x, 0.009, z); wet.rotation.x = water.rotation.x = -Math.PI / 2; wet.renderOrder = 1; water.renderOrder = 2; g.add(wet, water); r();
+	}
+	g.visible = false; root.add(g); return g;
 }

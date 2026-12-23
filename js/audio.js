@@ -42,7 +42,16 @@ export class Sound {
 		if (!this.ctx || !this.on) { return; }
 		switch (k) {
 			case "bat": this.noise(0, 0.045, 1700, 1.6, 0.55 * v); this.tone(0, 620, 210, 0.09, 0.4 * v, "triangle"); this.tone(0, 1450, 900, 0.03, 0.14 * v, "square"); break;
-			case "sweet": this.noise(0, 0.05, 2100, 1.3, 0.8); this.tone(0, 760, 230, 0.13, 0.55, "triangle"); this.tone(0, 185, 90, 0.14, 0.4); break;
+			case "sweet": this.noise(0, 0.016, 5200, 0.8, 0.7, "highpass"); this.noise(0, 0.05, 2100, 1.3, 0.8); this.tone(0, 760, 230, 0.13, 0.55, "triangle"); this.tone(0, 185, 70, 0.2, 0.55); this.tone(0.004, 1180, 1120, 0.22, 0.07); break;
+			case "dull": this.noise(0, 0.05, 620, 1.2, 0.4 * v); this.tone(0, 240, 120, 0.08, 0.34 * v, "triangle"); this.tone(0.01, 95, 60, 0.12, 0.14 * v, "sawtooth"); break;
+			case "nick": this.noise(0, 0.02, 4200, 3, 0.4); this.tone(0, 1900, 1500, 0.025, 0.14, "square"); break;
+			case "scuff": this.noise(0, 0.28, 900, 0.7, 0.3, "lowpass", 260); this.tone(0.04, 120, 70, 0.1, 0.25); break;
+			case "splash": this.noise(0, 0.22, 2600, 0.6, 0.4, "bandpass", 700); this.noise(0.05, 0.3, 5200, 0.7, 0.12, "highpass"); break;
+			case "clunk": this.tone(0, 150, 60, 0.12, 0.5, "square"); this.tone(0.05, 420, 40, 1.1, 0.1, "sawtooth"); break;
+			case "buzz": for (let i = 0; i < 3; i++) { this.tone(i * 0.12, 100, 100, 0.07, 0.16, "square"); } this.tone(0.4, 100, 100, 0.5, 0.05, "sawtooth"); break;
+			case "roll": for (let i = 0; i < 9; i++) { this.noise(i * 0.13 + Math.random() * 0.04, 0.09, 380 + i * 20, 1.6, 0.13); } break;
+			case "howzat": for (let i = 0; i < 6; i++) { const f = 300 + Math.random() * 170, d = Math.random() * 0.07; this.voice(d, f, f * 1.15, 0.2, 0.16, "aa"); this.voice(d + 0.2, f * 1.25, f * 1.75, 0.5, 0.17, "aa"); } break;
+			case "rewind": this.tone(0, 300, 1500, 0.16, 0.08, "triangle"); this.noise(0, 0.18, 900, 1, 0.12, "bandpass", 3600); break;
 			case "swish": this.noise(0, 0.17, 700, 1.1, 0.12, "bandpass", 2600); break;
 			case "bounce": this.tone(0, 240 + 80 * v, 110, 0.07, 0.24 * v, "triangle"); this.noise(0, 0.03, 900, 1, 0.13 * v); break;
 			case "wall": this.tone(0, 190, 85, 0.09, 0.3 * v, "triangle"); this.noise(0, 0.05, 600, 0.9, 0.24 * v); break;
@@ -79,7 +88,15 @@ export class Sound {
 	onEvent(e) {
 		switch (e.type) {
 			case "swing": this.play("swish"); break;
-			case "hit": this.play(e.label === "Perfect" ? "sweet" : "bat", e.edge ? 0.45 : 0.6 + 0.5 * (e.q || 0)); break;
+			case "hit": this.play(e.edge ? "nick" : e.label === "Perfect" && e.q > 0.8 ? "sweet" : e.q > 0.55 ? "bat" : "dull", 0.6 + 0.5 * (e.q || 0)); break;
+			case "miss": if (Math.random() < 0.35) { this.play("howzat"); } break;
+			case "dive": this.play("scuff"); break;
+			case "splash": this.play("splash"); break;
+			case "powercut": this.play("clunk"); this.play("aww"); break;
+			case "lightsBack": this.play("buzz"); this.play("cheer"); break;
+			case "roof": this.play("roll"); break;
+			case "roofDrop": this.play("bounce", 1); break;
+			case "line": this.play("point"); break;
 			case "pitch": this.play("bounce", 0.8); break;
 			case "bounce": this.play("bounce", Math.min(1, e.v / 6)); break;
 			case "knock": this.play(e.tag === "gate" ? "gate" : e.tag === "scooter" || e.tag === "drum" ? "tin" : "wall", Math.min(1, e.v / 9)); if (e.tag === "cow") { this.play("moo"); } break;
@@ -91,7 +108,7 @@ export class Sound {
 			case "catch": case "stop": this.play("catch"); break;
 			case "drop": this.play("aww"); break;
 			case "keeper": this.play("catch"); break;
-			case "traffic": this.play("horn"); this.play("engine"); setTimeout(() => this.play("horn"), 1900); break;
+			case "traffic": if (e.kind === "cow") { this.play("moo"); setTimeout(() => this.play("moo"), 2100); break; } this.play("horn"); this.play("engine"); setTimeout(() => this.play("horn"), 1900); break;
 			case "dogComes": this.play("bark"); break;
 			case "ran": this.play("point"); break;
 			case "result": if (e.out && e.out !== "window") { this.play(e.out === "over" ? "gasp" : "cheer"); } else if (e.boundary) { this.play(e.runs >= 6 ? "bigcheer" : "cheer"); } break;

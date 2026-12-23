@@ -1,7 +1,8 @@
 // All text on screen. Plain DOM, no framework.
 import { SHOTS, PERFECT, GOOD, MISS } from "./sim/batting.js";
 import { BOWLERS } from "./sim/bowling.js";
-import { CHASES } from "./sim/chases.js";
+import { CHASES, FIELDS, LESSON } from "./sim/chases.js";
+import { BATS, SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
 import { RULE_CARD, TODAY } from "./sim/rules.js";
 import { TITLES, WHY } from "./lines.js";
 import { unlocked } from "./store.js";
@@ -15,7 +16,7 @@ export class UI {
 	constructor(root, act) {
 		this.root = root; this.act = act; this.screen = null;
 		this.hud = el("div"); this.hud.hidden = true; root.append(this.hud);
-		this.slate = el("div", "slate"); this.right = el("div", "right"); this.shots = el("div", "shots"); this.banner = el("div", "banner"); this.timing = el("div", "timing"); this.runs = el("div", "runs"); this.bubble = el("div", "bubble"); this.tip = el("div", "tip");
+		this.slate = el("div", "slate"); this.right = el("div", "right"); this.shots = el("div", "shots"); this.banner = el("div", "banner"); this.timing = el("div", "timing"); this.runs = el("div", "runs"); this.bubble = el("div", "bubble"); this.tip = el("div", "tip"); this.again = el("div", "again", "<b>Replay</b><span><kbd>SPACE</kbd> to skip</span>"); this.again.hidden = true; root.append(this.again);
 		this.hud.append(this.slate, this.right, this.shots, this.timing, this.runs, this.tip, this.bubble, this.banner);
 		for (const e of [ this.banner, this.timing, this.runs, this.bubble, this.tip ]) { e.hidden = true; }
 		this.shots.innerHTML = Object.entries(SHOTS).map(([ k, s ]) => `<div data-s="${k}"><kbd>${ARROW[k].replace(" + SPACE", "")}</kbd>${s.label.replace("Straight drive", "Drive")}</div>`).join("");
@@ -27,15 +28,27 @@ export class UI {
 	}
 	show(html, cls = "veil") { this.close(); this.screen = el("div", cls, html); this.root.append(this.screen); const b = this.screen.querySelector("[data-first]"); if (b) { b.focus({ preventScroll: true }); } }
 	close() { if (this.screen) { this.screen.remove(); this.screen = null; } }
-	toggles(d) { return `<div class="toggles"><button class="chip" data-act="sound">Sound: ${d.sound ? "on" : "off"}</button><button class="chip" data-act="quality">Graphics: ${d.high ? "high" : "low"}</button><button class="chip" data-act="hints">Shot hints: ${d.hints ? "on" : "off"}</button></div>`; }
+	toggles(d) { return `<div class="toggles"><button class="chip" data-act="sound">Sound: ${d.sound ? "on" : "off"}</button><button class="chip" data-act="quality">Graphics: ${d.high ? "high" : "low"}</button><button class="chip" data-act="hints">Shot hints: ${d.hints ? "on" : "off"}</button><button class="chip" data-act="replays">Replays: ${d.replays ? "on" : "off"}</button></div>`; }
 	title(d) {
-		const next = CHASES.find(c => !d.stars[c.id]) || CHASES[7], n = Object.values(d.stars).reduce((a, b) => a + b, 0);
+		const next = CHASES.find(c => !d.stars[c.id]) || CHASES[7], n = starCount(d.stars), first = !d.taught && !n;
 		this.hud.hidden = true;
 		this.show(`<h1 class="logo">Gully<span>Cricket</span></h1><p class="tag">My bat, so I bat first.</p>
-			<div class="menu"><button class="btn main" data-first data-act="card" data-v="${next.id}">${n ? "Next chase" : "Play"} <small>${next.id}. ${next.title}</small></button>
+			<div class="menu">${first ? `<button class="btn main" data-first data-act="lesson">First over <small>learn in 2 minutes</small></button>` : ""}
+			<button class="btn ${first ? "" : "main"}" ${first ? "" : "data-first"} data-act="card" data-v="${next.id}">${n ? "Next chase" : first ? "Skip to chase 1" : "Play"} <small>${first ? "" : next.id + ". " + next.title}</small></button>
 			<button class="btn" data-act="ladder">All chases <small>${n} / 24 \u2605</small></button>
 			<button class="btn" data-act="card" data-v="0">Endless <small>${d.endless.runs ? "best " + d.endless.runs : "3 wickets"}</small></button>
+			<button class="btn" data-act="kit">Kit bag <small>${BATS[d.bat].name}</small></button>
 			<button class="btn" data-act="help">How to play</button></div>${this.toggles(d)}`, "title");
+	}
+	// Bats, lanes and the bowler that stars open.
+	kit(d) {
+		const have = starCount(d.stars), at = (type, id) => { const u = UNLOCKS.find(x => x.type === type && x.id === id); return u ? u.at : 0; };
+		const next = UNLOCKS.find(u => u.at > have), nm = u => u.type === "bat" ? BATS[u.id].name : u.type === "lane" ? "the lane \u201C" + SETTINGS[u.id].name + "\u201D" : BOWLERS[u.id].name + " in Endless";
+		this.show(`<div class="board"><h2>Kit bag</h2><p class="sub">${have} \u2605 in the bag.${next ? ` ${next.at - have} more ${next.at - have === 1 ? "opens" : "open"} ${nm(next)}.` : " Everything is open. Now go and do your homework."}</p>
+			<h3>Bat</h3><div class="kit">${Object.entries(BATS).map(([ k, b ]) => { const open = isOpen(d.stars, "bat", k); return `<button data-act="bat" data-v="${k}" class="item ${d.bat === k ? "on" : ""}" aria-pressed="${d.bat === k}" ${open ? "" : "disabled"}><svg viewBox="0 0 24 74" aria-hidden="true"><rect x="10" y="2" width="4" height="26" rx="2" fill="${b.grip}"/><rect x="5" y="24" width="14" height="48" rx="3.5" fill="${b.blade}"/><rect x="5" y="30" width="14" height="6" fill="${b.mark}"/></svg><b>${b.name}</b><span>${open ? b.text : at("bat", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
+			<h3>Lane for Endless</h3><div class="kit lanes">${Object.entries(SETTINGS).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
+			<p class="note">${isOpen(d.stars, "bowler", "didi") ? "Meera didi now bowls in Endless." : `At ${at("bowler", "didi")} \u2605 Meera didi comes to bowl in Endless.`} A bat never changes your timing.</p>
+			<div class="row"><button class="btn main" data-first data-act="title">Done</button><button class="btn" data-act="card" data-v="0">Endless</button></div></div>`);
 	}
 	ladder(d) {
 		this.show(`<div class="board"><h2>The ladder</h2><p class="sub">Win a chase to open the next one.</p><div class="list">${CHASES.map(c => { const open = unlocked(d, c.id); return `<button class="chase" data-act="card" data-v="${c.id}" ${open ? "" : "disabled"}><i>${c.id}</i><b>${c.title}</b><em class="stars" style="font-style:normal">${open ? stars(d.stars[c.id] || 0) : ""}</em><span>${c.target} runs in ${c.balls} balls${open ? "" : ". Win chase " + (c.id - 1) + " first"}</span></button>`; }).join("")}</div>
@@ -46,43 +59,55 @@ export class UI {
 			<div class="keys">${Object.entries(SHOTS).map(([ k, s ]) => `<div><kbd>${ARROW[k].replace(" + SPACE", "")}</kbd><b>${s.label}</b>${USE[k]}</div>`).join("")}</div>
 			<p>Early drags the ball left and up in the air. Late sends it right. On time, it goes where you want.</p>
 			<p style="margin-top:10px">After the hit, press and <b>hold</b> <kbd>SPACE</kbd> to run. Let go to stop. Let go early and you turn back.</p>
-			<p style="margin-top:10px">Watch the bowler before he bowls. A tug at the vest or a look at the sky means something.</p>
+			<p style="margin-top:10px">Watch the bowler: a tug at the vest or a look at the sky means something. The ring shows where the ball will land: <b style="color:#ff9d5c">short</b>, <b>good</b> or <b style="color:#7fe3ff">full</b>.</p>
 			<p style="margin-top:10px"><kbd>P</kbd> pause &nbsp; <kbd>R</kbd> start again &nbsp; <kbd>M</kbd> sound &nbsp; Mouse: point above, below, left or right of the batter and click.</p>
-			<div class="row"><button class="btn main" data-first data-act="title">Got it</button><button class="btn" data-act="rules" data-v="title">House rules</button></div></div>`);
+			<div class="row"><button class="btn main" data-first data-act="title">Got it</button><button class="btn" data-act="lesson">First over</button><button class="btn" data-act="rules" data-v="title">House rules</button></div></div>`);
 	}
 	rulesCard(back) { this.show(`<div class="board"><h2>House rules</h2><p class="sub">Agreed by everyone, after a long fight.</p><dl class="rules">${RULE_CARD.map(([ a, b ]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="row"><button class="btn main" data-first data-act="${back}">Understood</button></div></div>`); }
 	card(c, today, d) {
 		this.show(`<div class="board"><h2>${c.id ? c.id + ". " : ""}${c.title}</h2><p class="sub">${c.intro}</p>
+			<p class="sub"><b style="color:var(--gold)">${SETTINGS[c.target ? c.setting : d.lane].name}.</b> ${SETTINGS[c.target ? c.setting : d.lane].text}</p>
 			<p class="need">${c.target ? `Need ${c.target} runs in ${c.balls} balls. ${c.wickets} wickets.` : "No target. 3 wickets. Score as many as you can."}</p>
 			<p class="today">${TODAY[today].text}</p>
-			<div class="who">${(c.target ? c.bowlers : Object.keys(BOWLERS)).map(k => `<p><b>${BOWLERS[k].name}</b> &nbsp;${BOWLERS[k].role}</p>`).join("")}</div>
-			<div class="row"><button class="btn main" data-first data-act="play">Play <kbd>SPACE</kbd></button><button class="btn" data-act="rules" data-v="again">House rules</button><button class="btn" data-act="title">Back</button></div></div>`);
+			<div class="who">${(c.target ? c.bowlers : Object.keys(BOWLERS).filter(k => isOpen(d.stars, "bowler", k))).map(k => `<p><b>${BOWLERS[k].name}</b> &nbsp;${BOWLERS[k].role}</p>`).join("")}</div>
+			<div class="row"><button class="btn main" data-first data-act="play">Play <kbd>SPACE</kbd></button><button class="btn" data-act="rules" data-v="again">House rules</button><button class="btn" data-act="kit">Kit bag</button><button class="btn" data-act="title">Back</button></div></div>`);
 	}
 	pause(d) { this.show(`<div class="board" style="width:min(520px,92vw)"><h2>Water break</h2><p class="sub">Everybody sit on the scooter. Not that one.</p><div class="row"><button class="btn main" data-first data-act="resume">Carry on <kbd>P</kbd></button><button class="btn" data-act="restart">Start again <kbd>R</kbd></button><button class="btn" data-act="title">Title</button></div>${this.toggles(d)}</div>`); }
-	result(s, c, best, d) {
+	taught() {
+		this.show(`<div class="board" style="width:min(620px,92vw)"><h2>Lesson over</h2><p class="sub">Five shots, one run, one samosa owed to Uncle ji.</p>
+			<p style="margin-top:14px">Now for a real chase. The shot keys stay at the bottom of the screen, and the first two chases light up the best one.</p>
+			<div class="row"><button class="btn main" data-first data-act="card" data-v="1">First chase <kbd>SPACE</kbd></button><button class="btn" data-act="lesson">Again</button><button class="btn" data-act="title">Title</button></div></div>`);
+	}
+	result(s, c, best, d, opened = []) {
 		const won = s.result === "won", end = !c.id, left = c.balls - s.balls, next = won && c.id < 8;
 		const h = end ? `${s.runs} runs` : won ? "Chase done!" : "So close, yaar.";
-		const sub = end ? `From ${s.balls} balls. Best: ${d.endless.runs}.` : won ? `${s.runs} runs, ${left} ball${left === 1 ? "" : "s"} left, ${c.wickets - s.wickets} wicket${c.wickets - s.wickets === 1 ? "" : "s"} standing.` : `${s.runs} of ${c.target}. ${s.wickets >= c.wickets ? "No wickets left." : "No balls left."}`;
+		const sub = end ? `From ${s.balls} balls. ${SETTINGS[s.setting].name}, best: ${(d.lanes[s.setting] || s).runs}.` : won ? `${s.runs} runs, ${left} ball${left === 1 ? "" : "s"} left, ${c.wickets - s.wickets} wicket${c.wickets - s.wickets === 1 ? "" : "s"} standing.` : `${s.runs} of ${c.target}. ${s.wickets >= c.wickets ? "No wickets left." : "No balls left."}`;
 		this.show(`<div class="board" style="width:min(620px,92vw)"><h2>${h}</h2>${won ? `<p class="stars big">${stars(s.stars)}</p>` : ""}<p class="sub">${sub}</p>
 			<p style="margin-top:12px">Fours ${s.fours} &nbsp;&nbsp; Sixes ${s.sixes} &nbsp;&nbsp; Perfect hits ${s.perfect}${best ? " &nbsp;&nbsp; <b style='color:var(--gold)'>New best!</b>" : ""}</p>
 			${won ? `<p style="margin-top:8px;font-size:15px">Stars: win, win with 2 balls left, win without losing a wicket.</p>` : ""}
-			<div class="row">${next ? `<button class="btn main" data-first data-act="card" data-v="${c.id + 1}">Next chase <kbd>SPACE</kbd></button>` : ""}<button class="btn ${next ? "" : "main"}" ${next ? "" : "data-first"} data-act="restart">Play again <kbd>R</kbd></button><button class="btn" data-act="title">Title</button></div></div>`);
+			${opened.map(u => `<p class="opened">New: ${u.type === "bat" ? BATS[u.id].name + ". " + BATS[u.id].text : u.type === "lane" ? SETTINGS[u.id].name + ", for Endless." : BOWLERS[u.id].name + " will bowl in Endless."}</p>`).join("")}
+			<div class="row">${next ? `<button class="btn main" data-first data-act="card" data-v="${c.id + 1}">Next chase <kbd>SPACE</kbd></button>` : ""}<button class="btn ${next ? "" : "main"}" ${next ? "" : "data-first"} data-act="restart">Play again <kbd>R</kbd></button>${opened.length ? `<button class="btn" data-act="kit">Kit bag</button>` : ""}<button class="btn" data-act="title">Title</button></div></div>`);
 	}
 
 	// ---- while playing ----
 	beginHud(game) { this.close(); this.hud.hidden = false; for (const e of [ this.banner, this.timing, this.runs, this.bubble, this.tip ]) { e.hidden = true; } this.until = {}; this.score(game); this.rightSide(game); }
+	replay(on) { this.again.hidden = !on; this.hud.classList.toggle("away", on); }
 	score(g) {
+		if (g.lesson) { const st = LESSON.steps[g.lesson.step]; this.slate.innerHTML = `<div class="n">First over</div><div class="s">Step ${g.lesson.step + 1} of ${LESSON.steps.length}: ${st.shot === "run" ? "running" : SHOTS[st.shot].label.toLowerCase()}</div><div class="balls">${LESSON.steps.map((_, i) => `<i class="${i < g.lesson.step ? "r4" : "todo"}">${i < g.lesson.step ? "\u2713" : ""}</i>`).join("")}</div>`; return; }
 		const c = g.chase, need = g.need;
 		const head = g.endless ? `${g.runs} run${g.runs === 1 ? "" : "s"}` : need > 0 ? `Need ${need} in ${g.ballsLeft}` : "Won!";
 		const list = g.log.slice(-14).map(l => { const t = l.out ? (l.runs > 0 ? l.runs + "W" : "W") : l.replay ? "\u21BB" : l.wide ? "wd" : l.runs; return `<i class="${l.out ? "w" : l.runs >= 6 ? "r6" : l.runs >= 4 ? "r4" : ""}">${t}</i>`; }).join("") + (g.endless ? "" : "<i class='todo'></i>".repeat(Math.max(0, Math.min(14, g.ballsLeft))));
 		this.slate.innerHTML = `<div class="n">${head}</div><div class="s">${g.endless ? `Ball ${g.balls + 1}` : `${g.runs} of ${c.target}`}</div><div class="bricks">${Array.from({ length: c.wickets }, (_, i) => `<span class="brick ${i < c.wickets - g.wickets ? "" : "gone"}"></span>`).join("")}<span style="margin-left:5px">wickets</span></div><div class="balls">${list}</div>`;
 	}
-	rightSide(g) { const b = BOWLERS[g.bowler.kind]; this.right.innerHTML = `<p><b>${b.name}</b> to bowl. ${g.fieldName}</p>${g.today === "none" ? "" : `<p>${TODAY[g.today].text}</p>`}`; }
+	rightSide(g) { const b = BOWLERS[g.bowler.kind];
+		if (g.lesson) { this.right.innerHTML = `<button class="chip" data-act="skipLesson">Skip the lesson</button>`; return; }
+		const F = Object.values(FIELDS).find(f => f.name === g.fieldName); this.right.innerHTML = `<p><b>${b.name}</b> to bowl.</p><p>${g.fieldName}. <b>${F.hint}.</b></p>${g.today === "none" ? "" : `<p>${TODAY[g.today].text}</p>`}`; }
 	say(text, sub = "", { out = false, small = false, time = 1.9 } = {}) {
 		this.banner.className = "banner"; void this.banner.offsetWidth; this.banner.className = `banner pop${out ? " out" : ""}${small ? " small" : ""}`;
 		this.banner.innerHTML = `<b>${text}</b>${sub ? `<span>${sub}</span>` : ""}`; this.banner.hidden = false; this.until.banner = time;
 	}
 	outcome(r) {
+		if (r.lesson) { this.say(r.good ? "Shabash!" : r.wrongShot ? "Other shot, beta" : r.shot ? (r.swing.res.miss ? "Missed it" : r.swing.res.e < 0 ? "Too early" : "Too late") : "Swing the bat!", r.good ? "" : r.wrongShot ? "Look at the green key." : r.shot ? "Press when the ball is almost on you." : "Press SPACE as the ball reaches you.", { small: true, time: 1.6 }); return; }
 		if (r.out) { this.say(TITLES[r.out], WHY[r.out], { out: true, time: 2.6, small: r.out === "oneBounce" }); return; }
 		const d = r.doubled ? " Counts double!" : "";
 		if (r.replay) { this.say("WIRE!", "Ball does not count. Bowl it again.", { small: true }); return; }
@@ -94,12 +119,14 @@ export class UI {
 		if (r.why === "aunty") { this.say("AUNTY HAS THE BALL", "The ball is hers for one minute.", { small: true }); return; }
 		if (r.boundary) { const w = { gate: "Off the iron gate.", alley: "Into the side lane.", scooter: "Off the scooter! Today's rule.", washing: "Off the washing! Today's rule.", end: r.runs % 6 === 0 ? "On the full to the end wall." : "All the way to the end wall." }[r.why] || ""; this.say(r.runs >= 6 ? (r.runs === 6 ? "SIX!" : r.runs + "!") : r.runs === 4 ? "FOUR!" : r.runs + "!", w + d, { time: 1.9 }); return; }
 		if (r.why === "behind") { this.say("No run", "Nothing counts behind the wicket.", { small: true, time: 1.1 }); return; }
+		if (r.line) { this.say("2 RUNS", "Past the chalk line." + d, { small: true, time: 1.3 }); return; }
 		if (r.runs > 0) { this.say(r.runs === 1 ? "1 run" : `${r.runs} runs`, d, { small: true, time: 1.1 }); }
 	}
-	showTiming(res) {
+	showTiming(res, kph = 0) {
 		const u = Math.max(0, Math.min(1, 0.5 + res.e / (MISS * 2.05)));
 		const fit = res.why === "Wrong shot for that ball" || (res.miss && res.why) ? res.why : `${res.label}${res.label === "Perfect" ? "!" : ""} \u00B7 ${res.fit > 0.8 ? "right shot" : res.fit > 0.45 ? "okay shot" : "wrong shot"}`;
-		this.timing.innerHTML = `<p>${fit}</p><div class="bar"><i style="left:${(u * 100).toFixed(1)}%"></i></div>`; this.timing.hidden = false; this.until.timing = 1.7;
+		this.timing.className = `timing ${res.miss ? "" : res.label === "Perfect" ? "perfect" : ""}`;
+		this.timing.innerHTML = `<p>${fit}${kph && !res.edge ? ` <em>${kph} km/h</em>` : ""}</p><div class="bar"><i style="left:${(u * 100).toFixed(1)}%"></i></div>`; this.timing.hidden = false; this.until.timing = 1.7;
 	}
 	speak(line, kind, name) { this.line = { ...line, kind }; this.bubble.innerHTML = `${name ? `<small>${name}</small>` : ""}${line.text}`; this.until.bubble = Math.max(1.7, 0.9 + line.text.length * 0.045); this.bubble.hidden = false; }
 	hush() { this.bubble.hidden = true; delete this.until.bubble; }

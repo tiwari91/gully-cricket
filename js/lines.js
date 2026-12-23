@@ -1,47 +1,67 @@
 // What people shout. Simple English with a little Hindi; the joke is always on the situation, never on a person.
 // who: batter, partner, bowler, fielder, aunty, keeper
 export const LINES = {
-	start: [ [ "batter", "My bat, so I bat first." ], [ "partner", "His bat. He bats first. That is the law." ], [ "bowler", "One day I will also buy a bat." ] ],
-	ready: [ [ "keeper", "Come on, come on! Shabash!" ], [ "bowler", "Everybody ready? Nobody ready? Good." ], [ "partner", "Straight bat, yaar. Straight!" ], [ "aunty", "Play softly! I am watching my serial!" ], [ "keeper", "I am the keeper AND the umpire." ], [ "partner", "Hit it to Pinky. No wait, not Pinky." ], [ "aunty", "Whose slippers are these on my step?" ] ],
-	four: [ [ "partner", "Chauka! Write it down, write it down!" ], [ "bowler", "That was a practice ball." ], [ "keeper", "Four? Who is counting?" ], [ "partner", "Ekdum first class!" ] ],
-	gate: [ [ "partner", "Four! The gate has spoken." ], [ "bowler", "That gate is on his team." ] ],
-	six: [ [ "partner", "Chhakka! Call the newspaper!" ], [ "bowler", "The wind did that." ], [ "aunty", "Wah! ...I mean, stop it!" ], [ "partner", "Did you SEE that? Did anybody film it?" ] ],
-	over: [ [ "fielder", "Six and out! You go and ask for the ball." ], [ "partner", "Beautiful shot. Goodbye." ], [ "keeper", "Ring the bell and look innocent." ] ],
-	window: [ [ "aunty", "WHO WAS THAT?" ], [ "partner", "It was already broken, Aunty!" ], [ "fielder", "Bhaago! Run!" ], [ "keeper", "We were playing chess, Aunty." ] ],
-	bowled: [ [ "bowler", "Clean bowled! Even the wicket is surprised." ], [ "keeper", "No appeal needed. Bye-bye." ], [ "batter", "I was not ready." ], [ "partner", "Trial ball? No? Okay." ] ],
-	caught: [ [ "fielder", "Mine! Mine! It is actually mine!" ], [ "keeper", "Out hai! Give the bat." ], [ "batter", "Sun was in my eyes." ] ],
-	oneBounce: [ [ "fielder", "One hand, one bounce! OUT!" ], [ "batter", "Who made this rule?" ], [ "keeper", "One tip, one hand. Ancient law." ] ],
-	runout: [ [ "partner", "I said NO! ...Did I say yes?" ], [ "keeper", "Run out! By this much. This much!" ] ],
-	drop: [ [ "fielder", "The ball is too round." ], [ "bowler", "Butter on your hands or what?" ], [ "keeper", "Leave it. We are all friends. Mostly." ] ],
-	drain: [ [ "fielder", "In the drain! Not my turn." ], [ "keeper", "Last one to say 'not me' takes it out." ], [ "partner", "Run! Run! They are looking for a stick!" ] ],
-	found: [ [ "fielder", "Got it! Nobody shake my hand." ] ],
-	dog: [ [ "bowler", "Arre! Moti, give it back!" ], [ "partner", "Two runs to Moti. I mean, to us." ] ],
-	cow: [ [ "fielder", "The cow stopped it. Best fielder today." ], [ "keeper", "Sorry, madam cow." ], [ "bowler", "Finally, someone who can field." ] ],
-	wire: [ [ "keeper", "Wire! Ball does not count." ], [ "bowler", "Dead ball! My best ball also. Sad." ] ],
-	washing: [ [ "aunty", "I washed that TODAY!" ], [ "partner", "Bowled by a bedsheet." ] ],
-	aunty: [ [ "aunty", "This ball is mine now." ], [ "aunty", "Ball? What ball?" ] ],
-	balcony: [ [ "aunty", "Careful! My plants!" ], [ "aunty", "I know your mother, you know." ] ],
-	traffic: [ [ "keeper", "Gaadi! Gaadi!" ], [ "bowler", "Gaadi! Stop the match!" ] ],
-	trafficEnd: [ [ "bowler", "From the start! That run-up was a waste." ], [ "keeper", "Chalo, chalo. Resume!" ] ],
-	miss: [ [ "keeper", "So close! To nothing." ], [ "bowler", "Did you even see that?" ], [ "batter", "I left it. On purpose." ], [ "partner", "Nice swing. Next time, hit the ball." ] ],
-	leave: [ [ "keeper", "Good leave. Or was it sleep?" ], [ "batter", "Watching. I am watching." ] ],
-	behind: [ [ "keeper", "Behind? No runs behind. Only homework." ] ],
-	wide: [ [ "partner", "Wide! Even the cow saw it." ], [ "bowler", "Wide? It is the lane that is narrow." ] ],
-	single: [ [ "partner", "Good running! Now breathe." ], [ "partner", "Quick one! Shabash!" ] ],
-	scooterHit: [ [ "fielder", "Not the scooter! Look busy, look busy!" ], [ "partner", "That dent is old. Very old." ] ],
-	oldWindow: [ [ "aunty", "AGAIN the same window?" ] ],
-	won: [ [ "partner", "We won! Kulfi for everyone! ...Who has money?" ], [ "batter", "Told you. My bat." ] ],
-	lost: [ [ "bowler", "We win! Tomorrow, same time. Bring a new excuse." ], [ "batter", "Best of three?" ] ],
-	fast: [ [ "bowler", "Raju Express, platform one!" ] ],
-	spin: [ [ "bowler", "Beta, I bowled before you were born." ] ],
-	mystery: [ [ "bowler", "Even I do not know this one." ] ]
+	start: [ [ "batter", "My bat, so I bat first." ], [ "partner", "His bat. He bats first. That is the law." ], [ "bowler", "One day I will also buy a bat." ], [ "partner", "I am not out. I have not even batted yet." ], [ "keeper", "Toss? His bat. No toss." ], [ "bowler", "Same rules as yesterday. Nobody remembers yesterday." ], [ "fielder", "I will field near the shade." ] ],
+	ready: [ [ "keeper", "Come on, come on! Shabash!" ], [ "bowler", "Everybody ready? Nobody ready? Good." ], [ "partner", "Straight bat, yaar. Straight!" ], [ "aunty", "Play softly! I am watching my serial!" ], [ "keeper", "I am the keeper AND the umpire." ], [ "partner", "Hit it to Pinky. No wait, not Pinky." ], [ "aunty", "Whose slippers are these on my step?" ], [ "keeper", "Two minutes to the final! There is a final every day." ], [ "fielder", "Can I bowl next? No? Okay." ], [ "aunty", "That is not a stadium, that is my doorstep!" ], [ "partner", "Watch his arm. Not his face. His face is a trick." ], [ "bowler", "My shoulder is warm. My heart is cold." ], [ "fielder", "If it goes in the drain, I have homework." ], [ "keeper", "Umpire says play. I am the umpire." ], [ "partner", "Running or not running? Tell me before, not after." ], [ "aunty", "Somebody move this cow or feed her!" ], [ "fielder", "Mummy is calling. She can call again." ], [ "bowler", "This one I practised at my cousin's wedding." ], [ "partner", "Eyes on the ball. Not on the samosa." ] ],
+	four: [ [ "partner", "Chauka! Write it down, write it down!" ], [ "bowler", "That was a practice ball." ], [ "keeper", "Four? Who is counting?" ], [ "partner", "Ekdum first class!" ], [ "batter", "I aimed for exactly there." ], [ "fielder", "I was going to stop it. Then I did not." ], [ "partner", "Four! My hand is tired from clapping." ], [ "aunty", "At least it was quiet." ] ],
+	gate: [ [ "partner", "Four! The gate has spoken." ], [ "bowler", "That gate is on his team." ], [ "partner", "TANNNG! Best sound in cricket." ], [ "keeper", "Wake up the whole street, why not." ], [ "fielder", "I touched it! The gate touched it first." ] ],
+	six: [ [ "partner", "Chhakka! Call the newspaper!" ], [ "bowler", "The wind did that." ], [ "aunty", "Wah! ...I mean, stop it!" ], [ "partner", "Did you SEE that? Did anybody film it?" ], [ "keeper", "Even the pigeons moved." ], [ "batter", "I was only trying to block." ], [ "fielder", "I am a fielder, not a bird." ], [ "bowler", "Tomorrow I bring a heavier ball." ] ],
+	over: [ [ "fielder", "Six and out! You go and ask for the ball." ], [ "partner", "Beautiful shot. Goodbye." ], [ "keeper", "Ring the bell and look innocent." ], [ "bowler", "Six runs for you, long walk for you." ], [ "fielder", "That roof has three of our balls already." ], [ "batter", "Worth it." ], [ "aunty", "Eleven balls on my roof. ELEVEN." ] ],
+	window: [ [ "aunty", "WHO WAS THAT?" ], [ "partner", "It was already broken, Aunty!" ], [ "fielder", "Bhaago! Run!" ], [ "keeper", "We were playing chess, Aunty." ], [ "batter", "Same to same, it was like that before." ], [ "bowler", "Match cancelled. Life also cancelled." ], [ "aunty", "I am counting to three. One..." ], [ "partner", "Hide the bat! HIDE THE BAT!" ], [ "fielder", "I do not even know these people." ] ],
+	bowled: [ [ "bowler", "Clean bowled! Even the wicket is surprised." ], [ "keeper", "No appeal needed. Bye-bye." ], [ "batter", "I was not ready." ], [ "partner", "Trial ball? No? Okay." ], [ "bowler", "Those bricks took me an hour to stack." ], [ "keeper", "Timber! I mean, brick!" ], [ "fielder", "Next batsman! That is me!" ], [ "batter", "The pitch did something. You all saw it." ], [ "partner", "It is okay. It is not okay." ] ],
+	caught: [ [ "fielder", "Mine! Mine! It is actually mine!" ], [ "keeper", "Out hai! Give the bat." ], [ "batter", "Sun was in my eyes." ], [ "fielder", "Look! Both hands! Both!" ], [ "bowler", "Exactly as I planned. Mostly." ], [ "partner", "Why to him? Why up? Why?" ], [ "fielder", "Somebody tell my mother." ], [ "batter", "He is not even playing! ...He is playing?" ] ],
+	oneBounce: [ [ "fielder", "One hand, one bounce! OUT!" ], [ "batter", "Who made this rule?" ], [ "keeper", "One tip, one hand. Ancient law." ], [ "fielder", "With THIS hand! Take a photo!" ], [ "batter", "It bounced one and a half times!" ], [ "partner", "Check with third umpire. That is Aunty." ], [ "bowler", "Law is law. Lane is lane." ] ],
+	runout: [ [ "partner", "I said NO! ...Did I say yes?" ], [ "keeper", "Run out! By this much. This much!" ], [ "batter", "I was in! Ask the cow!" ], [ "partner", "You ran like you had slippers on." ], [ "fielder", "Direct hit! I was aiming for the other end." ], [ "batter", "Yes, no, yes, no. Next time only one word." ], [ "bowler", "Thank you both. Very generous." ] ],
+	drop: [ [ "fielder", "The ball is too round." ], [ "bowler", "Butter on your hands or what?" ], [ "keeper", "Leave it. We are all friends. Mostly." ], [ "fielder", "It was wet. My hands are also wet." ], [ "fielder", "I was celebrating early." ], [ "bowler", "My school bag catches better. It is always open." ], [ "partner", "Thank you! Same time tomorrow?" ], [ "aunty", "Even I would have caught that." ] ],
+	drain: [ [ "fielder", "In the drain! Not my turn." ], [ "keeper", "Last one to say 'not me' takes it out." ], [ "partner", "Run! Run! They are looking for a stick!" ], [ "bowler", "New ball yesterday. Yesterday!" ], [ "fielder", "I did it last time. And the time before." ], [ "keeper", "Use the stick. Not MY stick." ], [ "aunty", "Wash those hands before you touch my gate!" ] ],
+	found: [ [ "fielder", "Got it! Nobody shake my hand." ], [ "fielder", "It is... still a ball. I think." ], [ "keeper", "Do not throw it to me. Roll it." ], [ "fielder", "I found two balls. And a spoon." ] ],
+	dog: [ [ "bowler", "Arre! Moti, give it back!" ], [ "partner", "Two runs to Moti. I mean, to us." ], [ "keeper", "Moti plays for nobody. Moti plays for Moti." ], [ "fielder", "He never brings it back. He is not that kind of dog." ], [ "batter", "Well fielded, Moti!" ] ],
+	cow: [ [ "fielder", "The cow stopped it. Best fielder today." ], [ "keeper", "Sorry, madam cow." ], [ "bowler", "Finally, someone who can field." ], [ "batter", "Interference! ...Never mind, madam." ], [ "partner", "She did not even look up." ], [ "fielder", "One more cow and we do not need fielders." ] ],
+	wire: [ [ "keeper", "Wire! Ball does not count." ], [ "bowler", "Dead ball! My best ball also. Sad." ], [ "batter", "That was SIX! Everybody saw six!" ], [ "partner", "Who puts wires in a stadium?" ], [ "keeper", "Do not touch the wire. Do not touch the topic." ] ],
+	washing: [ [ "aunty", "I washed that TODAY!" ], [ "partner", "Bowled by a bedsheet." ], [ "bowler", "Sorry Aunty! It was already dry!" ], [ "aunty", "That is my good bedsheet!" ], [ "keeper", "New sponsor: detergent." ] ],
+	aunty: [ [ "aunty", "This ball is mine now." ], [ "aunty", "Ball? What ball?" ], [ "aunty", "Come and ask nicely. With your maths marks." ], [ "fielder", "Who is brave? Nobody? Okay, new ball." ], [ "aunty", "I am starting a shop. Ball shop." ] ],
+	balcony: [ [ "aunty", "Careful! My plants!" ], [ "aunty", "I know your mother, you know." ], [ "aunty", "My tulsi! If one leaf falls..." ], [ "aunty", "Next ball I keep." ], [ "fielder", "Sorry Aunty! Nice plants Aunty!" ] ],
+	traffic: [ [ "keeper", "Gaadi! Gaadi!" ], [ "bowler", "Gaadi! Stop the match!" ], [ "fielder", "Side, side, side!" ], [ "partner", "Car pooling for one. Let him go." ], [ "keeper", "He took this lane to save time. Ha." ] ],
+	trafficEnd: [ [ "bowler", "From the start! That run-up was a waste." ], [ "keeper", "Chalo, chalo. Resume!" ], [ "bowler", "I have forgotten what I was going to bowl." ], [ "fielder", "I got a wave! He waved at me!" ], [ "keeper", "Okay, same ball. Same excuse." ] ],
+	miss: [ [ "keeper", "So close! To nothing." ], [ "bowler", "Did you even see that?" ], [ "batter", "I left it. On purpose." ], [ "partner", "Nice swing. Next time, hit the ball." ], [ "bowler", "Ooooh! You heard the wind?" ], [ "fielder", "Fan is on, thank you." ], [ "keeper", "I have it! Nobody needed me, but I have it." ], [ "batter", "Testing the air. The air is fine." ], [ "partner", "The bat goes where the ball is. Small detail." ] ],
+	leave: [ [ "keeper", "Good leave. Or was it sleep?" ], [ "batter", "Watching. I am watching." ], [ "bowler", "He is scared! ...Is he scared?" ], [ "partner", "Very wise. Very boring." ], [ "batter", "Not my type of ball." ] ],
+	behind: [ [ "keeper", "Behind? No runs behind. Only homework." ], [ "batter", "That was a late cut. Very late." ], [ "partner", "Beautiful. Zero runs, but beautiful." ], [ "bowler", "Behind is behind. Sit down." ] ],
+	wide: [ [ "partner", "Wide! Even the cow saw it." ], [ "bowler", "Wide? It is the lane that is narrow." ], [ "batter", "Shall I come there to play it?" ], [ "keeper", "That one was for the tailor." ], [ "bowler", "I was bowling to Pinky." ], [ "partner", "One run! Free! Like a sample!" ] ],
+	single: [ [ "partner", "Good running! Now breathe." ], [ "partner", "Quick one! Shabash!" ], [ "batter", "One is also a number." ], [ "partner", "I ran. You watched. We scored." ], [ "partner", "My slippers! Leave them! Run!" ], [ "fielder", "Take it, take it. We are generous." ] ],
+	scooterHit: [ [ "fielder", "Not the scooter! Look busy, look busy!" ], [ "partner", "That dent is old. Very old." ], [ "keeper", "Not a scratch! Do not look closely." ], [ "aunty", "Whose scooter? Whose child?" ] ],
+	oldWindow: [ [ "aunty", "AGAIN the same window?" ], [ "batter", "It has a hole. I used the hole." ], [ "aunty", "I put newspaper there. NEWSPAPER!" ] ],
+	won: [ [ "partner", "We won! Kulfi for everyone! ...Who has money?" ], [ "batter", "Told you. My bat." ], [ "partner", "Ekdum solid! Same team tomorrow!" ], [ "keeper", "Okay okay, you win. Now give MY turn." ], [ "bowler", "I let you win. It was your birthday. Soon." ] ],
+	lost: [ [ "bowler", "We win! Tomorrow, same time. Bring a new excuse." ], [ "batter", "Best of three?" ], [ "keeper", "Match over. Cry later, dinner now." ], [ "partner", "We nearly almost won." ], [ "fielder", "Winners take the bat home? No? Okay." ] ],
+	fast: [ [ "bowler", "Raju Express, platform one!" ], [ "bowler", "New shoes. New speed. Same Raju." ], [ "keeper", "I am standing further back. For no reason." ], [ "bowler", "Long run-up. I started from the market." ] ],
+	spin: [ [ "bowler", "Beta, I bowled before you were born." ], [ "bowler", "Watch the wrist. Now watch the wicket." ], [ "bowler", "Office was boring. This is my real job." ], [ "keeper", "He even spins his tea." ] ],
+	mystery: [ [ "bowler", "Even I do not know this one." ], [ "bowler", "It is not chucking. It is my style." ], [ "keeper", "Guddu is bowling. Everybody hold on to something." ], [ "bowler", "I have seven balls. I know three." ] ],
+	cowWalk: [ [ "keeper", "Pitch inspection. Everybody wait." ], [ "bowler", "Madam, please. I was in rhythm." ], [ "fielder", "Do not shout. She walks slower." ], [ "partner", "Drinks break! Sponsored by milk." ], [ "aunty", "At last, somebody with manners." ] ],
+	appeal: [ [ "bowler", "HOWZAT!" ], [ "keeper", "HOWZAT! ...For what? For fun." ], [ "bowler", "That is OUT in some country." ], [ "keeper", "Umpire says not out. I am sorry to myself." ] ],
+	line: [ [ "partner", "Over the line! Two! I did not even move." ], [ "batter", "Straight. Like in the books." ], [ "bowler", "Who drew that line so close?" ], [ "keeper", "Two runs. The chalk does not lie." ] ],
+	dive: [ [ "fielder", "My knees! My new knees!" ], [ "keeper", "Flying! Somebody saw that?" ], [ "bowler", "THAT is commitment. Look and learn." ], [ "fielder", "Mummy will ask about this shirt." ] ],
+	diveMiss: [ [ "fielder", "I hugged the ground. Ground is nice." ], [ "keeper", "Full marks for style. Zero for ball." ], [ "bowler", "Swimming is on Sunday." ] ],
+	roof: [ [ "fielder", "It is on the roof! Shh. Listen..." ], [ "keeper", "Wait... wait... is it rolling?" ], [ "partner", "Stay up there! Stay!" ] ],
+	roofDrop: [ [ "fielder", "It is coming back! Catch it! No, field it!" ], [ "batter", "Not out! Not out! Play on!" ], [ "keeper", "Good roof. Honest roof." ] ],
+	powercut: [ [ "aunty", "Light gone! My serial!" ], [ "fielder", "I cannot see. I could not see before also." ], [ "keeper", "Nobody move. Somebody has my foot." ], [ "partner", "Ball is glowing. Are we also glowing?" ], [ "bowler", "Perfect. My mystery ball is now a real mystery." ] ],
+	lightsBack: [ [ "aunty", "Light came! What did I miss?" ], [ "keeper", "Everybody here? Count. Count again." ], [ "fielder", "Yaaay! ...Why is Sonu on the gate?" ] ],
+	splash: [ [ "fielder", "My socks! My only dry socks!" ], [ "bowler", "It has stopped. The ball is bathing." ], [ "aunty", "Do not bring that mud inside!" ] ],
+	didi: [ [ "bowler", "Left arm. Are you ready? You are not." ], [ "keeper", "Didi is bowling. Stand straight." ], [ "bowler", "I have practice at six. Let us be quick." ] ],
+	teach: [ [ "bowler", "Slow ball, beta. Watch it all the way." ], [ "bowler", "No hurry. The ball is coming to you." ], [ "bowler", "Good players wait. Then they do not wait." ] ],
+	teachGood: [ [ "bowler", "Shabash! That is the one." ], [ "bowler", "See? Easy. Now do it a thousand times." ], [ "partner", "Look at you! Like on TV!" ], [ "bowler", "Good. One samosa for you." ] ],
+	teachMiss: [ [ "bowler", "Again. No problem. I have all evening." ], [ "bowler", "Close, close. Next one." ], [ "partner", "I also did that. For two years." ] ]
 };
-const lastUsed = {};
-export function pickLine(key) {
+// A shuffled bag for each moment: every line is used once before any line comes back.
+const bags = {}, recent = {};
+export function pickLine(key, random = Math.random) {
 	const list = LINES[key]; if (!list) { return null; }
-	let i = Math.floor(Math.random() * list.length);
-	if (list.length > 1 && i === lastUsed[key]) { i = (i + 1) % list.length; }
-	lastUsed[key] = i;
+	if (!bags[key] || !bags[key].length) {
+		const bag = list.map((_, i) => i);
+		for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [ bag[i], bag[j] ] = [ bag[j], bag[i] ]; }
+		// The next one taken is the last in the bag: it must not be the one just heard.
+		if (bag.length > 1 && bag[bag.length - 1] === recent[key]) { bag.unshift(bag.pop()); }
+		bags[key] = bag;
+	}
+	const i = recent[key] = bags[key].pop();
 	return { who: list[i][0], text: list[i][1] };
 }
 export const TITLES = { bowled: "BOWLED!", caught: "CAUGHT!", oneBounce: "ONE HAND, ONE BOUNCE!", window: "WINDOW GAYI!", over: "SIX... AND OUT!", runout: "RUN OUT!" };

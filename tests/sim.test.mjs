@@ -11,6 +11,7 @@ import { BATS, UNLOCKS, isOpen } from "../js/sim/settings.js";
 import { TODAY, rulesFor } from "../js/sim/rules.js";
 import { makeBot } from "../js/sim/bot.js";
 import { fresh, load, record, save, unlocked } from "../js/store.js";
+import { LINES, pickLine } from "../js/lines.js";
 import { makeRng } from "../js/sim/rng.js";
 
 let passed = 0;
@@ -216,6 +217,7 @@ test("version 1 feel is pinned: timing windows, ball speeds, run-ups, batting ca
 	const f = buildFlight({ kind: "fast", x: 0, height: 2, speed: 15, swing: 0, turn: 0, e: 0.62, line: 0, len: 2.4 }), at = fitFor(f, "drive").at.t - SWING;
 	for (const e of [ -0.13, -0.06, 0, 0.04, 0.1, 0.139, 0.141 ]) { const want = resolveShot(makeRng(1), f, "drive", at + e); for (const b of Object.values(BATS)) { const r = resolveShot(makeRng(1), f, "drive", at + e, { bat: b, gap: 5 }); assert.deepEqual([ r.label, r.tq, !!r.miss ], [ want.label, want.tq, !!want.miss ]); } }
 });
+test("events keep their own names", () => { const g = new Game({ seed: 2 }); until(g, x => x.phase === "flight"); assert.ok(seen(g, "runup") && seen(g, "release")); g.emit("x", { type: "y" }); assert.ok(seen(g, "x")); });
 test("new balls stay near the version 1 speeds", () => { for (const B of Object.values(BOWLERS)) { for (const b of Object.values(B.balls)) { assert.ok(b.speed >= 7 && b.speed <= 17); } } });
 test("every shot has a ball it is right for and a ball it is wrong for", () => {
 	const fits = {}; for (const s of Object.keys(SHOTS)) { fits[s] = []; }
@@ -276,5 +278,13 @@ test("chases get harder: a middling player wins less often each time", () => {
 	const wins = CHASES.map(c => { let w = 0; for (let i = 0; i < 60; i++) { const g = new Game({ seed: 1000 + i * 17, chase: c.id }), b = makeBot({ seed: 5 + i * 31 }); while (g.phase !== "over") { g.step(b(g)); } w += g.result === "won"; } return w / 60; });
 	// Sixty games is a small sample, so compare halves, not neighbours.
 	const avg = l => l.reduce((a, b) => a + b, 0) / l.length; assert.ok(wins[0] > 0.65, `first ${wins[0]}`); assert.ok(wins[7] < 0.4, `last ${wins[7]}`); assert.ok(avg(wins.slice(0, 3)) > avg(wins.slice(3, 5)) && avg(wins.slice(3, 5)) > avg(wins.slice(5)), wins.map(w => w.toFixed(2)).join(" "));
+});
+test("lines: every moment has at least three, and none comes back before all were used", () => {
+	for (const [ k, l ] of Object.entries(LINES)) { assert.ok(l.length >= 3, k); for (let r = 0; r < 4; r++) { let last = null; const set = new Set(); for (let i = 0; i < l.length; i++) { const t = pickLine(k).text; assert.notEqual(t, last, k); last = t; set.add(t); } assert.equal(set.size, new Set(l.map(x => x[1])).size, k); } }
+});
+test("endless keeps a best score for each lane, and old saves still load", () => {
+	const d = fresh(); assert.ok(record(d, { chase: 0, runs: 20, balls: 15, setting: "day" })); assert.ok(record(d, { chase: 0, runs: 9, balls: 8, setting: "rain" })); assert.ok(!record(d, { chase: 0, runs: 8, balls: 8, setting: "rain" }));
+	assert.equal(d.lanes.day.runs, 20); assert.equal(d.lanes.rain.runs, 9); assert.equal(d.endless.runs, 20);
+	const old = load({ getItem: () => JSON.stringify({ stars: { 1: 2 }, best: { 1: 6 }, endless: { runs: 31, balls: 20 }, sound: false }) }); assert.equal(old.lanes.day.runs, 31); assert.equal(old.bat, "plank"); assert.equal(old.sound, false); assert.equal(old.stars[1], 2);
 });
 console.log(`\n${passed} passed${process.exitCode ? ", with failures" : ""}`);

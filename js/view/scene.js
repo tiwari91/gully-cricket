@@ -2,6 +2,11 @@
 import * as THREE from "three";
 
 export const SUN = new THREE.Vector3(3.6, 15, 15);
+const LIGHT = {
+	day: { sky: [ [ 1, .70, .40 ], [ .98, .82, .62 ], [ .42, .63, .80 ] ], fog: "#f3cf9c", hemi: [ "#cfe2ee", "#a77c55", 1.35 ], sun: [ "#ffd29a", 3.3 ], fill: 0.5, exposure: 1.12 },
+	evening: { sky: [ [ .60, .26, .20 ], [ .22, .15, .30 ], [ .035, .055, .15 ] ], fog: "#3c2c46", hemi: [ "#7f8fd0", "#5a4350", 1.0 ], sun: [ "#a9b6ff", 0.75 ], fill: 0.25, exposure: 1.2 },
+	rain: { sky: [ [ .80, .84, .84 ], [ .66, .74, .79 ], [ .42, .53, .62 ] ], fog: "#b9c6ca", hemi: [ "#dbe8ef", "#7d7468", 2.0 ], sun: [ "#fff0d8", 1.35 ], fill: 0.7, exposure: 1.06 }
+};
 export function makeScene(canvas, high) {
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -10,8 +15,9 @@ export function makeScene(canvas, high) {
 	const scene = new THREE.Scene();
 	scene.fog = new THREE.Fog("#f3cf9c", 30, 95);
 	const sky = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 14), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+		uniforms: { lo: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, hi: { value: new THREE.Color() } },
 		vertexShader: "varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-		fragmentShader: "varying vec3 d; void main(){ float h = clamp(d.y,0.,1.); vec3 a = vec3(1.,.70,.40), b = vec3(.98,.82,.62), c = vec3(.42,.63,.80); vec3 k = mix(a,b,smoothstep(0.,.16,h)); k = mix(k,c,smoothstep(.1,.62,h)); gl_FragColor = vec4(k,1.); }" }));
+		fragmentShader: "uniform vec3 lo, mid, hi; varying vec3 d; void main(){ float h = clamp(d.y,0.,1.); vec3 k = mix(lo,mid,smoothstep(0.,.16,h)); k = mix(k,hi,smoothstep(.1,.62,h)); gl_FragColor = vec4(k,1.); }" }));
 	scene.add(sky);
 	const hemi = new THREE.HemisphereLight("#cfe2ee", "#a77c55", 1.35);
 	const sun = new THREE.DirectionalLight("#ffd29a", 3.3);
@@ -24,6 +30,13 @@ export function makeScene(canvas, high) {
 	const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 300);
 	const api = {
 		renderer, scene, camera, sun, high,
+		// The light of the day. dark: 0 to 1, how far the power cut has gone.
+		setPlace(name, dark = 0) {
+			const L = LIGHT[name] || LIGHT.day, k = 1 - dark * 0.45, u = sky.material.uniforms;
+			u.lo.value.setRGB(...L.sky[0]); u.mid.value.setRGB(...L.sky[1]); u.hi.value.setRGB(...L.sky[2]);
+			scene.fog.color.set(L.fog); hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * k;
+			sun.color.set(L.sun[0]); sun.intensity = L.sun[1] * k; fill.intensity = L.fill * k; renderer.toneMappingExposure = L.exposure;
+		},
 		quality(h) {
 			api.high = h;
 			renderer.setPixelRatio(h ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.85);
@@ -36,7 +49,7 @@ export function makeScene(canvas, high) {
 		},
 		resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 	};
-	api.quality(high);
+	api.setPlace("day"); api.quality(high);
 	return api;
 }
 
@@ -52,6 +65,7 @@ export class Bits {
 		scene.add(this.mesh);
 		this.update(0);
 	}
+	clear() { this.p.forEach(p => { p.life = 0; }); this.update(0); }
 	burst(x, y, z, count, { colour = "#e7d6b4", size = 0.03, speed = 1.4, up = 1.5, life = 0.7, dir = null, g = 6, float = false } = {}) {
 		for (let i = 0; i < count; i++) {
 			const k = this.next = (this.next + 1) % this.n, a = Math.random() * 6.283, v = speed * (0.3 + Math.random());

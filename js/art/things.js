@@ -1,7 +1,7 @@
 // Cow, dog, scooters, stumps, bat and ball. Every maker returns { root, ... } with its
 // origin on the ground and its front pointing to minus z.
 import * as THREE from "three";
-import { Builder, matte, satin } from "./kit.js";
+import { Builder, HAND, canvas, matte, satin } from "./kit.js";
 
 const legs = (root, list, r, h, colour, foot) => list.map(([ x, z ]) => {
 	const g = new THREE.Group(); g.position.set(x, h, z);
@@ -81,11 +81,17 @@ export function stumps(kind) {
 	} };
 }
 // 0.8 m long. Origin is where the hands meet; the blade points down (minus y). Sweet spot is 0.47 m below.
+// One word painted flat on the ground.
+export function word(text, colour) {
+	const t = canvas(256, 96, c => { c.font = `bold 78px ${HAND}`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 13; c.lineJoin = "round"; c.strokeStyle = "rgba(38,24,15,.85)"; c.strokeText(text, 128, 52, 236); c.fillStyle = colour; c.fillText(text, 128, 52, 236); });
+	const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.375), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.name = "word:" + text; return m;
+}
 export const SWEET = 0.47;
-export function bat() {
+export function bat({ blade = "#e6c48f", grip = "#2d6fb0", mark = "#d8463c" } = {}) {
+	const shade = "#" + new THREE.Color(blade).multiplyScalar(0.82).getHexString();
 	const b = new Builder();
-	b.tube(0.017, 0.017, 0.3, "#2d6fb0", 0, -0.03, 0).ball(0.022, "#2d6fb0", 0, 0.12, 0, 1, 8);
-	b.round(0.105, 0.46, 0.04, 0.014, "#e6c48f", 0, -0.42, 0).round(0.06, 0.4, 0.03, 0.012, "#d9b27a", 0, -0.42, 0.02).round(0.107, 0.05, 0.042, 0.01, "#d8463c", 0, -0.31, 0).box(0.02, 0.18, 0.002, "#8a5a33", 0.025, -0.46, -0.021);
+	b.tube(0.017, 0.017, 0.3, grip, 0, -0.03, 0).ball(0.022, grip, 0, 0.12, 0, 1, 8);
+	b.round(0.105, 0.46, 0.04, 0.014, blade, 0, -0.42, 0).round(0.06, 0.4, 0.03, 0.012, shade, 0, -0.42, 0.02).round(0.107, 0.05, 0.042, 0.01, mark, 0, -0.31, 0).box(0.02, 0.18, 0.002, "#8a5a33", 0.025, -0.46, -0.021);
 	const m = b.mesh(satin); m.name = "bat"; return m;
 }
 export function ball(r = 0.036) {

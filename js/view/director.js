@@ -5,7 +5,7 @@ const V3 = THREE.Vector3;
 const BAT = { p: [ 0.66, 2.5, 4.6 ], l: [ 0.1, 0.62, -8 ], f: 36 };
 export class Director {
 	constructor(view) { this.v = view; this.cam = view.sc.camera; this.pos = new V3(...BAT.p); this.look = new V3(...BAT.l); this.fov = BAT.f; this.scale = 1; this.title = false; this.reset(); }
-	reset() { this.shot = null; this.shake = 0; this.slowUntil = 0; this.real = 0; if (!this.title) { this.pos.set(...BAT.p); this.look.set(...BAT.l); this.fov = BAT.f; } }
+	reset() { this.shot = null; this.shake = 0; this.slowUntil = 0; this.stopUntil = 0; this.real = 0; if (!this.title) { this.pos.set(...BAT.p); this.look.set(...BAT.l); this.fov = BAT.f; } }
 	// Which moment deserves a closer look.
 	onEvent(e, game) {
 		const at = (x, y, z, dur, slow, back = 3.6, side = 0.5) => { this.shot = { at: new V3(x, y, z), until: this.real + dur, back, side }; this.slowUntil = this.real + slow; };
@@ -15,10 +15,13 @@ export class Director {
 		if (e.type === "result" && e.why === "end" && e.boundary && e.runs >= 6) { this.shake = 0.35; this.slowUntil = this.real + 0.6; }
 		if (e.type === "stumps" && e.end === 0 && game.phase !== "live") { this.shake = 0.3; this.slowUntil = this.real + 0.6; }
 		if (e.type === "stumps" && e.end === 1) { at(0, 0.7, -15, 1.5, 0.5, 5, 1.9); }
+		// Bat on ball: the picture stops for a few frames. Longer for a cleaner hit.
+		if (e.type === "hit" && !this.v.reduced) { this.stopUntil = this.real + (e.edge ? 0 : e.label === "Perfect" ? 0.065 : 0.03); }
 		if (e.type === "hit" && e.label === "Perfect") { this.shake = 0.22; }
 	}
 	// Slow motion also starts just before a six or a window that the ball is certain to reach.
 	timeScale(game) {
+		if (this.real < this.stopUntil) { return 0.02; }
 		let want = this.real < this.slowUntil ? 0.32 : 1;
 		if (game.phase === "live" && game.live.plan && game.live.plan.end && !game.holder) {
 			const e = game.live.plan.end, left = e.t - (game.t - game.live.plan.at);

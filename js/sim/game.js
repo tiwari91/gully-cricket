@@ -61,7 +61,7 @@ export class Game {
 		this.enter("ready");
 		this.readyFor = 2.4;
 	}
-	emit(type, data = {}) { this.events.push({ type, time: this.time, ...data }); }
+	emit(type, data = {}) { this.events.push({ ...data, type, time: this.time }); }
 	drain() { const e = this.events; this.events = []; return e; }
 	enter(phase) { this.phase = phase; this.t = 0; }
 	get need() { return this.chase.target === null ? null : Math.max(0, this.chase.target - this.runs); }
@@ -174,7 +174,7 @@ export class Game {
 			this.ball = { ...newBall(this.plan.x, this.plan.height, RELEASE_Z, 0, 0, 0), shown: true };
 			this.pitched = false;
 			this.enter("flight");
-			this.emit("release", { kind: this.plan.kind, type: this.plan.type, bounce: this.flight.bounce });
+			this.emit("release", { kind: this.plan.kind, ball: this.plan.type, bounce: this.flight.bounce });
 		}
 	}
 	stepTraffic() {
