@@ -115,7 +115,7 @@ export class UI {
 			if (g.phase === "dead" && (g.last.out || g.last.boundary) || !this.banner.hidden) { cx = half + 14; cy = H - 34; }
 			this.bubble.style.left = cx + "px"; this.bubble.style.top = cy + "px"; this.bubble.classList.toggle("edge", !p || Math.abs(cx - x) > 30 || Math.abs(cy - y) > 40);
 		}
-		const live = g.phase === "live", run = live && !g.holderDone && g.live && !(g.live.plan && g.live.plan.end && [ "end", "gate", "alley", "over", "window", "behind" ].includes(g.live.plan.end.kind) && g.run.dir === 0 && !g.holder);
+		const live = g.phase === "live", run = live && g.live && !(g.live.plan && g.live.plan.end && [ "end", "gate", "alley", "over", "window", "behind" ].includes(g.live.plan.end.kind) && g.run.dir === 0 && !g.holder);
 		this.shots.hidden = live || g.phase === "dead" || g.phase === "over"; this.runs.hidden = !run;
 		if (run) {
 			const r = g.runRisk(), R = g.run, c = r.margin > 0.45 ? "safe" : r.margin > 0.05 ? "risky" : "no";

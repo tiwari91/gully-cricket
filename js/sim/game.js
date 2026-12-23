@@ -511,7 +511,7 @@ export class Game {
 		for (const o of PROPS) { if (o.y0 < 1) { pushOut(f, o.x0 - 0.2, o.x1 + 0.2, o.z0 - 0.2, o.z1 + 0.2); } }
 		const c = this.cow;
 		if (this.cowBox && this.phase === "live") { const o = this.cowBox; pushOut(f, o.x0 - 0.2, o.x1 + 0.2, o.z0 - 0.2, o.z1 + 0.2); }
-		else { pushOut(f, c.x - 0.75, c.x + 0.75, c.z - 0.75, c.z + 0.75); }
+		else { pushOut(f, c.x - 0.8, c.x + 0.8, c.z - 1, c.z + 1); }
 	}
 	stepDog() {
 		const D = this.dog, b = this.ball, L = this.live;

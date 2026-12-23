@@ -8,7 +8,7 @@ export const CHASES = [
 	{ id: 5, title: "The next lane is watching", intro: "Collars up, everybody.", target: 30, balls: 14, wickets: 3, bowlers: [ "spin", "fast" ], fielders: 4, fields: [ "ring", "leg", "deep" ], skill: 0.94, pace: 1.02, wild: 0.9, today: "gateSix", stumps: "chair" },
 	{ id: 6, title: "Only one ball left in the house", intro: "Lose it and the tournament is over.", target: 27, balls: 14, wickets: 3, bowlers: [ "mystery", "fast" ], fielders: 5, fields: [ "ring", "off", "deep" ], skill: 0.98, pace: 1.03, wild: 0.9, today: "wallCatch", stumps: "bricks" },
 	{ id: 7, title: "Light is going", intro: "If you cannot see it, swing earlier.", target: 32, balls: 15, wickets: 3, bowlers: [ "fast", "spin", "mystery" ], fielders: 5, fields: [ "ring", "leg", "deep" ], skill: 1.02, pace: 1.05, wild: 0.85, today: "washing", stumps: "chair" },
-	{ id: 8, title: "The grudge final", intro: "Everyone remembers last summer.", target: 40, balls: 16, wickets: 3, bowlers: [ "fast", "mystery", "spin" ], fielders: 5, fields: [ "ring", "off", "leg", "deep" ], skill: 1.06, pace: 1.08, wild: 0.8, today: "lastDouble", stumps: "chair" }
+	{ id: 8, title: "The grudge final", intro: "Everyone remembers last summer.", target: 41, balls: 16, wickets: 3, bowlers: [ "fast", "mystery", "spin" ], fielders: 5, fields: [ "ring", "off", "leg", "deep" ], skill: 1.06, pace: 1.08, wild: 0.8, today: "lastDouble", stumps: "chair" }
 ];
 
 // Endless: three wickets, no target. It gets harder every six balls.

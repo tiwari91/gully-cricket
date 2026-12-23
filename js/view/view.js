@@ -92,6 +92,10 @@ export class View {
 		this.updateLane(game, dt);
 		this.sA.update(dt); this.sB.update(dt); this.bits.update(dt);
 		this.director.update(game, rt, dt);
+		// Nobody may stand with their face against the camera.
+		const c = this.sc.camera.position;
+		for (const p of Object.values(this.people)) { if (Math.hypot(p.root.position.x - c.x, p.root.position.z - c.z) < 2 && c.y < 2.4) { p.root.visible = false; } }
+		this.bat.visible = this.people.batter.root.visible;
 	}
 
 	placePerson(p, f, dt, face) {

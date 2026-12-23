@@ -46,7 +46,7 @@ export class Director {
 				p = [ lerp(0.72, b.x * 0.3, cl(-b.z / 14)), 2.3 + cl(-b.z / 22) * 1.0, z ]; l = [ b.x * 0.92, Math.max(0.5, b.y * 0.86), b.z - 1 ]; f = 42; kp = 3.6; kl = 9;
 				if (b.z > -1.2) { l = BAT.l; p = BAT.p; }
 			}
-		} else if (game.phase === "traffic") { p = [ 0.9, 2.6, 5.1 ]; l = [ 0, 0.9, -10 ]; f = 46; kp = 2.5; kl = 3; }
+		} else if (game.phase === "traffic") { p = [ 1.1, 2.4, 1.6 ]; l = [ 0.2, 0.7, -12 ]; f = 38; kp = 2.5; kl = 3; }
 		else { p = BAT.p; l = BAT.l; kp = game.phase === "ready" ? 4 : 9; kl = kp; }
 		this.pos.lerp(new V3(...p), k(kp)); this.look.lerp(new V3(...l), k(kl)); this.fov += (f - this.fov) * k(5);
 		c.position.copy(this.pos);

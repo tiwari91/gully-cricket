@@ -77,7 +77,7 @@ kbd { font: 700 13px/1 var(--body); background: var(--cream); color: var(--ink);
 .banner.out b { color: #ff7a5c; } .banner.small b { font-size: clamp(30px, 3.6vw, 48px); -webkit-text-stroke-width: 7px; }
 .pop { animation: pop .28s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } }
-.timing { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); width: 290px; text-align: center; }
+.timing { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); width: 290px; text-align: center; }
 .timing .bar { position: relative; height: 15px; border-radius: 8px; background: linear-gradient(90deg, #b5473a 0 12%, #d9973a 12% 27%, #5ea06a 27% 39%, #eaff3d 39% 61%, #5ea06a 61% 73%, #d9973a 73% 88%, #b5473a 88%); box-shadow: 0 0 0 3px #1d2f33; }
 .timing .bar i { position: absolute; top: -6px; width: 7px; height: 27px; margin-left: -3px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 3px #1d2f33; }
 .timing p { display: inline-block; margin-bottom: 11px; background: rgba(15,46,53,.93); padding: 6px 13px; border-radius: 8px; font: 800 16px/1.2 var(--body); white-space: nowrap; }
