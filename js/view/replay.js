@@ -29,6 +29,9 @@ export class Replay {
 		for (const o of [ v.ball, v.blob, ...Object.values(v.bats) ]) { one(o); }
 		for (const a of [ v.cow, v.dog ]) { one(a.root); a.root.children.forEach(c => one(c, a.root)); }
 		for (const s of [ v.sA, v.sB ]) { s.root.children.forEach(c => one(c)); }
+		// A replay sets quaternions. With the usual order, three.js reads a body that looks backwards as x = z = 180 degrees,
+		// and everybody who sets only rotation.y afterwards would stay turned round. With Y first, y is the whole turn.
+		for (const p of [ ...this.cast, v.cow, v.dog ]) { p.root.rotation.order = "YXZ"; }
 		this.list = out; this.data = new Float32Array(out.length * N * MAX); this.moods = new Uint8Array(this.cast.length * MAX); this.times = new Float32Array(MAX);
 	}
 	effect(run) { if (!this.playing) { this.fx.push([ this.t, run ]); } }

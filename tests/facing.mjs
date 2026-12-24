@@ -6,6 +6,9 @@ const res = await withPage((page, errors) => page.evaluate(async () => {
 	const G = window.__gully, { makeBot } = await import("./js/sim/bot.js"), { Game } = await import("./js/sim/game.js");
 	G.app.manual = true; document.getElementById("loading")?.remove(); G.sc.renderer.render = () => {}; G.openCard(5); G.play();
 	const dt = 1 / 60, people = G.view.people, out = {}, worst = [], seen = { styles: {}, phases: {}, balls: 0, newBowlers: 0, replays: 0 }, wrap = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+	// Where the body really looks, from its matrix: rotation.y alone can lie.
+	const looks = r => { r.updateMatrixWorld(true); const e = r.matrixWorld.elements; return Math.atan2(e[8], e[10]); };
+	const crease = { frames: 0, turned: 0, apart: 0, afterReplay: 0, first: "" }; let settled = 0;
 	const onEvent = G.view.onEvent.bind(G.view); G.view.onEvent = (e, g) => { if (e.type === "newBowler") { seen.newBowlers++; } if (e.type === "release") { seen.balls++; seen.styles[g.plan.style] = (seen.styles[g.plan.style] || 0) + 1; } onEvent(e, g); };
 	for (const [ seed, bowlers ] of [ [ 3, [ "fast" ] ], [ 4, [ "spin" ] ], [ 5, [ "mystery" ] ], [ 6, [ "didi" ] ], [ 7, [ "spin", "fast", "mystery", "didi" ] ], [ 8, [ "didi", "mystery", "fast", "spin" ] ], [ 9, [ "fast", "didi" ] ], [ 10, [ "mystery", "spin", "didi", "fast" ] ], [ 11, [ "fast", "mystery" ] ], [ 12, [ "didi", "spin" ] ], [ 13, null ] ]) {
 		const g = new Game({ seed, chase: seed > 12 ? 7 : 5, endless: seed < 13, bowlers }); G.app.game = g; G.app.state = "play"; G.view.reset(g); G.app.bot = makeBot({ seed, sigma: 0.04, nerve: 0.8 });
@@ -15,8 +18,15 @@ const res = await withPage((page, errors) => page.evaluate(async () => {
 			const phase = G.app.replaying ? "replay" : g.phase; seen.phases[phase] = (seen.phases[phase] || 0) + 1;
 			if (G.app.replaying) { continue; }       // the replay shows recorded pictures, which are measured when they are made
 			for (const k of g.team.on) { if (phase !== "over" && !people[k].root.visible && G.view.director.cam.position.z > 3) { throw new Error(`${k} is batting and cannot be seen (${phase})`); } }
+			// In the stance: chest line down the lane, and the bat in the hands.
+			const bk = g.team.on[0], bp = people[bk]; settled = G.view.atCrease === bk && [ "ready", "runup", "flight" ].includes(phase) && !g.swing && !bp.act ? settled + dt : 0;
+			if (settled > 0.6) {
+				const off = wrap(looks(bp.root)), h = bp.root.position.clone(); bp.handPos(h, "R"); const gap = h.distanceTo(G.view.bats[bk].position);
+				crease.frames++; if (seen.replays) { crease.afterReplay++; } if (off > 0.35) { crease.turned++; } if (gap > 0.3) { crease.apart++; } crease.gap = Math.max(crease.gap || 0, gap);
+				if ((off > 0.35 || gap > 0.3) && !crease.first) { crease.first = `${bk} ${phase} seed ${seed}: ${Math.round(off * 57.3)} degrees off, bat ${gap.toFixed(2)} m from the hand`; }
+			}
 			for (const [ k, q ] of Object.entries(people)) {
-				const o = q.root.position, yaw = q.root.rotation.y, w = last[k], on = q.root.visible && k !== "rider" && k !== "aunty";
+				const o = q.root.position, yaw = looks(q.root), w = last[k], on = q.root.visible && k !== "rider" && k !== "aunty";
 				const one = g.everyone.find(f => (f.role === "bowler" ? g.bowler.kind : f.role === "keeper" ? "keeper" : f.name) === k);
 				if (!on) { delete last[k]; continue; }
 				if (q.last && !Object.values(q.last).flat().every(v => typeof v !== "number" || Number.isFinite(v))) { throw new Error(`${k} has a broken pose: ${JSON.stringify(q.last)}`); }
@@ -34,10 +44,10 @@ const res = await withPage((page, errors) => page.evaluate(async () => {
 	}
 	for (const t of Object.values(out)) { t.over60 = +(100 * t.over60 / t.frames).toFixed(2); t.back = +(100 * t.back / t.frames).toFixed(2); t.longest = +t.longest.toFixed(2); t.turn = +t.turn.toFixed(1); }
 	const tally = {}; for (const w of worst) { const k = w.replace(/t=\S+ \S+ m\/s \S+ degrees /, ""); tally[k] = (tally[k] || 0) + 1; }
-	return { out, seen, worst: worst.slice(0, 8), tally };
+	return { out, seen, crease, worst: worst.slice(0, 8), tally };
 }).then(r => ({ ...r, errors })), { limit: 170000, port: Number(process.env.PORT) || 8880 });
 console.log("Moving faster than 1 m/s: share of pictures more than 60 degrees off, share going backwards, longest time backwards (s), jumps, fastest turn (rad/s)");
-console.table(res.out); console.log(JSON.stringify(res.seen), "\nBackwards for 0.2 s or more:", JSON.stringify(res.tally, null, 1), "\n" + res.worst.join("\n"), res.errors.slice(0, 3));
-const s = res.seen, ok = !res.errors.length && s.balls > 60 && s.newBowlers > 2 && s.replays > 1 && [ "fast", "left", "spin", "chuck", "lob" ].every(k => s.styles[k]) && [ "ready", "runup", "flight", "live", "dead" ].every(k => s.phases[k]) &&
+console.table(res.out); console.log("In the stance:", JSON.stringify(res.crease)); console.log(JSON.stringify(res.seen), "\nBackwards for 0.2 s or more:", JSON.stringify(res.tally, null, 1), "\n" + res.worst.join("\n"), res.errors.slice(0, 3));
+const s = res.seen, ok = !res.errors.length && res.crease.afterReplay > 500 && !res.crease.turned && !res.crease.apart && s.balls > 60 && s.newBowlers > 2 && s.replays > 1 && [ "fast", "left", "spin", "chuck", "lob" ].every(k => s.styles[k]) && [ "ready", "runup", "flight", "live", "dead" ].every(k => s.phases[k]) &&
 	Object.values(res.out).every(t => t.longest <= 0.1 && t.over60 < 3 && t.jumps === 0);
 console.log(ok ? "Facing test passed" : "Facing test FAILED"); process.exit(ok ? 0 : 1);
