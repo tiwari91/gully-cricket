@@ -237,7 +237,7 @@ export class View {
 			else if (pose) { /* an acted moment */ }
 			else if (f === game.holder) { pose = game.last && game.last.out === "oneBounce" ? POSES.oneHand(1.02) : game.last && game.last.out === "caught" ? { ...POSES.cheer(t), jump: 0.02 } : null;
 				// Both hands round the ball, look up, then the arm goes back; the ball leaves as the arm comes over.
-				if (!pose) { const h = f.hold, go = game.run.dir !== 0 && live; pose = go && h < 0.24 ? POSES.throw(h > 0.1 ? 0 : 0.42 * (1 - Math.max(0, h) / 0.1)) : h > 0 ? POSES.gather(t) : POSES.keep(t + p.off); src = go && h < 0.24 ? "wind" : h > 0 ? "gather" : "keep"; } }
+				if (!pose) { const h = f.hold, go = game.run.dir !== 0 && live; pose = go && h < 0.24 ? POSES.throw(h > 0.1 ? 0 : 0.42 * (1 - Math.max(0, h) / 0.1)) : h > 0 ? POSES.gather(t) : POSES.keep(t + p.off); src = go && h < 0.24 ? "wind" : h > 0 ? "gather" : "keep";  if (sp > 0.8 && src === "gather") { pose = this.running(p, pose); src = "run"; } } }
 			else if (f.job === "dig") { pose = POSES.dig(t); }
 			else {
 				const d = Math.hypot(b.x - f.x, b.z - f.z);
