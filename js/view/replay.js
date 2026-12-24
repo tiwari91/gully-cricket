@@ -1,7 +1,6 @@
 // Remembers where every moving thing was during the last ball, and shows sixes and wickets again
 // from a second camera. The game itself stands still meanwhile and is never changed.
 import * as THREE from "three";
-import { PROPS } from "../sim/layout.js";
 
 const N = 9, MAX = 480, V3 = THREE.Vector3;
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
@@ -68,9 +67,9 @@ export class Replay {
 		if (r.lesson || this.n < 5) { return; }
 		const kind = r.out || (r.boundary && r.why === "end" && r.runs % 6 === 0 && r.runs ? "six" : null);
 		if (!kind) { return; }
-		const c = { kind, at, to: end + 0.75, side: Math.sign(b.x) || 1 };
+		const c = { kind: kind === "lost" ? "over" : kind, at, to: end + 0.75, side: Math.sign(b.x) || 1 };
 		c.from = kind === "bowled" ? end - 0.75 : kind === "runout" ? end - 1.7 : Math.max(hit - 0.3, end - 2.6);
-		c.from = Math.max(0.02, c.from); c.slow = kind === "bowled" ? end - 0.12 : kind === "six" || kind === "over" ? hit - 0.05 : end - 0.3;
+		c.from = Math.max(0.02, c.from); c.slow = kind === "bowled" ? end - 0.12 : kind === "six" || kind === "over" || kind === "lost" ? hit - 0.05 : end - 0.3;
 		if (kind === "bowled") { at.set(0, 0.45, 0); } if (kind === "runout") { at.set(0, 0.5, b.z < -7 ? -15 : 0); }
 		this.clip = c;
 	}
@@ -92,7 +91,7 @@ export class Replay {
 					const r = k.root.position, body = k === this.v.cow ? 0.6 : 0.3; if (!k.root.visible || Math.hypot(r.x - p.x, r.z - p.z) < 1.9 || Math.hypot(r.x - K.l.x, r.z - K.l.z) < 0.9) { continue; }
 					if (crosses(p, K.l, { x0: r.x - body, x1: r.x + body, y1: 1.5, z0: r.z - body, z1: r.z + body })) { w.cost++; }
 				}
-				if (PROPS.some(b => crosses(p, K.l, b))) { w.cost += 0.7; }
+				if (this.v.site.props.some(b => crosses(p, K.l, b))) { w.cost += 0.7; }
 			}
 		}
 		c.way = ways.reduce((a, b) => b.cost < a.cost ? b : a).way; c.cost = Math.min(...ways.map(w => w.cost)); c.first = ways[0].cost;

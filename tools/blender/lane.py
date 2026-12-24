@@ -10,10 +10,10 @@ from mathutils.bvhtree import BVHTree
 from sculpt import *
 from glb import Glb
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..")); OUT = os.path.join(ROOT, "models"); TEX = os.path.join(OUT, "tex")
-def layout():
+def layout(file="js/sim/layout.js"):
 	js = "import(process.argv[1]).then(m => console.log(JSON.stringify(m)))"
 	for n in ("node", "/opt/homebrew/bin/node", "/usr/local/bin/node", os.environ.get("NODE", "node")):
-		try: return json.loads(subprocess.run([ n, "-e", js, os.path.join(ROOT, "js/sim/layout.js") ], capture_output=True, check=True, text=True).stdout)
+		try: return json.loads(subprocess.run([ n, "-e", js, os.path.join(ROOT, file) ], capture_output=True, check=True, text=True).stdout)
 		except (OSError, subprocess.CalledProcessError): pass
 	raise SystemExit("node was not found")
 LAY = layout(); W2 = LAY["HALF_W"]
@@ -322,10 +322,10 @@ def everything():
 	for i in range(58): a, b = R.uniform(-.78, .78), R.uniform(-.4, .4); k = int((a + .8) / .54); c = [ "#d8402f", "#e8892b", "#6da544" ][min(2, k)]; r = [ .05, .045, .055 ][min(2, k)]; S.lathe((cx + a, .84 + R.uniform(0, .09), cz + b), [ (0, -r), (r * .8, -r * .6), (r, 0), (r * .8, r * .6), (0, r * .9) ], clamp(hexc(c) * R.uniform(.85, 1.15)), 7)
 	S.box(W2 + 4, W2 + 9, 0, 5, -35, -30.52, "#c98482").box(W2 + 4, W2 + 9, 0, 4.6, -26.48, -22, "#7f9f8a").box(W2 + 12, W2 + 14, 0, 5.5, -34, -22, "#d8b98a")
 
-def washing():
+def washing(W=LAY["WASHING"], colours=("#f3efe6", "#d8463c", "#3f79b5", "#f2c14b", "#7fae78")):
 	"""Shirts and trousers for the rope. Each hangs from its own origin."""
-	W = LAY["WASHING"]; step = (W["x1"] - W["x0"]) / 5; out = []
-	for i, c in enumerate([ "#f3efe6", "#d8463c", "#3f79b5", "#f2c14b", "#7fae78" ]):
+	step = (W["x1"] - W["x0"]) / 5; out = []
+	for i, c in enumerate(colours):
 		w, h = step * .86, (W["rope"] - W["y0"]) * (.86 if i % 2 else 1); b = Bag()
 		def f(p, w=w, h=h, i=i):
 			q = np.abs(p[:, 0]); y = p[:, 1]; z = p[:, 2] - .035 * np.sin(p[:, 0] * 13 + i) * clamp(-y / h) - .012 * np.sin(p[:, 0] * 31 + y * 9 + i); lim = lambda x0, y0, x1, y1, r: limb(np.stack([ q, y, 0 * y ], 1), (x0, y0, 0), (x1, y1, 0), r, r)
@@ -335,12 +335,12 @@ def washing():
 		b.shape(f, (-w * .62, -h - .04, -.09), (w * .62, .05, .09), .0125, 1000, c, .06, i); [ b.box(a * w * .24 - .012, a * w * .24 + .012, -.05, .045, -.022, .022, "#8a5a33", .004) for a in (-1, 1) ]; out.append(b)
 	return out
 # ---- light that cannot get into corners ----
-def tree_of(bags):
+def tree_of(bags, W=None):
 	vs, fs, n = [], [], 0
 	for b in bags: P, N, T, C = b.out(); vs.append(P); fs.append(T + n); n += len(P)
-	W = []
-	for h in LAY["HOUSES"]: x = h["side"] * W2; o = h["side"] * 4; W += [ [ (x, 0, h["z0"]), (x, 0, h["z1"]), (x, h["h"], h["z1"]), (x, h["h"], h["z0"]) ], [ (x, 0, h["z0"]), (x + o, 0, h["z0"]), (x + o, h["h"], h["z0"]), (x, h["h"], h["z0"]) ], [ (x, 0, h["z1"]), (x + o, 0, h["z1"]), (x + o, h["h"], h["z1"]), (x, h["h"], h["z1"]) ] ]
-	W.append([ (-30, 0, 20), (30, 0, 20), (30, 0, -50), (-30, 0, -50) ])
+	houses, W = LAY["HOUSES"] if W is None else [], W or []
+	for h in houses: x = h["side"] * W2; o = h["side"] * 4; W += [ [ (x, 0, h["z0"]), (x, 0, h["z1"]), (x, h["h"], h["z1"]), (x, h["h"], h["z0"]) ], [ (x, 0, h["z0"]), (x + o, 0, h["z0"]), (x + o, h["h"], h["z0"]), (x, h["h"], h["z0"]) ], [ (x, 0, h["z1"]), (x + o, 0, h["z1"]), (x + o, h["h"], h["z1"]), (x, h["h"], h["z1"]) ] ]
+	if houses: W.append([ (-30, 0, 20), (30, 0, 20), (30, 0, -50), (-30, 0, -50) ])
 	for q in W: vs.append(np.array(q, F)); fs.append(np.array([ [ 0, 1, 2 ], [ 0, 2, 3 ] ]) + n); n += 4
 	return BVHTree.FromPolygons(np.concatenate(vs).tolist(), np.concatenate(fs).tolist())
 DIRS = []
@@ -405,17 +405,21 @@ def wall(L, H, k, cols, seed, low=1.05, damage=.5, ao=None, streaks=(), stains=1
 def spread(a, h, w):      # small grid to full size
 	y = np.linspace(0, a.shape[0] - 1, h); x = np.linspace(0, a.shape[1] - 1, w); iy, ix = np.minimum(y.astype(int), a.shape[0] - 2), np.minimum(x.astype(int), a.shape[1] - 2); fy, fx = (y - iy)[:, None], (x - ix)[None]; return ((a[iy][:, ix] * (1 - fx) + a[iy][:, ix + 1] * fx) * (1 - fy) + (a[iy + 1][:, ix] * (1 - fx) + a[iy + 1][:, ix + 1] * fx) * fy).astype(F)
 
-def main():
-	t0 = time.time(); os.makedirs(TEX, exist_ok=True); everything(); bags = [ S, M_, G_ ]; print("triangles", [ sum(len(t) for t in b.T) for b in bags ], "points", [ b.n for b in bags ], f"{time.time() - t0:.0f} s", flush=True); bvh = tree_of(bags); g = Glb()
-	for b, name, pw in zip(bags, ("solid", "metal", "leaves"), (.85, .5, .55)):
-		P, N, T, C = b.out(); near = np.abs(P[:, 0]) < 9; o = np.ones(len(P), F); o[near] = open_(bvh, b.seen()[near], N[near], .8, pw); grime = 1 - .16 * st(noise(P, 3.1, 2) + .35 * noise(P, 11, 4), .1, .9) * (name == "solid"); foot = 1 - .22 * np.exp(-P[:, 1] / .12) * (name != "leaves"); C = clamp(C * (o * grime * foot)[:, None] ** v(.9, 1, 1.05))
+def pack(g, bags, bvh, wash=(), names=("solid", "metal", "leaves"), wide=9, deep=False):
+	"""Writes the bags into the file: light in the corners, dust on the stone, parts small enough for the card."""
+	for b, name, pw in zip(bags, names, (.85, .5, .55)):
+		P, N, T, C = b.out(); near = np.abs(P[:, 0]) < wide; o = np.ones(len(P), F); o[near] = open_(bvh, b.seen()[near], N[near], .8, pw); grime = 1 - .16 * st(noise(P, 3.1, 2) + .35 * noise(P, 11, 4), .1, .9) * (name == "solid"); foot = 1 - .22 * np.exp(-(np.abs(P[:, 1]) if deep else P[:, 1]) / .12) * (name != "leaves"); C = clamp(C * (o * grime * foot)[:, None] ** v(.9, 1, 1.05))
 		# split so that every part can use small index numbers
 		order = np.argsort(P[T].mean(1)[:, 2]); T = T[order]; i = 0; part = 0
 		while i < len(T):
 			j = min(len(T), i + 40000)
 			while len(np.unique(T[i:j])) > 65000: j -= 2000
 			u, inv = np.unique(T[i:j], return_inverse=True); g.mesh(f"{name}{part}", P[u], N[u], inv.reshape(-1, 3), np.concatenate([ C[u], np.zeros((len(u), 1), F) ], 1)); part += 1; i = j
-	for i, b in enumerate(washing()): P, N, T, C = b.out(); g.mesh(f"wash{i}", P, N, T, np.concatenate([ C, np.zeros((len(P), 1), F) ], 1))
+	for i, b in enumerate(wash): P, N, T, C = b.out(); g.mesh(f"wash{i}", P, N, T, np.concatenate([ C, np.zeros((len(P), 1), F) ], 1))
+
+def main():
+	t0 = time.time(); os.makedirs(TEX, exist_ok=True); everything(); bags = [ S, M_, G_ ]; print("triangles", [ sum(len(t) for t in b.T) for b in bags ], "points", [ b.n for b in bags ], f"{time.time() - t0:.0f} s", flush=True); bvh = tree_of(bags); g = Glb()
+	pack(g, bags, bvh, washing())
 	size = g.save(os.path.join(OUT, "lane.glb"), {}); print("lane.glb", size // 1024, "KB", f"{time.time() - t0:.0f} s", flush=True); total = size
 	k = 160
 	for n, h in enumerate(LAY["HOUSES"]):

@@ -3,14 +3,14 @@ import { Game, DT } from "./sim/game.js";
 import { bestShot } from "./sim/batting.js";
 import { BOWLERS } from "./sim/bowling.js";
 import { CHASES, LESSON, endlessAt } from "./sim/chases.js";
-import { UNLOCKS, isOpen, starCount } from "./sim/settings.js";
+import { SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
 import { makeBot } from "./sim/bot.js";
 import { makeScene } from "./view/scene.js";
 import { View } from "./view/view.js";
 import { Sound } from "./audio.js";
 import { UI } from "./ui.js";
-import { pickLine } from "./lines.js";
-import { loadArt } from "./art/index.js";
+import { LINES, pickLine } from "./lines.js";
+import { loadArt, loadPlace, placeReady } from "./art/index.js";
 import { MATCHES, Match } from "./sim/match.js";
 import { BALLS } from "./sim/bowl.js";
 import { nameOf } from "./sim/team.js";
@@ -26,7 +26,9 @@ const failed = await loadArt(k => {
 	document.getElementById("loadText").textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * LOADING.length))];
 }, !params.has("simple"));
 const view = new View(sc, { reduced });
-const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, match: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1 };
+const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, match: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1, failed };
+// Whose rules the card shows: the place that you are about to play in.
+const SITES_OF = back => back === "again" ? SETTINGS[app.endless ? data.lane : (CHASES[app.chase - 1] || {}).setting || "day"].site : null;
 const keys = { left: false, right: false, up: false, down: false, hit: false };
 let press = null, ball = null, mouseShot = null, acc = 0, last = performance.now(), quiet = 0, seedNext = Number(params.get("seed")) || 0;
 const seed = () => seedNext || (Math.random() * 2 ** 31) | 0;
@@ -47,10 +49,10 @@ const ui = new UI(document.getElementById("ui"), (what, v) => {
 	else if (what === "bat" || what === "lane") { data[what] = v; save(data); ui.kit(data); const b = document.querySelector(`[data-act="${what}"][data-v="${v}"]`); if (b) { b.focus(); } }
 	else if (what === "ladder") { app.state = "menu"; ui.ladder(data); }
 	else if (what === "help") { app.state = "menu"; ui.help(); }
-	else if (what === "rules") { app.state = "menu"; ui.rulesCard(v); }
+	else if (what === "rules") { app.state = "menu"; ui.rulesCard(v, SITES_OF(v)); }
 	else if (what === "title") { title(); }
 	else if (what === "resume") { resume(); }
-	else if (what === "restart") { play(app.lesson); }
+	else if (what === "restart") { again(); }
 	else if (what === "sound") { toggleSound(); refresh(); }
 	else if (what === "quality") { data.high = !data.high; sc.quality(data.high); save(data); refresh(); }
 	else if (what === "hints") { data.hints = view.hints = !data.hints; save(data); refresh(); }
@@ -71,20 +73,30 @@ function startMatch(first) { app.match = new Match(MATCHES[app.set.level], { fir
 function openCard(id) { app.lesson = false; app.match = null; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
 function play(lesson = false) {
 	app.lesson = lesson;
-	view.director.title = false;
-	setGame(app.match && !lesson ? app.match.start(seed()) : new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
-		bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "Pinky", "mystery", "didi" ] : undefined }));
+	const g = app.match && !lesson ? app.match.start(seed()) : new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
+		bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "Pinky", "mystery", "didi" ] : undefined });
+	// The first visit to a place: fetch it, draw it once behind the note, then play.
+	if (!placeReady(g.site.id)) {
+		app.state = "wait"; const step = ui.waiting(g.place.going);
+		loadPlace(g.site.id, step).then(failed => { app.failed.push(...failed); if (app.state === "wait") { begin(g, lesson); } }); return;
+	}
+	begin(g, lesson);
+}
+function begin(g, lesson) {
+	view.director.title = false; const fresh = !view.places[g.site.id]; setGame(g); if (fresh) { view.warm(() => render(performance.now())); last = performance.now(); }
 	ball = null;
 	app.bot = params.has("auto") && !app.game.side ? makeBot({ seed: Number(params.get("auto")) || 5, sigma: 0.035, wrong: 0.05 }) : null;
 	app.state = "play"; press = null; app.hint = app.row = null;
 	if (app.game.side) { tell(app.game); } ui.beginHud(app.game); speak(lesson ? "teach" : app.game.side ? "bowlStart" : "start"); if (app.game.side) { bowlTips(); }
 }
+// Start again. A match starts from the first ball of the first half: nobody repeats only a bad half.
+const again = () => { if (app.match && !app.lesson) { startMatch(app.match.first); } else { play(app.lesson); } };
 function pause() { if (app.state === "play") { app.state = "pause"; ui.pause(data); } }
 function resume() { if (app.state === "pause") { app.state = "play"; ui.close(); last = performance.now(); } }
 
 function speak(key, force = true, by = null) {
 	if (!force && quiet > 0) { return; }
-	const l = pickLine(key); if (!l) { return; }
+	const l = pickLine(LINES[`${key}_${app.game.site.id}`] ? `${key}_${app.game.site.id}` : key); if (!l) { return; }
 	const g = app.game, f = by && g.fielders.find(x => x.name === by) || g.live && g.live.chaser && g.live.chaser.role === "fielder" ? g.live.chaser : g.fielders[0];
 	const T = g.team, kind = { bowler: g.bowler.kind, fielder: f.name, batter: T.on[0], partner: T.on[1], bench: T.wait[0] || T.out[0] || T.on[1] }[l.who] || l.who;
 	const name = { bowler: nameOf(g.bowler.kind) }[l.who] || nameOf(kind);
@@ -114,8 +126,10 @@ function handle(e) {
 		case "release": app.hint = g.lesson ? (LESSON.steps[g.lesson.step].shot === "run" ? "drive" : LESSON.steps[g.lesson.step].shot) : data.hints && !g.endless && g.chase.glow ? bestShot(g.flight).shot : null; break;
 		case "hit": app.hint = null; if (g.side) { ui.showRival(e.res, nameOf(g.team.striker)); break; } ui.showTiming(e.res, e.kph); if (g.lesson && LESSON.steps[g.lesson.step].shot === "run") { ui.showTip("Now HOLD SPACE and run!", 3); } break;
 		case "miss": app.hint = null; if (g.side) { ui.showRival(e.res, nameOf(g.team.striker)); } else { ui.showTiming(e.res); } if (!g.lesson && Math.random() < 0.4) { speak("appeal", false); } break;
-		case "traffic": if (e.kind === "cow") { ui.say("COW CROSSING", "Play stops. She is in no hurry.", { small: true, time: 3.6 }); speak("cowWalk"); break; } ui.say("GAADI! GAADI!", "Play stops for the scooter.", { small: true, time: 3.6 }); speak("traffic"); break;
-		case "trafficEnd": speak("trafficEnd"); break;
+		case "stairs": speak("stairs"); break;
+		case "coop": speak("coop"); break;
+		case "traffic": if (e.kind === "kite") { ui.say("KITE! KITE!", "Play stops. Everybody runs.", { small: true, time: 3 }); speak("kite"); break; } if (e.kind === "cow") { ui.say("COW CROSSING", "Play stops. She is in no hurry.", { small: true, time: 3.6 }); speak("cowWalk"); break; } ui.say("GAADI! GAADI!", "Play stops for the scooter.", { small: true, time: 3.6 }); speak("traffic"); break;
+		case "trafficEnd": speak(e.kind === "kite" ? "kiteEnd" : "trafficEnd"); break;
 		case "drain": speak("drain"); if (!g.rules.drainRuns) { ui.showTip("Ball in the drain! Keep running. Three is the limit.", 3.4); } break;
 		case "found": speak("found"); break;
 		case "drop": speak("drop", true, e.by); break;
@@ -139,7 +153,7 @@ function result(e, g) {
 	if (g.lesson) { ui.tip.hidden = true; speak(e.good ? "teachGood" : "teachMiss"); return; }
 	if (g.result) { return; }
 	if (g.side) { bowlTips(e); }
-	const w = e.out ? e.out : e.line ? "line" : e.replay ? "wire" : e.wide ? "wide" : e.why === "dog" ? "dog" : e.why === "aunty" ? "aunty" : e.why === "oldWindow" ? "oldWindow" : e.why === "windowFree" ? "window" : e.why === "gate" ? "gate" : e.boundary ? (e.runs >= 6 ? "six" : "four") : e.why === "behind" ? "behind" : e.why === "miss" || e.why === "leave" ? e.why : e.runs > 0 ? "single" : null;
+	const w = e.out ? e.out : e.line ? "line" : e.replay ? "wire" : e.wide ? "wide" : e.why === "dog" ? "dog" : e.why === "aunty" ? "aunty" : e.why === "oldWindow" ? "oldWindow" : e.why === "windowFree" ? "window" : e.why === "stairs" || e.why === "coop" ? null : e.why === "gate" ? "gate" : e.boundary ? (e.runs >= 6 ? "six" : "four") : e.why === "behind" ? "behind" : e.why === "miss" || e.why === "leave" ? e.why : e.runs > 0 ? "single" : null;
 	if (w) { speak(w, ![ "miss", "leave", "single", "behind" ].includes(w), e.by); }
 }
 function finish(g) {
@@ -175,13 +189,13 @@ addEventListener("keydown", e => {
 		if (k) { e.preventDefault(); if (!e.repeat) { keys[k] = true; if (k === "hit") { press = heldShot(); sound.start(); } } }
 		else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) { ball = Object.keys(BALLS)[Number(e.code.slice(-1)) - 1]; sound.start(); }
 		else if (e.code === "KeyP" || e.code === "Escape") { pause(); }
-		else if (e.code === "KeyR") { play(app.lesson); }
+		else if (e.code === "KeyR") { again(); }
 		else if (e.code === "KeyM") { toggleSound(); }
 		return;
 	}
 	if (e.code === "KeyM") { toggleSound(); refresh(); }
 	if (app.state === "pause" && (e.code === "KeyP" || e.code === "Escape")) { resume(); }
-	else if ((app.state === "pause" || app.state === "result") && e.code === "KeyR") { if (app.match && app.match.done) { startMatch(app.match.first); } else { play(app.lesson); } }
+	else if ((app.state === "pause" || app.state === "result") && e.code === "KeyR") { again(); }
 	else if (e.code === "Escape" && app.state !== "title") { title(); }
 	else if (e.code === "Space" && !e.repeat && document.activeElement === document.body) { const b = ui.screen && ui.screen.querySelector("[data-first]"); if (b) { e.preventDefault(); b.click(); } }
 	if (ui.screen && k && k !== "hit" && !e.repeat) {
@@ -251,4 +265,4 @@ requestAnimationFrame(frame);
 // The first picture is drawn behind the loading screen, so nothing pops in.
 view.warm(() => render(performance.now()));
 loading.classList.add("done"); setTimeout(() => loading.remove(), 400);
-app.failed = failed; app.loaded = Math.round(performance.now());
+app.loaded = Math.round(performance.now());

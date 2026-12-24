@@ -10,7 +10,20 @@ export const HOUSE_RULES = {
 	drainCap: 3,         // most runs you may take while they look in the drain
 	drainRuns: 0,        // fixed runs for the drain; 0 means "run for it"
 	washing: 0,
-	lastDouble: false
+	lastDouble: false,
+	lost: false,         // over the edge is out without runs
+	stairs: 0, coop: 0
+};
+// Each place has its own law on top.
+export const PLACE_RULES = {
+	terrace: { flags: { lost: true, stairs: 4, coop: 4 }, card: [
+		[ "Over the edge", "Out, and no runs. It is three floors down. The ball is lost." ],
+		[ "The far wall", "4 along the ground, 6 on the full. The wall is lower here than you think." ],
+		[ "Down the stairs", "4. Everybody counts the steps." ],
+		[ "Pigeon house", "4, and forty angry pigeons." ],
+		[ "Washing", "It kills the ball. Play on." ],
+		[ "A cut kite", "Play stops. Everybody runs. That is not a rule, that is nature." ]
+	], skip: [ "End wall", "Gate or side lane", "Over any roof or wall", "Window broken", "Drain", "Overhead wire", "Behind the wicket" ] }
 };
 
 // The card that everybody can read.
@@ -43,4 +56,4 @@ export const TODAY = {
 	lastDouble: { text: "Today: the last ball counts double. Drama is free.", flags: { lastDouble: true } },
 	windowFree: { text: "Today: a broken window is not out, but costs you 4 runs.", flags: { windowOut: false } }
 };
-export const rulesFor = today => ({ ...HOUSE_RULES, ...(TODAY[today] || TODAY.none).flags });
+export const rulesFor = (today, place) => ({ ...HOUSE_RULES, ...(PLACE_RULES[place] || {}).flags, ...(TODAY[today] || TODAY.none).flags });

@@ -5,7 +5,7 @@ import { CHASES, FIELDS, LESSON } from "./sim/chases.js";
 import { TEAM, nameOf } from "./sim/team.js";
 import { BowlHud, bowlHelp, bowlNotes, bowlSlate } from "./matchui.js";
 import { BATS, SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
-import { RULE_CARD, TODAY } from "./sim/rules.js";
+import { PLACE_RULES, RULE_CARD, TODAY } from "./sim/rules.js";
 import { TITLES, WHY } from "./lines.js";
 import { unlocked } from "./store.js";
 
@@ -49,7 +49,7 @@ export class UI {
 		const next = UNLOCKS.find(u => u.at > have), nm = u => u.type === "bat" ? BATS[u.id].name : u.type === "lane" ? "the lane \u201C" + SETTINGS[u.id].name + "\u201D" : BOWLERS[u.id].name + " in Endless";
 		this.show(`<div class="board"><h2>Kit bag</h2><p class="sub">${have} \u2605 in the bag.${next ? ` ${next.at - have} more ${next.at - have === 1 ? "opens" : "open"} ${nm(next)}.` : " Everything is open. Now go and do your homework."}</p>
 			<h3>Bat</h3><div class="kit">${Object.entries(BATS).map(([ k, b ]) => { const open = isOpen(d.stars, "bat", k); return `<button data-act="bat" data-v="${k}" class="item ${d.bat === k ? "on" : ""}" aria-pressed="${d.bat === k}" ${open ? "" : "disabled"}><svg viewBox="0 0 24 74" aria-hidden="true"><rect x="10" y="2" width="4" height="26" rx="2" fill="${b.grip}"/><rect x="5" y="24" width="14" height="48" rx="3.5" fill="${b.blade}"/><rect x="5" y="30" width="14" height="6" fill="${b.mark}"/></svg><b>${b.name}</b><span>${open ? b.text : at("bat", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
-			<h3>Lane for Endless</h3><div class="kit lanes">${Object.entries(SETTINGS).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
+			<h3>Place for Endless</h3><div class="kit lanes">${Object.entries(SETTINGS).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
 			<p class="note">${isOpen(d.stars, "bowler", "didi") ? "Meera didi now bowls in Endless." : `At ${at("bowler", "didi")} \u2605 Meera didi comes to bowl in Endless.`} A bat never changes your timing.</p>
 			<div class="row"><button class="btn main" data-first data-act="title">Done</button><button class="btn" data-act="card" data-v="0">Endless</button></div></div>`);
 	}
@@ -67,7 +67,8 @@ export class UI {
 			<p style="margin-top:10px"><kbd>P</kbd> pause &nbsp; <kbd>R</kbd> start again &nbsp; <kbd>M</kbd> sound &nbsp; Mouse: point above, below, left or right of the batter and click.</p>
 			<div class="row"><button class="btn main" data-first data-act="title">Got it</button><button class="btn" data-act="lesson">First over</button><button class="btn" data-act="rules" data-v="title">House rules</button></div></div>`);
 	}
-	rulesCard(back) { this.show(`<div class="board"><h2>House rules</h2><p class="sub">Agreed by everyone, after a long fight.</p><dl class="rules">${RULE_CARD.map(([ a, b ]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="row"><button class="btn main" data-first data-act="${back}">Understood</button></div></div>`); }
+	// A place away from the lane has its own law. It comes first.
+	rulesCard(back, site) { const own = (PLACE_RULES[site] || {}).card || [], skip = (PLACE_RULES[site] || {}).skip || []; this.show(`<div class="board"><h2>House rules</h2><p class="sub">Agreed by everyone, after a long fight.</p><dl class="rules">${own.map(([ a, b ]) => `<dt style="color:var(--gold)">${a}</dt><dd>${b}</dd>`).join("")}${RULE_CARD.filter(([ a ]) => !skip.includes(a)).map(([ a, b ]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="row"><button class="btn main" data-first data-act="${back}">Understood</button></div></div>`); }
 	card(c, today, d) {
 		this.show(`<div class="board"><h2>${c.id ? c.id + ". " : ""}${c.title}</h2><p class="sub">${c.intro}</p>
 			<p class="sub"><b style="color:var(--gold)">${SETTINGS[c.target ? c.setting : d.lane].name}.</b> ${SETTINGS[c.target ? c.setting : d.lane].text}</p>
@@ -77,7 +78,9 @@ export class UI {
 			<div class="who">${(c.target ? c.bowlers : Object.keys(BOWLERS).filter(k => isOpen(d.stars, "bowler", k))).map(k => `<p><b>${BOWLERS[k].name}</b> &nbsp;${BOWLERS[k].role}</p>`).join("")}</div>
 			<div class="row"><button class="btn main" data-first data-act="play">Play <kbd>SPACE</kbd></button><button class="btn" data-act="rules" data-v="again">House rules</button><button class="btn" data-act="kit">Kit bag</button><button class="btn" data-act="title">Back</button></div></div>`);
 	}
-	pause(d) { this.show(`<div class="board" style="width:min(520px,92vw)"><h2>Water break</h2><p class="sub">Everybody sit on the scooter. Not that one.</p><div class="row"><button class="btn main" data-first data-act="resume">Carry on <kbd>P</kbd></button><button class="btn" data-act="restart">Start again <kbd>R</kbd></button><button class="btn" data-act="title">Title</button></div>${this.toggles(d)}</div>`); }
+	pause(d) { this.show(`<div class="board" style="width:min(520px,92vw)"><h2>Water break</h2><p class="sub">Everybody drinks. Nobody sits on the wicket.</p><div class="row"><button class="btn main" data-first data-act="resume">Carry on <kbd>P</kbd></button><button class="btn" data-act="restart">Start again <kbd>R</kbd></button><button class="btn" data-act="title">Title</button></div>${this.toggles(d)}</div>`); }
+	// A place that is seen for the first time has to be fetched.
+	waiting(text) { this.hud.hidden = true; this.show(`<div class="board" style="width:min(520px,92vw)" role="status"><h2>${text}</h2><div class="fetch"><i></i></div></div>`); return k => { const i = this.screen && this.screen.querySelector(".fetch i"); if (i) { i.style.transform = `scaleX(${Math.max(0.03, k)})`; } }; }
 	taught() {
 		this.show(`<div class="board" style="width:min(620px,92vw)"><h2>Lesson over</h2><p class="sub">Five shots, one run, one samosa owed to Uncle ji.</p>
 			<p style="margin-top:14px">Now for a real chase. The shot keys stay at the bottom of the screen, and the first two chases light up the best one.</p>
@@ -136,7 +139,7 @@ export class UI {
 		if (r.why === "cap") { this.say(`${r.runs} RUNS`, "That is the limit in the drain.", { small: true }); return; }
 		if (r.why === "drain") { this.say(`DRAIN: ${r.runs}`, `Today's rule.${d}`, { small: true }); return; }
 		if (r.why === "aunty") { this.say("AUNTY HAS THE BALL", "The ball is hers for one minute.", { small: true }); return; }
-		if (r.boundary) { const w = { gate: "Off the iron gate.", alley: "Into the side lane.", scooter: "Off the scooter! Today's rule.", washing: "Off the washing! Today's rule.", end: r.runs % 6 === 0 ? "On the full to the end wall." : "All the way to the end wall." }[r.why] || ""; this.say(r.runs >= 6 ? (r.runs === 6 ? "SIX!" : r.runs + "!") : r.runs === 4 ? "FOUR!" : r.runs + "!", w + d, { time: 1.9 }); return; }
+		if (r.boundary) { const w = { stairs: "Down the stairs. Listen to it go.", coop: "Into the pigeon house!", gate: "Off the iron gate.", alley: "Into the side lane.", scooter: "Off the scooter! Today's rule.", washing: "Off the washing! Today's rule.", end: r.runs % 6 === 0 ? "On the full to the end wall." : "All the way to the end wall." }[r.why] || ""; this.say(r.runs >= 6 ? (r.runs === 6 ? "SIX!" : r.runs + "!") : r.runs === 4 ? "FOUR!" : r.runs + "!", w + d, { time: 1.9 }); return; }
 		if (r.why === "behind") { this.say("No run", "Nothing counts behind the wicket.", { small: true, time: 1.1 }); return; }
 		if (r.line) { this.say("2 RUNS", "Past the chalk line." + d, { small: true, time: 1.3 }); return; }
 		if (r.runs > 0) { this.say(r.runs === 1 ? "1 run" : `${r.runs} runs`, d, { small: true, time: 1.1 }); }

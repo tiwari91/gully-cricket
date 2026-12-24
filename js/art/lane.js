@@ -43,7 +43,7 @@ function plaster(house, seed, extra) {
 		if (extra) { extra(c, w, h, k); }
 	});
 }
-function sign(c, x, y, w, h, bg, fg, lines, tilt = 0) {
+export function sign(c, x, y, w, h, bg, fg, lines, tilt = 0) {
 	c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(tilt);
 	c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(-w / 2 + 3, -h / 2 + 4, w, h);
 	c.fillStyle = bg; c.fillRect(-w / 2, -h / 2, w, h);
@@ -54,7 +54,7 @@ function sign(c, x, y, w, h, bg, fg, lines, tilt = 0) {
 	lines.forEach((l, i) => c.fillText(l, 0, (i - (lines.length - 1) / 2) * fs * 1.1, w - 16));
 	c.restore();
 }
-function wicketArt(c, x, y, s, colour) {
+export function wicketArt(c, x, y, s, colour) {
 	c.strokeStyle = colour; c.lineWidth = s * 0.07; c.lineCap = "round";
 	for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(x + i * s * 0.16, y); c.lineTo(x + i * s * 0.16 + (i ? 2 : -1), y - s); c.stroke(); }
 	c.beginPath(); c.moveTo(x - s * 0.24, y - s * 1.03); c.lineTo(x + s * 0.24, y - s * 1.05); c.stroke();
@@ -72,7 +72,7 @@ export const PICTURES = [ ...HOUSES.map(h => h.id), ...Object.keys(PAINT).map(c 
 // Takes every call and builds nothing: the sculpted lane already has those parts.
 const nobody = new Proxy({}, { get: () => () => nobody });
 // A painted wall with today's signs and scribbles on top. `k` is the scale the signs were drawn in.
-function painted(name, metres, tall, k, draw) {
+export function painted(name, metres, tall, k, draw) {
 	const img = picture(name), w = img.naturalWidth, h = img.naturalHeight, q = w / metres / k;
 	return canvas(w, h, c => { c.drawImage(img, 0, 0); if (draw) { c.scale(q, q); draw(c, Math.round(metres * k), Math.round(tall * k), k); } });
 }
@@ -116,6 +116,7 @@ function sideLanes(root, paint) {
 	wall(R + 11.98, B.z1 - 3.5, -q, 12, 5.5, "pink", [ [ "window", 2.6, 1.8 ], [ "door", 5.4 ], [ "window", 8, 1.8 ], [ "window", 5.4, 4.3 ] ], "#3e7a5a");
 	root.add(b.mesh(matte));
 }
+export const swingWashing = (list, t, wind = 1) => list.forEach((w, i) => { w.rotation.x = Math.sin(t * 1.3 + i * 0.9) * 0.09 * wind + Math.max(0, 1 - (t - (w.userData.hitAt ?? -9)) * 0.8) * Math.sin(t * 14) * 0.7; });
 export function buildLane() {
 	const root = new THREE.Group(), done = !!model("lane") && PICTURES.every(picture), solid = done ? nobody : new Builder(), shiny = done ? nobody : new Builder();
 	root.name = "lane";
@@ -170,11 +171,24 @@ export function buildLane() {
 		windows,
 		breakWindow: id => windows[id] && windows[id].smash(),
 		mendWindows: () => Object.values(windows).forEach(w => w.mend()),
-		update(t, still) { if (!still) { washing.forEach((w, i) => { w.rotation.x = Math.sin(t * 1.3 + i * 0.9) * 0.09 + Math.max(0, 1 - (t - (w.userData.hitAt ?? -9)) * 0.8) * Math.sin(t * 14) * 0.7; }); } },
+		update(t, still) { if (!still) { swingWashing(washing, t); } },
 		hitWashing(t) { washing.forEach(w => { w.userData.hitAt = t; }); }
 	};
 }
 
+// The chalk that every place has: creases, wide lines, and the two-run line right across. Gives back the piece of chalk.
+export function pitchChalk(c, px, pz, k, r, half) {
+	const chalk = (x0, z0, x1, z1) => {
+		for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(255,252,242,${0.5 + r() * 0.3})`; c.lineWidth = 2.4 * k / 52; c.beginPath(); c.moveTo(px(x0) + (r() - 0.5) * 3, pz(z0) + (r() - 0.5) * 3); c.lineTo(px(x1) + (r() - 0.5) * 3, pz(z1) + (r() - 0.5) * 3); c.stroke(); }
+	};
+	chalk(-1.35, CREASE_Z, 1.35, CREASE_Z); chalk(-1.35, FAR_CREASE_Z, 1.35, FAR_CREASE_Z);
+	// The wide lines, exactly where the rule is.
+	for (let q = 0; q < 2; q++) { for (const x of [ WIDE.leg, WIDE.off ]) { chalk(x, 0.35, x, CREASE_Z); } }
+	for (let q = 0; q < 4; q++) { chalk(-half, TWO_LINE, half, TWO_LINE); }
+	c.fillStyle = "#fffaf0"; c.textAlign = "center"; c.textBaseline = "middle"; c.globalAlpha = 0.9; c.font = `bold ${k * 1.5}px ${HAND}`;
+	for (const x of [ -2.1, 2.1 ]) { c.save(); c.translate(px(x), pz(TWO_LINE - 1.1)); c.scale(1, 1.9); c.fillText("2", 0, 0); c.restore(); }
+	c.globalAlpha = 1; return chalk;
+}
 function groundOf(root, done) {
 	const w = 9, len = BACK_Z - END_Z + 1, k = 52;
 	const tex = (done ? d => painted("ground", w, len, k, d) : d => canvas(w * k, Math.round(len * k), d))((c, W, H) => {
@@ -194,18 +208,7 @@ function groundOf(root, done) {
 		g.addColorStop(0, "rgba(232,214,182,0)"); g.addColorStop(0.18, "rgba(214,194,160,.5)"); g.addColorStop(0.82, "rgba(214,194,160,.5)"); g.addColorStop(1, "rgba(232,214,182,0)");
 		c.fillStyle = g; c.fillRect(px(-1.25), pz(-15.8), 2.5 * k, 16.6 * k);
 		}
-		// Chalk.
-		const chalk = (x0, z0, x1, z1) => {
-			for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(255,252,242,${0.5 + r() * 0.3})`; c.lineWidth = 2.4; c.beginPath(); c.moveTo(px(x0) + (r() - 0.5) * 3, pz(z0) + (r() - 0.5) * 3); c.lineTo(px(x1) + (r() - 0.5) * 3, pz(z1) + (r() - 0.5) * 3); c.stroke(); }
-		};
-		chalk(-1.35, CREASE_Z, 1.35, CREASE_Z); chalk(-1.35, FAR_CREASE_Z, 1.35, FAR_CREASE_Z);
-		// The wide lines, exactly where the rule is.
-		for (let q = 0; q < 2; q++) { for (const x of [ WIDE.leg, WIDE.off ]) { chalk(x, 0.35, x, CREASE_Z); } }
-		// The two-run line, right across the lane.
-		for (let q = 0; q < 4; q++) { chalk(-3.5, TWO_LINE, 3.5, TWO_LINE); }
-		c.fillStyle = "#fffaf0"; c.textAlign = "center"; c.textBaseline = "middle"; c.globalAlpha = 0.9; c.font = `bold ${k * 1.5}px ${HAND}`;
-		for (const x of [ -2.1, 2.1 ]) { c.save(); c.translate(px(x), pz(TWO_LINE - 1.1)); c.scale(1, 1.9); c.fillText("2", 0, 0); c.restore(); }
-		c.globalAlpha = 1;
+		const chalk = pitchChalk(c, px, pz, k, r, 3.5);
 		// Hopscotch that the cricketers ignored.
 		for (let i = 0; i < 6; i++) { c.strokeStyle = "rgba(255,240,200,.45)"; c.lineWidth = 2; const y = pz(-26 + i * 0.52); if (i % 3 === 2) { c.strokeRect(px(-1), y, 26, 26); c.strokeRect(px(-0.5), y, 26, 26); } else { c.strokeRect(px(-0.75), y, 26, 26); } }
 		// Side lane boundaries, with the number everyone agreed on.
@@ -372,13 +375,13 @@ function overhead(root, b) {
 	kite.position.set(2.7, wireY(WIRES[1], 2.7) - 0.2, WIRES[1].z + 0.02); kite.rotation.z = 0.3; root.add(kite);
 }
 
-function washingOf(root) {
-	const W = WASHING, n = 5, list = [], cs = [ "#f3efe6", "#d8463c", "#3f79b5", "#f2c14b", "#7fae78" ];
-	const rope = new THREE.BufferGeometry().setFromPoints([ new THREE.Vector3(-HALF_W, W.rope + 0.12, W.z), new THREE.Vector3(-1.2, W.rope - 0.04, W.z), new THREE.Vector3(HALF_W, W.rope + 0.2, W.z) ]);
+export function washingOf(root, W = WASHING, half = HALF_W, from = "lane") {
+	const n = 5, list = [], cs = [ "#f3efe6", "#d8463c", "#3f79b5", "#f2c14b", "#7fae78" ];
+	const rope = new THREE.BufferGeometry().setFromPoints([ new THREE.Vector3(-half, W.rope + 0.12, W.z), new THREE.Vector3(-1.2, W.rope - 0.04, W.z), new THREE.Vector3(half, W.rope + 0.2, W.z) ]);
 	root.add(new THREE.Line(rope, new THREE.LineBasicMaterial({ color: "#efe6d2" })));
 	const step = (W.x1 - W.x0) / n;
 	for (let i = 0; i < n; i++) {
-		const ready = model("lane") && model("lane").parts["wash" + i];
+		const ready = model(from) && model(from).parts["wash" + i];
 		if (ready) { const m = new THREE.Mesh(ready.geo, matte); m.castShadow = m.receiveShadow = true; m.position.set(W.x0 + step * (i + 0.5), W.rope - 0.01, W.z); root.add(m); list.push(m); continue; }
 		const b = new Builder(), w = step * 0.86, h = (W.rope - W.y0) * (i % 2 ? 0.82 : 1), c = cs[i];
 		if (i % 2 === 0) { b.box(w * 0.62, h, 0.02, c, 0, -h / 2, 0).box(w, h * 0.32, 0.02, c, 0, -h * 0.18, 0); }

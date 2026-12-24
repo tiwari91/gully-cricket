@@ -1,7 +1,8 @@
 // Turns the state of the simulation into moving figures. It only reads the game; it never changes it.
 import * as THREE from "three";
 import { art, CAST, POSES, SWEET, clueOver, mirror, stride } from "../art/index.js";
-import { FAR_STUMPS_Z, PROPS } from "../sim/layout.js";
+import { FAR_STUMPS_Z } from "../sim/layout.js";
+import { SITES } from "../sim/sites.js";
 import { SCOOTER_PATH, onPath } from "../sim/game.js";
 import { SHOTS, SWING } from "../sim/batting.js";
 import { RELEASE_Z, armOf, flightAtZ, lengthName } from "../sim/bowling.js";
@@ -45,17 +46,17 @@ export class View {
 	constructor(sc, { reduced = false } = {}) {
 		this.sc = sc; this.scene = sc.scene; this.reduced = reduced;
 		this.t = 0;
-		this.lane = art.lane(); this.scene.add(this.lane.root);
+		this.places = {}; this.goTo("lane");
 		this.bits = new Bits(this.scene); this.trail = new Trail(this.scene);
 		this.people = {};
 		for (const k of [ ...Object.keys(TEAM), "fast", "spin", "mystery", "didi", "keeper", "Pinky", "Sonu", "Munni", "Tinku", "Montu", "aunty", "rider" ]) {
 			const p = this.people[k] = art.person(k);
 			p.kind = k; p.root.visible = false; p.phase = Math.random() * 6; p.pace = p.gaze = 0; p.act = null; p.off = Math.random() * 10; this.scene.add(p.root);
 		}
-		const a = this.people.aunty; a.root.visible = true; a.root.position.copy(this.lane.anchors.aunty).x += 0.28; a.root.rotation.y = yawTo(1, 0.45);
+		const a = this.people.aunty; a.root.visible = true; a.root.rotation.y = yawTo(1, 0.45);
 		this.cow = art.cow(); this.dog = art.dog(); this.dog.root.visible = false; this.scene.add(this.cow.root, this.dog.root);
 		this.moving = art.scooter("#c8472f"); this.moving.root.visible = false; this.scene.add(this.moving.root);
-		this.parked = art.scooter("#3fa39a"); const s = PROPS.find(p => p.tag === "scooter"); this.parked.root.position.set((s.x0 + s.x1) / 2, 0, (s.z0 + s.z1) / 2); this.parked.root.rotation.y = 0.05; this.scene.add(this.parked.root);
+		this.parked = art.scooter("#3fa39a"); const s = SITES.lane.props.find(p => p.tag === "scooter"); this.parked.root.position.set((s.x0 + s.x1) / 2, 0, (s.z0 + s.z1) / 2); this.parked.root.rotation.y = 0.05; this.scene.add(this.parked.root);
 		this.bats = {}; for (const k of Object.keys(TEAM)) { this.bats[k] = art.bat(); this.scene.add(this.bats[k]); } this.aim = new Aim(this.scene); this.bench = new Bench(this);
 		this.ball = art.ball(); this.scene.add(this.ball);
 		this.blob = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: "#1c120c", transparent: true, opacity: 0.5, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.scene.add(this.blob);
@@ -70,15 +71,21 @@ export class View {
 		this.prev = {}; this.director = new Director(this);
 		this.bx = { x: -0.62, z: -0.85 };
 	}
+	// Another place: its walls, its ground and its light. Each one is built once and kept.
+	goTo(id) {
+		this.site = SITES[id]; for (const p of Object.values(this.places)) { p.root.visible = false; }
+		if (!this.places[id]) { this.places[id] = art.place(id); this.scene.add(this.places[id].root); } this.lane = this.places[id]; this.lane.root.visible = true; this.graded = null;
+	}
 	// "batter" and "partner" are places. This gives the friend who stands there now.
 	who(k) { const T = this.game && this.game.team; return T && k === "batter" ? T.on[0] : T && k === "partner" ? T.on[1] : k; }
-		reset(game) {
+	reset(game) {
+		if (this.site !== game.site) { this.goTo(game.site.id); } this.parked.root.visible = game.site.id === "lane"; this.cow.root.visible = !!game.cowSpots; this.people.aunty.root.position.copy(this.lane.anchors.aunty).x += 0.28;
 		this.lane.mendWindows(); this.trail.clear(); this.ringT = null; this.ballPrev = null;
 		for (const k of [ "sA", "sB" ]) { if (this[k]) { this.scene.remove(this[k].root); } }
 		for (const b of Object.values(this.bats)) { this.scene.remove(b); } this.bats = {}; for (const k of game.team.all) { this.bats[k] = art.bat(game.bat); this.scene.add(this.bats[k]); }
 		this.sA = art.stumps(game.chase.stumps); this.sB = art.stumps(game.chase.stumps); this.sB.root.position.z = FAR_STUMPS_Z; this.sB.root.rotation.y = Math.PI; this.scene.add(this.sA.root, this.sB.root);
 		for (const p of Object.values(this.people)) { p.act = null; p.m = null; p.held = null; p.feeling = null; p.last = p.from = p.src = null; p.gaze = 0; p.seat = undefined; p.sits = false; }
-		this.leaving = this.left = this.from = this.bowling = null; this.partnerZ = undefined; this.atCrease = game.team.on[0]; this.keeperHas = this.started = false; for (const p of Object.values(this.people)) { p.root.visible = false; } this.people.aunty.root.visible = true;
+		this.leaving = this.left = this.from = this.bowling = null; this.partnerZ = undefined; this.atCrease = game.team.on[0]; this.people[this.atCrease].root.rotation.set(0, 0, 0); this.goes = null; this.keeperHas = this.started = false; for (const p of Object.values(this.people)) { p.root.visible = false; } this.people.aunty.root.visible = true;
 		this.bx = { x: -0.62, z: -0.85 }; this.swingFrom = null; this.game = game; this.sc.setSide(game.side === "bowl"); this.aim.hide(); this.dark = 0; this.place = game.setting; this.setLight(0); this.replay.clear(); this.replay.nodes();
 		this.director.reset(); this.graded = null;
 	}
@@ -109,7 +116,7 @@ export class View {
 	kids(game) { return game.fielders.map(f => f.name); }
 
 	onEvent(e, game) {
-		const R = this.replay;
+		const R = this.replay; if (this.lane.onEvent) { this.lane.onEvent(e); }
 		const b = game.ball, side = [ ...this.kids(game), game.bowler.kind, "keeper" ];
 		switch (e.type) {
 			case "runup": this.keeperHas = false; this.sA.reset(); this.sB.reset(); this.trail.clear(); this.ringT = null; R.clear(); this.brokenBefore = [ ...game.broken ]; break;
@@ -123,7 +130,9 @@ export class View {
 			case "roof": this.kids(game).forEach(k => this.feel(k, "shocked", 1.6)); this.act("aunty", "point", 1.8); break;
 			case "roofDrop": this.bits.burst(e.x, e.y, e.z, 8, { colour: "#d9c39c", size: 0.03, speed: 0.6, up: 0.5, life: 0.7 }); break;
 			case "powercut": this.everyoneActs("shrug", 1.4, side); break;
-			case "traffic": if (e.kind === "cow") { this.act(game.bowler.kind, "shrug", 2.4, 0.3); this.act("keeper", "laugh", 2.2, 0.5); } break;
+			case "stairs": this.act(game.fielders[0].name, "ouch", 1.8, 0.2); break;
+			case "coop": R.effect(() => this.lane.onEvent(e)); this.act("aunty", "scold", 3); this.everyoneActs("ouch", 1.4, side); break;
+			case "traffic": if (e.kind === "kite") { this.party(this.kids(game), 0.9); } if (e.kind === "cow") { this.act(game.bowler.kind, "shrug", 2.4, 0.3); this.act("keeper", "laugh", 2.2, 0.5); } break;
 			case "stop": if (e.dive) { this.feel(e.by, "happy", 1.6); } break;
 			case "pitch": this.bits.burst(e.x, 0.03, e.z, 7, { colour: "#e9d7b3", size: 0.022, speed: 0.6, up: 0.7, life: 0.45, float: true }); break;
 			case "hit": R.mark("hit"); if (e.q > 0.85) { this.feel("batter", "happy", 2.2, 0.1); this.feel(game.bowler.kind, "shocked", 1.6, 0.1); } this.bits.burst(b.x, b.y, b.z, e.label === "Perfect" ? 12 : 5, { colour: [ "#fff6c9", "#f6a821" ], size: e.label === "Perfect" ? 0.03 : 0.02, speed: 1.8, up: 1.4, life: 0.35 }); break;
@@ -138,8 +147,8 @@ export class View {
 			case "result":
 				R.choose(e, game);
 				if (e.out && e.out !== "window") {
-					if (e.out === "over") { this.everyoneActs("laugh", 2.4, side); } else { this.party(side.filter(k => !(e.out === "oneBounce" && k === e.by)), 2.4); }
-					const cross = e.out === "oneBounce" || e.out === "runout"; this.act("partner", cross ? "argue" : "ouch", 2.2, 0.2); this.act("batter", cross ? "argue" : e.out === "over" ? "shrug" : "ouch", 2.3, 0.4);
+					if (e.out === "lost") { this.everyoneActs("shrug", 2.2, side); this.act("aunty", "point", 2.6); } else if (e.out === "over") { this.everyoneActs("laugh", 2.4, side); } else { this.party(side.filter(k => !(e.out === "oneBounce" && k === e.by)), 2.4); }
+					const cross = e.out === "oneBounce" || e.out === "runout"; this.act("partner", cross ? "argue" : "ouch", 2.2, 0.2); this.act("batter", cross ? "argue" : e.out === "over" || e.out === "lost" ? "shrug" : "ouch", 2.3, 0.4);
 				}
 				if (!e.out && (e.boundary || e.runs >= 2)) { this.bench.cheer(game, e.runs >= 6 ? 2.4 : 1.7); } else if (e.out) { this.bench.cheer(game, 1.6, [ "ouch", "shrug", "ouch" ]); } else if (e.wide) { this.bench.cheer(game, 1.3, [ "wide", "clap", "clap" ]); }
 				if (!e.out && !e.wide && !e.runs) { for (const k of this.kids(game)) { if (Math.random() < 0.4) { this.act(k, "clap", 1 + Math.random() * 0.6, Math.random() * 0.6); } } } else if (e.runs === 1 && !e.wide) { this.act("partner", "clap", 0.9, 0.3); }
@@ -160,7 +169,7 @@ export class View {
 		const R = this.replay;
 		this.t += dt;
 		const t = this.t;
-		this.lane.update(t, this.reduced);
+		this.lane.update(t, this.reduced, game);
 		const dk = this.dark + ((game.dark ? 1 : 0) - this.dark) * (1 - Math.exp(-dt * 14)); if (Math.abs(dk - this.dark) > 0.002) { this.dark = dk; this.setLight(dk); }
 		this.updateBall(game, k, dt);
 		this.updateSide(game, dt);
@@ -181,7 +190,7 @@ export class View {
 		p.root.visible = true;
 		if (!p.m) { p.m = mover(to.x, to.z, yawTo(face.x - to.x, face.z - to.z)); }
 		const m = p.m; moveBody(m, to, yawTo(face.x - m.x, face.z - m.z), dt, cap);
-		p.root.position.set(m.x, 0, m.z); p.root.rotation.y = m.yaw;
+		p.root.position.set(m.x, this.site.floorAt ? this.site.floorAt(m.x, m.z) : 0, m.z); p.root.rotation.y = m.yaw;
 		p.pace = lerp(p.pace, cl(m.speed / 3.4), 1 - Math.exp(-dt * 12)); p.phase += m.gone * 2 * Math.PI / (p.height * stride(p.pace));
 		// The head follows the ball as far as a neck can turn.
 		const g = wrap(yawTo(face.x - m.x, face.z - m.z) - m.yaw); p.gaze += ((Math.abs(g) > 2.3 ? 0 : cl(g, -1, 1)) - p.gaze) * (1 - Math.exp(-dt * 8));
@@ -207,7 +216,7 @@ export class View {
 		for (const f of game.everyone) {
 			const kind = f.role === "bowler" ? game.bowler.kind : f.role === "keeper" ? "keeper" : f.name, p = this.people[kind], H = p.height;
 			const runup = f.role === "bowler" && game.phase === "runup";
-			if (!p.m && this.started) { p.m = mover(-5.3, -10.6, -Math.PI / 2); }      // joins from the chai lane
+			if (!p.m && this.started) { p.m = mover(...this.site.home, -Math.PI / 2); }      // joins from the chai lane, or up the stairs
 			const way = (game.phase === "argue" && this.quarrel(game, kind, p)) || (f.role === "bowler" ? this.leaving !== kind && this.left !== kind && this.bowlerWay(game, p, dt) : this.fielderWay(game, f, p));
 			if (f.role === "bowler" && (this.leaving === kind || this.left === kind)) { continue; }
 			const sp = this.placePerson(p, way || f, dt, way && way.face || (f === game.holder && live ? { x: 0, z: f.z < FAR_STUMPS_Z / 2 ? FAR_STUMPS_Z : 0 } : 0) || ((live || game.phase === "dead" || game.phase === "flight") && (!way || game.phase === "flight") ? ballAt : home), way ? way.cap : f.dive ? 9 : 7);
@@ -326,18 +335,19 @@ export class View {
 	}
 	// Another bowler: the new one jogs out of the side lane by the end wall, the old one leaves by the chai lane.
 	changeOver(game, dt) {
-		const now = game.bowler.kind, fields = k => game.fielders.some(f => f.name === k), soon = game.phase === "dead" && !game.result && game.t > 0.3 ? game.nextKind : now, next = fields(soon) ? now : soon;
+		const S = this.site, now = game.bowler.kind, fields = k => game.fielders.some(f => f.name === k), soon = game.phase === "dead" && !game.result && game.t > 0.3 ? game.nextKind : now, next = fields(soon) ? now : soon;
 		const fresh = this.bowling && this.bowling !== now; if (fresh && this.people[this.bowling].m && !fields(this.bowling)) { this.leaving ||= this.bowling; }
 		this.bowling = now; if (game.phase !== "dead") { this.left = null; }
 		if (next !== now) {
-			const q = this.people[next]; q.m ||= mover(5.3, -28.4, 0.9); if (game.holder !== game.bowler && this.left !== now) { this.leaving = now; }
-			const sp = this.placePerson(q, q.m.x > 4 ? { x: 3.4, z: -27.6 } : { x: 0.05, z: markOf(next) }, dt, { x: 0, z: 0 }, 4.2); this.pose(q, sp > 0.6 ? this.running(q) : POSES.stand(this.t), sp > 0.6 ? "run" : "idle", dt);
+			const q = this.people[next]; if (!q.m) { q.m = mover(...S.far, 0.9); q.came = false; } if (game.holder !== game.bowler && this.left !== now) { this.leaving = now; }
+			const sp = this.placePerson(q, (q.came ||= Math.hypot(q.m.x - S.in[0], q.m.z - S.in[1]) < 0.7) ? { x: 0.05, z: markOf(next) } : { x: S.in[0], z: S.in[1] }, dt, { x: 0, z: 0 }, 4.2); this.pose(q, sp > 0.6 ? this.running(q) : POSES.stand(this.t), sp > 0.6 ? "run" : "idle", dt);
 		}
-		else if (fresh && !this.people[now].m) { this.people[now].m = mover(3.4, -27.6, 0.9); }
+		else if (fresh && !this.people[now].m) { this.people[now].m = mover(...S.in, 0.9); }
 		const k = this.leaving; if (!k) { return; }
 		const p = this.people[k]; if (k === game.bowler.kind && next === now) { this.leaving = null; return; }
-		const sp = this.placePerson(p, p.m.z < -13 ? { x: -2, z: -12.2 } : { x: -6, z: -10.6 }, dt, { x: -6, z: -10.6 }, 4), act = this.actPose(p); this.pose(p, sp > 0.6 ? this.running(p, act) : act || POSES.stand(this.t), sp > 0.6 ? "run" : "idle", dt);
-		if (p.m.x < -5.6) { this.leaving = null; this.left = k; p.m = null; p.root.visible = false; }
+		if (this.goes !== k) { this.goes = k; p.leg = 0; } const way = S.leave[p.leg], exit = S.leave.at(-1); if (p.leg < S.leave.length - 1 && Math.hypot(p.m.x - way[0], p.m.z - way[1]) < 0.45) { p.leg++; }
+		const sp = this.placePerson(p, { x: way[0], z: way[1] }, dt, { x: exit[0], z: exit[1] }, 4), act = this.actPose(p); this.pose(p, sp > 0.6 ? this.running(p, act) : act || POSES.stand(this.t), sp > 0.6 ? "run" : "idle", dt);
+		if (Math.hypot(p.m.x - exit[0], p.m.z - exit[1]) < 0.4) { this.goes = null; this.leaving = null; this.left = k; p.m = null; p.root.visible = false; }
 	}
 	// Sets a pose, easing out of the last one when the kind of movement changes.
 	pose(p, pose, src, dt) {
@@ -359,7 +369,7 @@ export class View {
 		const run = game.phase === "live" && (R.dir !== 0 || R.runs > 0 || R.atFar) || R.p > 0;
 		// The partner waits at the bowler's end, on the off side.
 		if (this.partnerIs !== T.on[1]) { this.partnerIs = T.on[1]; this.partnerZ = undefined; }
-		const pz = lerp(-14.25, -1.2, R.p), px = lerp(game.side ? 2.3 : 1.7, 1.15, Math.min(1, R.p * 3));
+		const pz = lerp(-14.25, -1.2, R.p), px = lerp(game.side ? 2.75 : 1.7, 1.15, Math.min(1, R.p * 3));
 		const pace = dt > 0 && R.dir ? { vx: 0, vz: (pz - (this.partnerZ ?? pz)) / dt } : {}; this.partnerZ = pz;
 		const qs = this.placePerson(q, { x: px, z: pz, ...pace }, dt, { x: px, z: R.p > 0.5 ? -30 : 0 }, R.dir ? 8.5 : 5.4), qa = this.actPose(q), busy = game.phase === "runup" || game.phase === "flight";
 		this.carry(q, qs > 0.6 ? this.running(q, qa) : qa || (busy ? { ...POSES.stand(t), lean: 0.3, footL: [ -0.08, 0, -0.2 ] } : idle(q, t)), qs > 0.6 ? "run" : qa && q.act ? q.act.pose : busy ? "idle" : q.idling, dt);
@@ -452,7 +462,7 @@ export class View {
 		// Never let the ball get too small to follow on screen.
 		const r = Math.max(0.048, cam.distanceTo(m.position) * 0.0043); this.r = r; m.scale.setScalar(r / 0.036);
 		m.position.y = Math.max(m.position.y, r * 0.9);
-		this.blob.visible = m.visible && Math.abs(m.position.x) < 4.45; const hgt = m.position.y;
+		this.blob.visible = m.visible && Math.abs(m.position.x) < this.site.half - 0.05; const hgt = m.position.y;
 		this.blob.position.set(m.position.x, 0.02, m.position.z); this.blob.scale.setScalar(r * (1.15 + hgt * 0.22)); this.blob.material.opacity = 0.62 / (1 + hgt * 0.35);
 		if (m.visible && !game.holder && dt > 0) { this.trail.push(m.position, cam, r); } else if (!m.visible || game.holder) { this.trail.clear(); }
 		this.fadeRing(dt);
@@ -474,9 +484,10 @@ export class View {
 		m.position.x = b.x + (0.34 + wide * 0.5); m.position.z = b.z;
 	}
 	updateLane(game, dt) {
-		const c = game.cow, C = this.cow, t = this.t;
-		C.root.position.set(c.x, 0, c.z); turn(C.root, c.walking ? yawTo(Math.sin(c.heading), Math.cos(c.heading)) : C.root.rotation.y, 1 - Math.exp(-dt * 2.5));
-		C.update(t, c.walking && game.phase !== "live" && game.phase !== "dead", Math.max(0, 1 - (t - (this.cowJolt ?? -9)) * 0.9));
+		const c = game.cow, C = this.cow, t = this.t; if (game.cowSpots) {
+			C.root.position.set(c.x, 0, c.z); turn(C.root, c.walking ? yawTo(Math.sin(c.heading), Math.cos(c.heading)) : C.root.rotation.y, 1 - Math.exp(-dt * 2.5));
+			C.update(t, c.walking && game.phase !== "live" && game.phase !== "dead", Math.max(0, 1 - (t - (this.cowJolt ?? -9)) * 0.9));
+		}
 		const D = game.dog; this.dog.root.visible = D.on;
 		if (D.on) { this.dog.root.position.set(D.x, 0, D.z); this.dog.root.rotation.y = D.heading + Math.PI; this.dog.update(t, true, D.has); }
 		const T = game.traffic && game.traffic.kind === "scooter" ? game.traffic : null, r = this.people.rider; this.moving.root.visible = r.root.visible = !!T;

@@ -56,7 +56,7 @@ export class BowlGame extends Game {
 		});
 	}
 	// The cow keeps her two places beside the pitch, so that she never stands in front of you or on a friend.
-	get cowSpots() { return { left: [ [ -3.1, -9.1 ] ], right: [ [ 3, -9 ] ] }; }
+	get cowSpots() { return this.site.cow && { left: [ [ -3.1, -9.1 ] ], right: [ [ 3, -9 ] ] }; }
 	nameField(was = null) {
 		const now = this.bowler.kind, F = this.fielders; if (was) { const f = F.find(x => x.name === now); if (f) { f.name = was; } return; }
 		const rest = Object.keys(OURS).filter(k => k !== now); if (!F[0].name) { F.forEach((f, i) => { f.name = rest[i]; }); }
@@ -87,7 +87,7 @@ export class BowlGame extends Game {
 	planned(type = this.type, q = 1, e = 0, rng = null) {
 		const B = BALLS[type], A = OURS[this.bowler.kind], miss = 1 - q, g = () => rng ? rng.gauss() * A.spray : 0, len = clamp(this.aimAt.len + Math.sign(e) * miss * 1.9 + g() * (0.12 + miss * 0.7), 0.9, 10.6);
 		return { kind: this.bowler.kind, type, clue: null, tip: null, x: A.x, height: A.height, style: A.style, runup: A.runup, from: A.from,
-			line: this.aimAt.x + g() * (0.035 + miss * 0.26), len, speed: B.speed * A.pace * (this.chase.arm ?? 1) * (0.93 + 0.07 * q), swing: B.swing, turn: B.turn * A.turn * (0.45 + 0.55 * q), e: B.e + clamp((len - 5) * 0.022, -0.1, 0.09) };
+			line: this.aimAt.x + g() * (0.035 + miss * 0.26), len, speed: B.speed * A.pace * (this.chase.arm ?? 1) * (0.93 + 0.07 * q), swing: B.swing, turn: B.turn * A.turn * (0.45 + 0.55 * q), e: (this.place.pitch || 1) * B.e + clamp((len - 5) * 0.022, -0.1, 0.09) };
 	}
 	letGo() {
 		const p = this.press || { e: this.rng.chance(0.5) ? 0.2 : -0.2, q: 0.12 };
@@ -96,19 +96,19 @@ export class BowlGame extends Game {
 	}
 	// ---- the batter's head ----
 	think(q) {
-		const R = this.rival, P = this.plan, F = this.flight, r = this.rng, M = this.memory, skill = this.chase.nous ?? 1, need = this.need === null ? 9 : this.need, left = Math.max(1, this.ballsLeft);
+		const R = this.rival, P = this.plan, F = this.flight, r = this.rng, M = this.memory, skill = this.chase.nous ?? 1, weak = this.chase.weak ?? 1, need = this.need === null ? 9 : this.need, left = Math.max(1, this.ballsLeft);
 		// The same ball again: it is no longer a surprise. Another speed than the last one: it is.
 		const last = M[M.length - 1], same = M.slice(-2).filter(m => m.type === P.type && Math.abs(m.len - P.len) < 1.3).length, change = last ? (P.speed - last.speed) / 12 : 0;
 		let sigma = R.sigma / skill * (0.72 + 0.42 * q) * [ 1, 0.78, 0.55 ][same], bias = clamp(change, -0.5, 0.5) * 0.05 + (Math.abs(P.turn) > 0.5 ? 0.012 * q : 0);
-		if (R.hurry) { bias += R.hurry * ((R.hurry < 0 ? P.speed < 11.5 : P.speed > 13) ? 1 : 0.3); }
-		const afraid = dislikes(R.fear, P); if (afraid) { sigma *= 1.7; }
+		if (R.hurry) { bias += weak * R.hurry * ((R.hurry < 0 ? P.speed < 11.5 : P.speed > 13) ? 1 : 0.3); }
+		const afraid = dislikes(R.fear, P); if (afraid) { sigma *= 1 + 0.7 * weak; }
 		if (isWide(flightAtZ(F, 0)) && r.chance(0.75)) { return { shot: null, at: 99, same }; }
 		// The choice is made before the ball has turned all the way.
 		const list = Object.keys(SHOTS).map(s => {
 			const p = flightAtZ(F, SHOTS[s].cz); let v = fitOf(s, p.x - P.turn * 0.07 * q, p.y, R.reach) + r.gauss() * 0.1;
 			if (s === "loft") { v += need / left > 2.6 ? 0.1 : -0.2; } return [ s, v ];
 		}).sort((a, b) => b[1] - a[1]);
-		let shot = list[r.chance(afraid ? 0.6 : 0.16 / skill) ? 1 : 0][0]; if (R.love && r.chance(R.love[1])) { shot = R.love[0]; }
+		let shot = list[r.chance(afraid ? 0.6 * weak : 0.16 / skill) ? 1 : 0][0]; if (R.love && r.chance(R.love[1] * weak)) { shot = R.love[0]; }
 		return { shot, at: Math.max(0.05, flightAtZ(F, SHOTS[shot].cz).t - SWING + bias + r.gauss() * sigma), afraid, same };
 	}
 	wantsRun() { const r = this.runRisk(); if (!r) { return false; } if (this.run.dir === 0) { this.going = this.t > 0.45 && r.margin > (this.rival.nerve ?? 0.12); } return this.going; }

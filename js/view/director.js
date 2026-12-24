@@ -9,11 +9,11 @@ const BOWL = [ { p: [ 1.9, 3.5, -28 ], l: [ 0.1, 0.6, -1 ], f: 21 }, { p: [ 1.5,
 const bowlView = (u, still) => { const i = Math.min(1, Math.floor(u)), k = still ? 0 : u - i, a = BOWL[still ? 0 : i], b = BOWL[i + 1], m = (p, q) => p.map((v, j) => lerp(v, q[j], k)); return { p: m(a.p, b.p), l: m(a.l, b.l), f: lerp(a.f, b.f, k) }; };
 export class Director {
 	constructor(view) { this.v = view; this.cam = view.sc.camera; this.pos = new V3(...BAT.p); this.look = new V3(...BAT.l); this.fov = BAT.f; this.scale = 1; this.title = false; this.home = BAT; this.reset(); }
-	reset() { this.shot = null; this.shake = 0; this.slowUntil = 0; this.stopUntil = 0; this.real = 0; this.home = this.v.game && this.v.game.side ? bowlView(0) : BAT; if (!this.title) { this.pos.set(...this.home.p); this.look.set(...this.home.l); this.fov = this.home.f; } }
+	reset() { this.shot = null; this.deep = this.cut = false; this.shake = 0; this.slowUntil = 0; this.stopUntil = 0; this.real = 0; this.home = this.v.game && this.v.game.side ? bowlView(0) : BAT; if (!this.title) { this.pos.set(...this.home.p); this.look.set(...this.home.l); this.fov = this.home.f; } }
 	// Which moment deserves a closer look.
 	onEvent(e, game) {
 		const at = (x, y, z, dur, slow, back = 3.6, side = 0.5) => { this.shot = { at: new V3(x, y, z), until: this.real + dur, back, side }; this.slowUntil = this.real + slow; };
-		if (e.type === "runup") { this.shot = null; }
+		if (e.type === "runup") { this.shot = null; this.deep = false; }
 		if (e.type === "catch") { at(e.x, 1.1, e.z, 1.9, 0.9); }
 		if (e.type === "window") { this.shake = 0.5; at(e.x, e.y, e.z, 2.2, 1.0, 4.4); }
 		if (e.type === "result" && e.why === "end" && e.boundary && e.runs >= 6) { this.shake = 0.35; this.slowUntil = this.real + 0.6; }
@@ -61,7 +61,8 @@ export class Director {
 		} else if (game.phase === "argue" && this.v.fight) { const F = this.v.fight; p = [ F.x * 0.7 + 0.5, 2.05, F.z + 5.2 ]; l = [ F.x, 0.85, F.z ]; f = 38; kp = 3; kl = 4;
 		} else if (game.phase === "traffic") { p = [ 1.1, 2.4, 1.6 ]; l = [ 0.2, 0.7, -12 ]; f = 38; kp = 2.5; kl = 3; }
 		else { p = this.home.p; l = this.home.l; f = this.home.f; kp = game.phase === "ready" ? 4 : 9; kl = kp; }
-		if (game.side && !this.title && p !== this.home.p && p[2] > -21) { const s = this.shot && this.shot.at; if (s) { p[2] = Math.max(-31, s.z - this.shot.back); } }
+		if (game.side && !this.title && !this.deep && p !== this.home.p && p[2] > -21) { const s = this.shot && this.shot.at; if (s) { p[2] = Math.max(-31, s.z - this.shot.back); } }
+		if (this.cut) { this.cut = false; this.pos.set(...p); this.look.set(...l); this.fov = f; }
 		this.pos.lerp(new V3(...p), k(kp)); this.look.lerp(new V3(...l), k(kl)); this.fov += (f - this.fov) * k(5);
 		c.position.copy(this.pos);
 		if (this.shake > 0.01 && !this.v.reduced) { const s = this.shake * 0.05; c.position.x += Math.sin(this.real * 71) * s; c.position.y += Math.sin(this.real * 83) * s; this.shake *= Math.exp(-rt * 7); }
@@ -71,8 +72,20 @@ export class Director {
 	// The ball comes towards the end wall, and the camera walks backwards in front of it.
 	field(game) {
 		const b = game.ball; if (this.v.reduced || game.phase === "traffic" || b.z > -0.9) { return { p: this.home.p, l: this.home.l, f: this.home.f }; }
-		const z = Math.max(-31, Math.min(-20.5, b.z - 9.5)), near = cl((b.z - z) / 3 - 0.4);
-		return { p: [ lerp(1.2, b.x * 0.35, cl(-b.z / 16)), 3 + cl((-20 - b.z) / 8) * 0.55, z ], l: [ b.x * 0.9, Math.max(0.5, Math.min(3.7, b.y * 0.7)), lerp(z + 6, b.z, near) ], f: 46 };
+		const z = Math.max(-31, Math.min(-20.5, b.z - 9.5)), near = cl((b.z - z) / 3 - 0.4), who = game.live && game.live.chaser, high = who && !game.holder ? ease(cl((b.y - 2.6) / 1.8)) : 0;
+		const K = { p: [ lerp(1.2, b.x * 0.35, cl(-b.z / 16)), 3 + cl((-20 - b.z) / 8) * 0.55, z ], l: [ b.x * 0.9, Math.max(0.5, Math.min(3.7, b.y * 0.7)), lerp(z + 6, b.z, near) ], f: 46 };
+		// One that comes down behind the camera: cut to the other side, as on TV, and look up at it from there.
+		if (high > 0.2 && !this.deep && who.tz < -20 && b.z < who.tz + 7.6) { this.deep = true; this.cut = true; }
+		if (this.deep && who) {
+			const q = [ who.x * 0.3 + (who.x > 0 ? -1.6 : 1.6), 1.9, who.tz + 8.6 ], far = (o, h) => Math.atan2(h - q[1], Math.max(2.5, Math.hypot(o.x - q[0], o.z - q[2]))), up = far(b, b.y), down = far(who, 0), d = q[2] - who.z;
+			return { p: q, l: [ lerp(b.x, who.x, 0.45), q[1] + Math.tan((up + down) / 2) * d, who.z ], f: Math.max(42, Math.min(84, (up - down) * 180 / Math.PI * 1.2 + 8)) };
+		}
+		if (!high) { return K; }
+		// He stands behind the camera still: follow the ball alone.
+		if (who.z < z + 2.5) { return { p: K.p, l: K.l.map((v, i) => lerp(v, [ b.x, b.y * 0.93, b.z ][i], high)), f: lerp(46, 52, high) }; }
+		// A very high ball: the ball and the one under it stay in the picture together.
+		const [ x, y ] = K.p, far = (o, h) => Math.atan2(h - y, Math.max(2, Math.hypot(o.x - x, o.z - z))), up = far(b, b.y), down = far(who, 0), mid = (up + down) / 2, d = Math.max(3, b.z - z);
+		return { p: K.p, l: K.l.map((v, i) => lerp(v, [ lerp(b.x, who.x, 0.35), y + Math.tan(mid) * d, z + d ][i], high)), f: lerp(46, Math.max(46, Math.min(80, (up - down) * 180 / Math.PI * 1.22 + 6)), high) };
 	}
 }
 const ease = u => u * u * (3 - 2 * u), lerp = (a, b, u) => a + (b - a) * u, cl = v => Math.max(0, Math.min(1, v));

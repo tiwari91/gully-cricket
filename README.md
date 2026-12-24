@@ -1,10 +1,10 @@
 # Gully Cricket
 
-Cricket in a narrow Indian lane. You bat, because it is your bat. In a full match you also bowl.
+Cricket in a narrow Indian lane, and up on the roof. You bat, because it is your bat. In a full match you also bowl.
 
 Play it: https://tiwari91.github.io/gully-cricket/ (desktop browser, keyboard)
 
-A 3D browser game for desktop. No build step. It loads three.js 0.186 from jsdelivr, so the first load needs the internet. The models and pictures are 9 MB on disk. GitHub Pages packs them, so a player downloads about 5.3 MB.
+A 3D browser game for desktop. No build step. It loads three.js 0.186 from jsdelivr, so the first load needs the internet. The models and pictures of the lane are 9 MB on disk. GitHub Pages packs them, so a player downloads about 5.3 MB. The other places are loaded only when a player goes there for the first time.
 
 ## Run it
 
@@ -25,7 +25,7 @@ Then open http://localhost:8877. To use another port: `PORT=8878 npm start`.
 | Up + SPACE | Loft |
 | Hold SPACE after the hit | Run. Let go to stop. Let go early to turn back |
 | P or Esc | Pause |
-| R | Start again |
+| R | Start again. In a full match: the whole match |
 | M | Sound on or off |
 
 When you bowl:
@@ -77,6 +77,14 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - A fielder takes the ball in both hands and winds up, and the ball leaves the hand as the arm comes over.
 - Chase 2 needs 17, chase 3 needs 22, chase 4 needs 21 and chase 5 needs 29. The chance to win stays about the same as in version 3.1.
 
+## What is new in version 3.4
+
+- A new place: the terrace. Water tanks, washing lines, pigeons, and a kite fight in the sky. Play a full match or Endless there.
+- Every place has a house rule of its own. On the terrace, a ball over the edge is lost and you are out. Down the stairs is four. A ball that hits the pigeon house is four.
+- R in a full match starts the whole match again, not only the half.
+- The camera keeps a very high ball and the catcher in the picture.
+- Serious is now harder than friendly.
+
 ## What is new in version 3.3
 
 - Full match: your team bats, and you bowl at the other side, in the order that you choose. Three levels: friendly, serious and grudge. If the runs are the same, you win, because it is your bat.
@@ -94,8 +102,8 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 
 | Folder | What is in it |
 |---|---|
-| `js/sim/` | The game itself: lane, ball flight, bowling, shots, fielding, rules, chases. `bowl.js` is the half in which you bowl, `match.js` puts two halves together. No drawing. Fixed step of 1/120 s and a seeded random generator, so it also runs in Node |
-| `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `poses.js` has the poses, `people.js` has the simple people |
+| `js/sim/` | The game itself: lane, ball flight, bowling, shots, fielding, rules, chases. `bowl.js` is the half in which you bowl, `match.js` puts two halves together. `sites.js` holds the walls, boxes and ways of each place. No drawing. Fixed step of 1/120 s and a seeded random generator, so it also runs in Node |
+| `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `poses.js` has the poses, `people.js` has the simple people. `lane.js` and `places.js` build the places |
 | `models/` | The sculpted models (`.glb`) and the painted walls and ground (`.webp`). Made by the scripts in `tools/blender/` |
 | `js/view/` | Reads the simulation and moves the art. `mover.js` turns and moves the bodies, `life.js` is the bench and what people do while they wait. `swing.js` is the way of the bat, `feet.js` keeps feet in place. `aim.js` is the ring and the dotted line when you bowl. Camera, slow motion, replay, light, dust, ball trail |
 | `js/matchui.js` | The screens of a full match, and the keys and the bar while you bowl |
@@ -107,7 +115,7 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 npm test          # the rules: no browser, about 5 seconds
 npm run check     # everything, at the same time where possible: under 40 seconds
 npm run balance   # how often pretend players win each chase
-node tools/matches.mjs   # the same for the full matches
+node tools/matches.mjs   # the same for the full matches. On the terrace: node tools/matches.mjs 100 terrace
 ```
 
 The browser tests need Playwright and Chrome. Set `PLAYWRIGHT_FROM` to a package.json that has Playwright. All of them share one Chrome. `tests/frames.mjs` measures how fast the pictures are drawn, so it runs alone first. A test that takes longer than 100 seconds is stopped.
@@ -119,7 +127,8 @@ All models and pictures are our own work. Scripts make them from numbers. No dow
 | Script in `tools/blender/` | What it makes |
 |---|---|
 | `people.py` | 17 people: `Chiku`, `Bunty`, `Rani`, `Golu`, `Appu` (the batting side), `keeper`, `Pinky`, `Sonu`, `Munni`, `Tinku`, `Montu`, `fast` (Raju), `spin` (Uncle ji), `mystery` (Guddu), `didi` (Meera didi), `aunty`, `rider`. The table `CAST` at the top holds colours, clothes, hair and build |
-| `lane.py` | `lane.glb` and all pictures in `models/tex/`. It reads the sizes from `js/sim/layout.js` |
+| `lane.py` | `lane.glb` and its pictures in `models/tex/`. It reads the sizes from `js/sim/layout.js` |
+| `terrace.py` | `terrace.glb` and its pictures. It uses the parts of `lane.py` |
 | `things.py` | `things.glb`: cow, dog, scooter, chair, bricks, bat |
 | `sculpt.py`, `glb.py` | Shared code: shapes, painting, writing small files |
 
@@ -129,6 +138,7 @@ To make them again (Blender 5.3):
 blender -b --factory-startup -P tools/blender/people.py               # everybody
 blender -b --factory-startup -P tools/blender/people.py -- aunty spin # only these two
 blender -b --factory-startup -P tools/blender/lane.py
+blender -b --factory-startup -P tools/blender/terrace.py
 blender -b --factory-startup -P tools/blender/things.py
 ```
 

@@ -66,6 +66,9 @@ export class Sound {
 			case "plop": this.tone(0, 240, 760, 0.12, 0.3); this.noise(0.05, 0.28, 900, 0.8, 0.25, "lowpass"); this.tone(0.13, 320, 860, 0.1, 0.16); break;
 			case "twang": for (let i = 0; i < 3; i++) { this.tone(i * 0.02, 180 + i * 91, 174 + i * 90, 0.8, 0.08, "sawtooth"); } break;
 			case "flap": for (let i = 0; i < 4; i++) { this.noise(i * 0.09, 0.09, 520, 0.8, 0.22 / (i + 1)); } break;
+			case "wings": for (let i = 0; i < 26; i++) { this.noise(i * 0.045 + Math.random() * 0.03, 0.05, 700 + Math.random() * 900, 1.1, 0.16 * (1 - i / 30)); } for (let i = 0; i < 4; i++) { this.voice(0.1 + i * 0.21, 250 + i * 12, 215, 0.16, 0.12, "oh"); } break;
+			case "steps": for (let i = 0; i < 9; i++) { this.tone(i * (0.16 - i * 0.004), 300 - i * 13, 120, 0.06, 0.26 * (1 - i / 11), "triangle"); } break;
+			case "fall": this.tone(0, 1250, 260, 1.05, 0.07, "sine"); this.noise(1.1, 0.1, 500, 1, 0.16); break;
 			case "catch": this.noise(0, 0.05, 1100, 1.2, 0.5); this.tone(0, 260, 130, 0.06, 0.25, "triangle"); break;
 			case "cheer": this.crowd(9, "ay", 1.5, 0.95, 0.12); this.clap(1.1); break;
 			case "bigcheer": this.crowd(14, "ay", 1.62, 1.5, 0.12); this.clap(2); for (const [ a, f ] of [ [ 0.1, 1700 ], [ 0.5, 1900 ] ]) { this.tone(a, f, f * 1.5, 0.3, 0.05); } break;
@@ -110,10 +113,12 @@ export class Sound {
 			case "catch": case "stop": this.play("catch"); break;
 			case "drop": this.play("aww"); break;
 			case "keeper": this.play("catch"); break;
-			case "traffic": if (e.kind === "cow") { this.play("moo"); setTimeout(() => this.play("moo"), 2100); break; } this.play("horn"); this.play("engine"); setTimeout(() => this.play("horn"), 1900); break;
+			case "coop": this.play("tin"); this.play("wings"); break;
+			case "stairs": this.play("steps"); break;
+			case "traffic": if (e.kind === "kite") { this.play("cheer"); break; } if (e.kind === "cow") { this.play("moo"); setTimeout(() => this.play("moo"), 2100); break; } this.play("horn"); this.play("engine"); setTimeout(() => this.play("horn"), 1900); break;
 			case "dogComes": this.play("bark"); break;
 			case "ran": this.play("point"); break;
-			case "result": if (e.out && e.out !== "window") { this.play(e.out === "over" ? "gasp" : "cheer"); } else if (e.boundary) { this.play(e.runs >= 6 ? "bigcheer" : "cheer"); } else if (e.wide || e.runs >= 2) { this.play("claps"); } break;
+			case "result": if (e.out && e.out !== "window") { if (e.out === "lost") { this.play("fall"); } this.play(e.out === "over" || e.out === "lost" ? "gasp" : "cheer"); } else if (e.boundary) { this.play(e.runs >= 6 ? "bigcheer" : "cheer"); } else if (e.wide || e.runs >= 2) { this.play("claps"); } break;
 			case "argue": this.play("row"); break;
 			case "settled": this.play("point"); this.play("claps"); break;
 			case "end": this.play(e.result === "won" ? "win" : "lose"); break;

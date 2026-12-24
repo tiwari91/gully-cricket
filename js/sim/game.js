@@ -1,7 +1,8 @@
 // One chase, from the first ball to the result. No drawing, no clock, no Math.random:
 // call step(input) 120 times for each second of play and read the state.
 import { makeRng, clamp, hyp, lerp } from "./rng.js";
-import { BALL_R, CREASE_Z, FAR_CREASE_Z, FAR_STUMPS_Z, HALF_W, HOUSES, PROPS, RUN_LEN, TWO_LINE, WIDE, buildWorld, isWide } from "./layout.js";
+import { BALL_R, CREASE_Z, FAR_CREASE_Z, FAR_STUMPS_Z, RUN_LEN, TWO_LINE, WIDE, isWide } from "./layout.js";
+import { SITES } from "./sites.js";
 import { SUB, exitOf, newBall, predict, stepBall } from "./physics.js";
 import { Batting, TEAM } from "./team.js";
 import { RELEASE_Z, armOf, buildFlight, chooseBall, flightAt, flightAtZ } from "./bowling.js";
@@ -13,9 +14,7 @@ import { CHASES, FIELDS, FIELDER_NAMES, LESSON, endlessAt } from "./chases.js";
 export const DT = 1 / 120;
 export const RUN_SPEED = 6.2, THROW = 14;
 export const STUMPS = { bricks: { half: 0.19, h: 0.66 }, chair: { half: 0.23, h: 0.78 } };
-const REACH = 0.62, REACH_Y = 1.8, LOW = PROPS.filter(o => o.y0 < 1);
-// She strolls about on one side. Crossing the pitch stops play.
-const COW_SPOTS = { left: [ [ -2.9, -8.8 ], [ -2.6, -13.2 ], [ -2.4, -19.6 ] ], right: [ [ 2.7, -8.4 ], [ 2.5, -16.4 ] ] };
+const REACH = 0.62, REACH_Y = 1.8;
 export const SCOOTER_PATH = [ [ 7.5, -28.6 ], [ 3.4, -28.4 ], [ 1.5, -26.6 ], [ 1.2, -22 ], [ 1, -13 ], [ 0.2, -10.2 ], [ -2.2, -9.2 ], [ -8, -9.1 ] ];
 const pathLen = SCOOTER_PATH.slice(1).reduce((s, p, i) => s + hyp(p[0] - SCOOTER_PATH[i][0], p[1] - SCOOTER_PATH[i][1]), 0);
 
@@ -37,11 +36,10 @@ export class Game {
 		this.rng = makeRng(seed);
 		this.endless = endless; this.lesson = lesson ? { step: 0, tries: 0 } : null; this.bowlers = bowlers;
 		this.chase = lesson ? LESSON : endless ? endlessAt(0, bowlers) : typeof chase === "object" ? chase : CHASES[chase - 1];
-		this.bat = BATS[bat] || BATS.plank; this.setting = setting || this.chase.setting || "day"; this.place = SETTINGS[this.setting];
+		this.bat = BATS[bat] || BATS.plank; this.setting = setting || this.chase.setting || "day"; this.place = SETTINGS[this.setting]; this.site = SITES[this.place.site || "lane"];
 		this.today = today || this.chase.today;
-		this.rules = rulesFor(this.today);
+		this.rules = rulesFor(this.today, this.site.id);
 		this.stumps = STUMPS[this.chase.stumps];
-		this.world = buildWorld();
 		this.runs = 0; this.balls = 0; this.wickets = 0; this.bowled = 0;
 		this.log = [];
 		// Everybody bats: short turns in a short chase.
@@ -55,7 +53,7 @@ export class Game {
 		this.result = null;
 		this.ball = { ...newBall(0, 1, RELEASE_Z, 0, 0, 0), shown: false };
 		this.run = { p: 0, dir: 0, runs: 0, atFar: false, armed: false };
-		const c0 = this.cowSpots.left[0];
+		const c0 = this.cowSpots ? this.cowSpots.left[0] : [ -99, -99 ];
 		this.cow = { x: c0[0], z: c0[1], tx: c0[0], tz: c0[1], heading: 0, walking: false, side: "left" };
 		this.dark = false;
 		this.dog = { on: false, x: -8, z: -9, state: "away" };
@@ -88,7 +86,8 @@ export class Game {
 			if (first) { this.fielders[i].x = hx; this.fielders[i].z = hz; }
 		}
 	}
-	get cowSpots() { return COW_SPOTS; }
+	// She strolls about on one side. Crossing the pitch stops play. Not every place has a cow.
+	get cowSpots() { return this.site.cow; }
 	// Who bowls the next ball.
 	get nextKind() {
 		if (this.endless) { return endlessAt(this.balls, this.bowlers).bowlers[0]; }
@@ -105,7 +104,7 @@ export class Game {
 		this.changeEnds();
 		if (this.dark) { this.dark = false; this.emit("lightsBack"); }
 		else if (this.place.powerCut && !this.lesson && this.time - (this.lastCut ?? -20) > 45 && this.rng.chance(0.2)) { this.dark = true; this.lastCut = this.time; this.emit("powercut"); }
-		if (this.rng.chance(0.4)) {
+		if (this.cowSpots && this.rng.chance(0.4)) {
 			const s = this.rng.pick(this.cowSpots[this.cow.side]);
 			this.cow.tx = s[0]; this.cow.tz = s[1];
 		}
@@ -133,7 +132,7 @@ export class Game {
 	}
 	// The same shot again and again: the bowler has seen it, and looks for a ball that does not suit it.
 	pickBall() {
-		const draw = () => chooseBall(this.rng, this.bowler.kind, this.chase), H = this.habit;
+		const draw = () => { const p = chooseBall(this.rng, this.bowler.kind, this.chase); if (this.place.pitch) { p.e *= this.place.pitch; } return p; }, H = this.habit;
 		let plan = draw(); if (H.n < 2) { return plan; }
 		let fit = fitFor(buildFlight(plan), H.shot).fit;
 		for (let i = 0; i < Math.min(3, H.n); i++) { const p = draw(), F = buildFlight(p), f = fitFor(F, H.shot).fit; if (f < fit && !isWide(flightAtZ(F, 0))) { plan = p; fit = f; } }
@@ -145,13 +144,13 @@ export class Game {
 		this.swing = null; this.wide = false;
 		this.live = null;
 		this.holder = null; this.thrown = null;
-		this.dogBall = !this.lesson && this.rng.chance(0.045);
+		this.dogBall = !this.lesson && this.site.dog && this.rng.chance(0.045);
 		this.roofBall = this.rng.chance(0.35);      // a ball on a roof may roll back down
 		for (const f of this.everyone) { f.dive = null; }
 		this.bowler.x = this.plan.x; this.bowler.z = this.plan.from;
 		const due = !this.lesson && this.bowled > 0 && this.time - (this.lastTraffic ?? -14) > 30;
 		this.trafficAt = due && this.rng.chance(0.3) ? this.plan.runup * this.rng.range(0.35, 0.6) : null;
-		this.trafficKind = this.rng.chance(0.4) ? "cow" : "scooter";
+		this.trafficKind = this.rng.chance(0.4) ? this.site.stops.at(-1) : this.site.stops[0];
 		Object.assign(this.run, { p: 0, dir: 0, runs: 0, atFar: false, armed: false });
 		this.enter("runup");
 		this.emit("runup", { kind: this.plan.kind, clue: this.plan.clue, tip: this.plan.tip, seen: !!this.plan.seen });
@@ -167,6 +166,11 @@ export class Game {
 			for (const f of this.fielders) { f.tx = f.x; f.tz = Math.abs(f.z - s[1]) < 1.6 ? s[1] - 2.4 : f.z; }
 			this.emit("traffic", { kind: "cow" });
 			return;
+		}
+		if (this.trafficKind === "kite") {
+			// Somebody's kite is cut. It sails across, and everybody runs after it. Nobody ever gets it.
+			const s = this.rng.chance(0.5) ? 1 : -1, z = this.rng.range(-17, -8); this.traffic = { kind: "kite", d: 0, t: 0, dur: 3.4, s, z, x: -s * 7, y: 5 };
+			this.bowler.tx = this.bowler.x; this.bowler.tz = this.bowler.z; this.emit("traffic", { kind: "kite" }); return;
 		}
 		this.traffic = { kind: "scooter", d: 0, dur: pathLen / 8.2, t: 0 };
 		for (const f of this.fielders) { f.tx = f.x >= 1 ? 3.6 : -3.4; f.tz = Math.abs(f.z + 9.2) < 2.4 && f.x < 1 ? -13.4 : f.z; if (f.z < -25 && f.x > 0) { f.tx = -3; } }
@@ -230,10 +234,14 @@ export class Game {
 		s.t += DT;
 		if (s.kind === "cow") { this.walkCow(1.55); }
 		s.d = pathLen * clamp(s.t / s.dur, 0, 1);
+		if (s.kind === "kite") {
+			const u = clamp(s.t / s.dur, 0, 1); s.x = s.s * lerp(-7, 8, u); s.y = 4.4 - 2.3 * Math.sin(u * 2.7); s.zz = s.z + Math.sin(s.t * 2.1) * 1.3;
+			this.fielders.forEach((f, i) => { if (s.t < s.dur * 0.8) { f.tx = clamp(s.x - s.s * (0.4 + i * 0.55), -this.site.half + 0.6, this.site.half - 0.6); f.tz = s.zz + (i - 1.5) * 1.1; } else { f.tx = f.hx; f.tz = f.hz; } });
+		}
 		for (const f of [ ...this.fielders, this.bowler ]) { this.move(f, 4.2); }
 		if (s.t > s.dur + 0.4) {
 			this.traffic = null;
-			this.emit("trafficEnd");
+			this.emit("trafficEnd", { kind: s.kind });
 			this.enter("ready"); this.readyFor = 1.2;
 		}
 	}
@@ -294,13 +302,14 @@ export class Game {
 	// ---- ball in play ----
 	startLive(res) {
 		const p = res.reach, b = this.ball;
-		Object.assign(b, newBall(p.x, Math.max(BALL_R, p.y), Math.min(p.z, -0.2), res.vel.vx, res.vel.vy, res.vel.vz), { shown: true, ground: this.place.ground });
+		Object.assign(b, newBall(p.x, Math.max(BALL_R, p.y), Math.min(p.z, -0.2), res.vel.vx, res.vel.vy, res.vel.vz), { shown: true, ground: this.place.ground, site: this.site });
 		this.live = { near: b.z > TWO_LINE + 2, line: false, bounces: 0, high: false, wall: false, plan: null, replanIn: 0, chaser: null, search: null, capped: false, still: 0, roof: null };
 		if (res.label === "Perfect") { this.stats.perfect++; }
 		this.enter("live");
 		const c = this.cow, long = Math.abs(Math.sin(c.heading)) > 0.7;
 		this.cowBox = { tag: "cow", x0: c.x - (long ? 0.95 : 0.36), x1: c.x + (long ? 0.95 : 0.36), y0: 0, y1: 1.35, z0: c.z - (long ? 0.36 : 0.95), z1: c.z + (long ? 0.36 : 0.95), e: 0.12, k: 0.3 };
-		this.boxes = [ ...this.world.boxes, this.cowBox ];
+		if (!this.cowSpots) { this.cowBox = null; }
+		this.boxes = this.cowBox ? [ ...this.site.boxes, this.cowBox ] : this.site.boxes;
 		this.emit("hit", { shot: res.shot, label: res.label, q: res.q, kph: Math.round(hyp(b.vx, b.vy, b.vz) * 3.6), edge: !!res.edge, res });
 		this.replan();
 	}
@@ -340,7 +349,7 @@ export class Game {
 		if (!best) { return; }
 		L.chaser = best.f; L.meet = best.p; L.eta = best.p.t;
 		for (const f of this.everyone) {
-			if (f === best.f) { f.job = "chase"; f.tx = clamp(best.p.x, -HALF_W + 0.3, HALF_W - 0.3); f.tz = clamp(best.p.z, -31.6, 2.5); }
+			if (f === best.f) { f.job = "chase"; f.tx = clamp(best.p.x, -this.site.half + 0.3, this.site.half - 0.3); f.tz = clamp(best.p.z, -31.6, 2.5); }
 			else if (f === this.bowler) { f.job = "cover"; f.tx = -0.55; f.tz = FAR_STUMPS_Z - 0.35; }
 			else if (f === this.keeper) { f.job = "cover"; f.tx = 0.6; f.tz = 0.35; }
 			else { f.job = "back"; f.tx = lerp(f.hx, clamp(best.p.x, -3.8, 3.8), 0.35); f.tz = lerp(f.hz, best.p.z, 0.3); }
@@ -398,6 +407,7 @@ export class Game {
 			if (L.bounces === 1) { L.replanIn = 0; }
 			return;
 		}
+		if (kind === "drain" && R.stairs) { this.emit("stairs", { x: b.x, z: b.z }); b.shown = false; this.finish({ runs: R.stairs, boundary: true, why: "stairs" }); return; }
 		if (kind === "drain") {
 			this.emit("drain", { x: b.x, z: b.z });
 			if (R.drainRuns) { this.finish({ runs: Math.max(R.drainRuns, this.run.runs), why: "drain" }); return; }
@@ -427,21 +437,24 @@ export class Game {
 		this.emit("knock", { tag: d.tag, v: d.v, x: b.x, y: b.y, z: b.z });
 		if (d.tag === "end") { this.finish({ runs: onFull ? 6 : 4, boundary: true, why: "end" }); return; }
 		if (d.tag === "gate") { this.finish({ runs: R.gate, boundary: true, why: "gate" }); return; }
+		if (d.tag === "coop") { this.emit("coop", { x: b.x, y: b.y, z: b.z }); this.finish({ runs: R.coop, boundary: true, why: "coop" }); return; }
 		if (d.tag === "scooter" && R.scooter) { this.finish({ runs: R.scooter, boundary: true, why: "scooter" }); return; }
 		if (d.tag === "balcony" && d.axis === "y" && b.y > 3) { b.shown = false; this.finish({ runs: this.run.runs, why: "aunty" }); return; }
 		L.wall = true; L.replanIn = Math.min(L.replanIn, 0.12);
 	}
 	leftLane(how) {
+		const R = this.rules;
 		if (how === "alley") { this.finish({ runs: this.rules.alley, boundary: true, why: "alley" }); }
-		else if (how === "over" && this.roofBall && !this.live.wasOnRoof && Math.abs(this.ball.x) > HALF_W && roofAt(Math.sign(this.ball.x), this.ball.z)) {
+		else if (how === "over" && this.roofBall && !this.live.wasOnRoof && Math.abs(this.ball.x) > this.site.half && this.site.roofAt(Math.sign(this.ball.x), this.ball.z)) {
 			// On a flat roof. It rolls about, thinks, and drops back into the lane: play on.
-			const b = this.ball, s = Math.sign(b.x), h = roofAt(s, b.z);
+			const b = this.ball, s = Math.sign(b.x), h = this.site.roofAt(s, b.z);
 			this.live.roof = { t: this.rng.range(1.2, 2), x: s * 4.3, y: h + 0.25, z: b.z, s }; this.live.wasOnRoof = true;
 			b.shown = false; b.vx = b.vy = b.vz = 0; b.x = s * 4.6; b.y = h + 0.2;
 			this.emit("roof", { x: b.x, y: h, z: b.z });
 			this.fielders.forEach((f, i) => { if (Math.abs(f.z - b.z) < 8) { f.job = "back"; f.tx = s * (2.8 - 0.6 * i); f.tz = b.z + (i - 1) * 0.9; } });
 			this.live.chaser = this.fielders.reduce((a, f) => Math.abs(f.z - b.z) < Math.abs(a.z - b.z) ? f : a); this.live.meet = { x: s * 3, z: b.z };
 		}
+		else if (how === "over" && R.lost) { this.emit("over"); this.finish({ runs: 0, out: "lost", why: "over" }); }
 		else if (how === "over") { this.emit("over"); this.finish({ runs: 6, boundary: true, out: this.rules.overOut ? "over" : null, why: "over" }); }
 		else { this.finish({ runs: 0, why: "behind" }); }
 	}
@@ -473,7 +486,7 @@ export class Game {
 		for (const f of this.everyone) {
 			const D = f.dive; if (!D) { continue; }
 			const was = D.t; D.t += DT;
-			if (D.t < 0.3) { f.x = clamp(f.x + D.dx * D.reach / 0.3 * DT, -4.2, 4.2); f.z = clamp(f.z + D.dz * D.reach / 0.3 * DT, -31.6, 5); }
+			if (D.t < 0.3) { f.x = clamp(f.x + D.dx * D.reach / 0.3 * DT, -this.site.half + 0.3, this.site.half - 0.3); f.z = clamp(f.z + D.dz * D.reach / 0.3 * DT, -31.6, 5); if (this.site.id !== "lane") { this.round(f); } }
 			if (D.good && was < D.at && D.t >= D.at && !this.holder && !this.thrown && !L.search && !L.roof && b.shown && hyp(b.x - f.x, b.z - f.z) < 1.8) {
 				const air = L.bounces === 0 && (!L.wall || this.rules.wallCatch), one = this.rules.oneBounce && L.bounces === 1 && L.high && !L.wall && b.y > 0.25;
 				this.holder = f; f.hold = 0.95; b.vx = b.vy = b.vz = 0;
@@ -645,17 +658,19 @@ export class Game {
 	}
 
 	// ---- everyone on foot ----
+	// Nobody walks or dives through a thing that stands there.
+	round(f) { for (const o of this.site.solid) { if (f.z > o.z0 - 0.2 && f.z < o.z1 + 0.2) { pushOut(f, o.x0 - 0.2, o.x1 + 0.2, o.z0 - 0.2, o.z1 + 0.2); } } }
 	move(f, speed) {
 		if (f.dive && f.dive.t < 0.9) { return; }
 		const dx = f.tx - f.x, dz = f.tz - f.z, d = hyp(dx, dz), v = Math.min(speed, d * 5);
 		const wx = d > 0.02 ? dx / d * v : 0, wz = d > 0.02 ? dz / d * v : 0, k = Math.min(1, DT * 9);
 		f.vx += (wx - f.vx) * k; f.vz += (wz - f.vz) * k;
 		f.x += f.vx * DT; f.z += f.vz * DT;
-		f.x = clamp(f.x, -HALF_W + 0.25, HALF_W - 0.25); f.z = Math.max(-31.7, f.z);
-		for (const o of LOW) { if (f.z > o.z0 - 0.2 && f.z < o.z1 + 0.2) { pushOut(f, o.x0 - 0.2, o.x1 + 0.2, o.z0 - 0.2, o.z1 + 0.2); } }
+		f.x = clamp(f.x, -this.site.half + 0.25, this.site.half - 0.25); f.z = Math.max(-31.7, f.z);
+		this.round(f);
 		const c = this.cow;
 		if (this.cowBox && this.phase === "live") { const o = this.cowBox; pushOut(f, o.x0 - 0.2, o.x1 + 0.2, o.z0 - 0.2, o.z1 + 0.2); }
-		else { pushOut(f, c.x - 0.8, c.x + 0.8, c.z - 1, c.z + 1); }
+		else if (this.cowSpots) { pushOut(f, c.x - 0.8, c.x + 0.8, c.z - 1, c.z + 1); }
 	}
 	stepDog() {
 		const D = this.dog, b = this.ball, L = this.live;
@@ -716,7 +731,7 @@ export class Game {
 		if (r.out === "runout" && Math.min(R.p, 1 - R.p) * RUN_LEN < 3) { kind = "runout"; p = 1; }
 		else if (r.out === "oneBounce") { kind = "oneBounce"; p = 1; }
 		else if (r.wide) { const near = Math.min(Math.abs(at.x - WIDE.off), Math.abs(at.x - WIDE.leg)) < 0.15; kind = "wide"; p = near ? 1 : 0.4; }
-		else if (r.out === "caught" && this.live && Math.abs(this.ball.x) > HALF_W - 1.4) { kind = "wall"; p = 1; }
+		else if (r.out === "caught" && this.live && Math.abs(this.ball.x) > this.site.half - 1.4) { kind = "wall"; p = 1; }
 		else if (r.out === "caught" && this.live && this.ball.y < 0.75) { kind = "ground"; p = 1; }
 		if (!kind || !this.rng.chance(p)) { return null; }
 		this.lastDispute = this.bowled;
@@ -786,7 +801,6 @@ export class Game {
 }
 // All of them have the same fields from the start: that keeps the inner loop fast.
 function somebody(name, role, x, z, kind = null) { return { x, z, vx: 0, vz: 0, tx: x, tz: z, hx: x, hz: z, cool: 0, hold: 0, name, role, kind, job: null, dive: null, set: false }; }
-function roofAt(side, z) { const h = HOUSES.find(o => o.side === side && z < o.z0 && z > o.z1); return h ? h.h : null; }
 // Keeps people out of solid things, and slides them round the lane side instead of getting stuck.
 function pushOut(f, x0, x1, z0, z1) {
 	if (f.x <= x0 || f.x >= x1 || f.z <= z0 || f.z >= z1) { return; }

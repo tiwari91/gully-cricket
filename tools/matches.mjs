@@ -1,4 +1,4 @@
-// How often pretend players win a full match, and what happens to the balls they bowl. node tools/matches.mjs [matches]
+// How often pretend players win a full match, and what happens to the balls they bowl. node tools/matches.mjs [matches] [place]
 import { fileURLToPath } from "node:url";
 import { MATCHES, Match } from "../js/sim/match.js";
 import { makeBowler } from "../js/sim/bowl.js";
@@ -15,12 +15,12 @@ export function playMatch(def, who, i, opts = {}) {
 	return { m, games };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-	const N = Number(process.argv[2] || 200);
+	const N = Number(process.argv[2] || 200), setting = process.argv[3] || null;
 	for (const D of Object.values(MATCHES)) {
 		for (const who of Object.keys(PLAYERS)) {
-			let w = 0, us = 0, them = 0, wk = 0, secs = 0, ties = 0, balls = 0; const outs = {}, runs = {};
-			for (let i = 0; i < N; i++) { const { m, games } = playMatch(D, who, i); w += m.won; ties += m.tie; us += m.us.runs; them += m.them.runs; wk += m.them.wickets; secs += games.reduce((s, g) => s + g.time, 0); for (const l of games.find(g => g.side === "bowl").log) { balls++; if (l.out) { outs[l.out] = (outs[l.out] || 0) + 1; } const k = l.wide ? "wd" : l.runs; runs[k] = (runs[k] || 0) + 1; } }
-			console.log(D.id.padEnd(9), who.padEnd(9), `wins ${(100 * w / N).toFixed(0).padStart(3)}%  ties ${ties}  we ${(us / N).toFixed(1)}  they ${(them / N).toFixed(1)} for ${(wk / N).toFixed(1)}  ${(secs / N).toFixed(0)} s `, JSON.stringify(outs), JSON.stringify(Object.fromEntries(Object.entries(runs).map(([ k, v ]) => [ k, Math.round(100 * v / balls) ]))));
+			let w = 0, us = 0, them = 0, wk = 0, secs = 0, ties = 0, balls = 0; const outs = {}, runs = {}, why = {};
+			for (let i = 0; i < N; i++) { const { m, games } = playMatch(D, who, i, { setting }); w += m.won; ties += m.tie; us += m.us.runs; for (const l of games.find(g => !g.side).log) { why[l.out || l.why || "-"] = (why[l.out || l.why || "-"] || 0) + 1; } them += m.them.runs; wk += m.them.wickets; secs += games.reduce((s, g) => s + g.time, 0); for (const l of games.find(g => g.side === "bowl").log) { balls++; if (l.out) { outs[l.out] = (outs[l.out] || 0) + 1; } const k = l.wide ? "wd" : l.runs; runs[k] = (runs[k] || 0) + 1; } }
+			console.log(D.id.padEnd(9), who.padEnd(9), `wins ${(100 * w / N).toFixed(0).padStart(3)}%  ties ${ties}  we ${(us / N).toFixed(1)}  they ${(them / N).toFixed(1)} for ${(wk / N).toFixed(1)}  ${(secs / N).toFixed(0)} s `, JSON.stringify(outs), "we bat", JSON.stringify(why), JSON.stringify(Object.fromEntries(Object.entries(runs).map(([ k, v ]) => [ k, Math.round(100 * v / balls) ]))));
 		}
 	}
 }

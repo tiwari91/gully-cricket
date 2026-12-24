@@ -3,7 +3,8 @@ export const DRY = { e: 0.58, keep: 0.94, roll: 1.5, puddles: false };
 export const SETTINGS = {
 	day: { name: "Afternoon", text: "Warm sun, dry concrete.", ground: DRY },
 	evening: { name: "Street bulb", text: "Evening. If the power goes, the ball still glows.", ground: DRY, powerCut: true },
-	rain: { name: "After the rain", text: "Puddles stop the ball dead. Shoes are already ruined.", ground: { e: 0.54, keep: 0.92, roll: 1.9, puddles: true } }
+	rain: { name: "After the rain", text: "Puddles stop the ball dead. Shoes are already ruined.", ground: { e: 0.54, keep: 0.92, roll: 1.9, puddles: true } },
+	terrace: { name: "The terrace", text: "Hot tiles, quick bounce. Over the edge is out, and the ball is lost.", site: "terrace", going: "Up the stairs...", ground: { e: 0.64, keep: 0.95, roll: 1.25, puddles: false }, pitch: 1.07, ease: 0.7 }
 };
 // Bats never change the timing windows. power = speed off the bat, reach = how forgiving line and length are,
 // calm = how much a poor hit stays down (lower is calmer).

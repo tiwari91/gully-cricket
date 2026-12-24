@@ -69,6 +69,14 @@ export const LINES = {
 	halfBatted: [ [ "partner", "Enough runs? Nearly enough runs?" ], [ "keeper", "Half time! Who has the ball?" ], [ "partner", "Now we have to run after it. My knees know." ] ],
 	matchWon: [ [ "keeper", "We won! Both halves! With our own hands!" ], [ "partner", "Tell the next lane. Tell every lane." ], [ "keeper", "Good match. Same time tomorrow, same result please." ] ],
 	matchLost: [ [ "keeper", "Good match. The wrong side won, but good match." ], [ "partner", "Tomorrow. Tomorrow we are ready." ], [ "keeper", "They were lucky. Eleven times." ] ],
+	// ---- the terrace ----
+	start_terrace: [ [ "batter", "Three floors up. Nobody can call us for homework here." ], [ "partner", "Hit it hard. No! Not hard! Not hard!" ], [ "keeper", "One ball, one terrace, one rule: not over the edge." ], [ "bowler", "Fresh air. I bowl better in fresh air." ], [ "aunty", "Who is running on my ceiling?" ] ],
+	ready_terrace: [ [ "keeper", "We have one ball. ONE." ], [ "partner", "Do not look down. Look at the ball." ], [ "aunty", "Those shirts are clean. Remember that." ], [ "fielder", "I can see my school from here. It is ugly." ], [ "bowler", "Even the kites are watching." ], [ "bench", "The tiles are hot. I am dancing, not fielding." ], [ "keeper", "Edge is out. Edge is OUT. I say it every day." ], [ "partner", "Play along the ground, yaar. The ground is free." ], [ "aunty", "Who left the water running? The tank is empty again!" ], [ "bench", "When is my turn? Before sunset?" ], [ "fielder", "The pigeons are on our side." ], [ "bowler", "The wind is with me today. And the sun. And Aunty." ] ],
+	lost: [ [ "keeper", "Gone. Three floors. Goodbye, ball." ], [ "bowler", "Out! And somebody go down the stairs." ], [ "fielder", "It is in the pickle shop now." ], [ "partner", "I said along the ground. I said it!" ], [ "keeper", "Out. And you buy the next ball." ], [ "aunty", "Something fell in my tea!" ], [ "bench", "Seventy-two steps down. I counted last time." ], [ "bowler", "Nice shot. For another terrace." ] ],
+	stairs: [ [ "partner", "Down the stairs! Four! Listen: tok, tok, tok..." ], [ "keeper", "Four. It will stop at the ground floor." ], [ "fielder", "I go down, I come up, and I am old." ], [ "bench", "Four! Bring samosas on the way up!" ], [ "aunty", "Whose ball is in my kitchen?" ] ],
+	coop: [ [ "keeper", "Four! Sorry, pigeons. Sorry, sorry." ], [ "partner", "Look at them go! Four!" ], [ "aunty", "They just fell asleep!" ], [ "fielder", "One of them looked at me. I am afraid." ], [ "bench", "Four runs and forty wings!" ] ],
+	kite: [ [ "fielder", "Kati patang! It is MINE!" ], [ "keeper", "Kite! Kite! Everybody run!" ], [ "bowler", "Leave the ball. A free kite comes first." ], [ "partner", "Left! Left! No, the other left!" ] ],
+	kiteEnd: [ [ "fielder", "I touched it. I touched the string." ], [ "bowler", "Gone to the next terrace. They always win." ], [ "keeper", "Okay, back. Where was the ball?" ] ],
 	teach: [ [ "bowler", "Slow ball, beta. Watch it all the way." ], [ "bowler", "No hurry. The ball is coming to you." ], [ "bowler", "Good players wait. Then they do not wait." ] ],
 	teachGood: [ [ "bowler", "Shabash! That is the one." ], [ "bowler", "See? Easy. Now do it a thousand times." ], [ "partner", "Look at you! Like on TV!" ], [ "bowler", "Good. One samosa for you." ] ],
 	teachMiss: [ [ "bowler", "Again. No problem. I have all evening." ], [ "bowler", "Close, close. Next one." ], [ "partner", "I also did that. For two years." ] ]
@@ -87,8 +95,8 @@ export function pickLine(key, random = Math.random) {
 	const i = recent[key] = bags[key].pop();
 	return { who: list[i][0], text: list[i][1] };
 }
-export const TITLES = { bowled: "BOWLED!", caught: "CAUGHT!", oneBounce: "ONE HAND, ONE BOUNCE!", window: "WINDOW GAYI!", over: "SIX... AND OUT!", runout: "RUN OUT!" };
+export const TITLES = { bowled: "BOWLED!", caught: "CAUGHT!", oneBounce: "ONE HAND, ONE BOUNCE!", window: "WINDOW GAYI!", over: "SIX... AND OUT!", runout: "RUN OUT!", lost: "LOST BALL!" };
 export const WHY = {
 	bowled: "The ball hit the wicket.", caught: "Caught on the full.", oneBounce: "House rule: the ball went up, bounced once, and was taken in one hand.",
-	window: "House rule: broken window is out.", over: "House rule: over a roof or a wall is six, and you are out.", runout: "You were between the wickets when they broke the stumps."
+	window: "House rule: broken window is out.", over: "House rule: over a roof or a wall is six, and you are out.", lost: "House rule of the terrace: out, no runs, and the ball is lost.", runout: "You were between the wickets when they broke the stumps."
 };

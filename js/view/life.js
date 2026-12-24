@@ -11,7 +11,7 @@ export function idle(p, t, role) {
 }
 
 // The bench by the right wall: two sit there, the next one stands ready with his bat.
-const SEATS = [ { x: 4.02, z: -2.95 }, { x: 4.02, z: -3.95 } ], STAND = { x: 3.75, z: -5.05 }, CLAPS = [ "clap", "overhead", "cheer", "fist", "clap" ];
+const SEAT_X = 4.02, SEATS = [ { x: SEAT_X, z: -2.95 }, { x: SEAT_X, z: -3.95 } ], STAND = { x: 3.75, z: -5.05 }, CLAPS = [ "clap", "overhead", "cheer", "fist", "clap" ];
 export class Bench {
 	constructor(view) { this.v = view; }
 	names(game) { const T = game.team; return [ ...T.wait, ...T.out ]; }
@@ -23,7 +23,7 @@ export class Bench {
 		for (const k of names) {
 			const p = v.people[k], H = p.height;
 			if (k === first) { p.seat = undefined; p.sits = false; } else if (p.seat === undefined) { p.seat = taken.has(0) ? 1 : 0; taken.add(p.seat); if (!p.m) { p.sits = true; } }
-			const S = k === first ? STAND : SEATS[p.seat], front = k === first ? S : { x: 3.52, z: S.z };
+			const dx = v.site.bench, S0 = k === first ? STAND : SEATS[p.seat], S = { x: S0.x + dx, z: S0.z }, front = k === first ? S : { x: 3.52 + dx, z: S.z };
 			if (!p.m) { p.m = mover(S.x, S.z, Math.PI / 2); }
 			if (k !== first && !p.sits && Math.hypot(p.m.x - front.x, p.m.z - front.z) < 0.12 && Math.abs(p.m.yaw % (2 * Math.PI)) > 0.9) { p.sits = true; }
 			const at = p.sits ? S : front, talk = names[1] !== k && Math.sin(t * 0.21 + p.off) > 0.55, look = p.sits ? { x: at.x - 5, z: at.z } : game.phase === "live" ? b : talk && k === first ? SEATS[0] : { x: 0, z: -4 };
@@ -38,7 +38,7 @@ export class Bench {
 				else if (talk) { const c = POSES.chat(t + p.off); act = { ...s, look: S.z < -3.4 ? -0.9 : 0.9, handR: [ c.handR[0], c.handR[1] - low, c.handR[2] ], elbow: c.elbow, nod: c.nod, tilt: c.tilt }; src = "sit chat"; }
 				v.pose(p, act || s, src || "sit", dt);
 				// His bat leans on the wall beside him.
-				v.setBat(v.V(4.33, 0.62, S.z + 0.33), v.V(-0.22, -1, 0), v.V(-1, 0, 0), k); continue;
+				v.setBat(v.V(4.33 + dx, 0.62, S.z + 0.33), v.V(-0.22, -1, 0), v.V(-1, 0, 0), k); continue;
 			}
 			if (act) { v.carry(p, act, src, dt); } else { const q = idle(p, t, "wait"); v.carry(p, q, p.idling, dt); }
 		}

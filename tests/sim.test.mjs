@@ -325,11 +325,13 @@ test("feet: a planted foot does not slide, in the run-up, the bowling action and
 });
 test("models: every file the game asks for is there, and all of them together stay small", () => {
 	const root = new URL("../models/", import.meta.url), has = [ ...readdirSync(root), ...readdirSync(new URL("tex/", root)) ];
-	for (const n of [ "Chiku", "Bunty", "Rani", "Golu", "Appu", "keeper", "Pinky", "Sonu", "Munni", "Tinku", "Montu", "fast", "spin", "mystery", "didi", "aunty", "rider", "lane", "things" ]) { assert.ok(has.includes(n + ".glb"), n); }
+	for (const n of [ "Chiku", "Bunty", "Rani", "Golu", "Appu", "keeper", "Pinky", "Sonu", "Munni", "Tinku", "Montu", "fast", "spin", "mystery", "didi", "aunty", "rider", "lane", "things", "terrace" ]) { assert.ok(has.includes(n + ".glb"), n); }
 	for (const h of HOUSES) { assert.ok(has.includes(h.id + ".webp"), h.id); assert.ok(has.includes(`side-${h.colour}.webp`), h.colour); } for (const n of [ "end", "back", "ground" ]) { assert.ok(has.includes(n + ".webp"), n); }
 	// GitHub Pages sends the models packed (gzip); pictures are packed already. The limit is on what a player downloads.
-	const files = [ root, new URL("tex/", root) ].flatMap(d => readdirSync(d).filter(f => f.includes(".")).map(f => readFileSync(new URL(f, d)))), size = l => l.reduce((a, b) => a + b.length, 0) / 1e6;
-	const disk = size(files), sent = size(files.map(f => gzipSync(f))); assert.ok(sent < 6 && disk < 9.2, `${sent.toFixed(2)} MB sent, ${disk.toFixed(2)} MB on disk`);
+	const files = [ root, new URL("tex/", root) ].flatMap(d => readdirSync(d).filter(f => f.includes(".")).map(f => ({ name: f, data: readFileSync(new URL(f, d)) }))), size = l => l.reduce((a, b) => a + b.length, 0) / 1e6;
+	// The other places are fetched only when somebody goes there: each has its own, smaller limit.
+	const load = (keep, sentMax, diskMax, what) => { const l = files.filter(f => keep(f.name)).map(f => f.data), disk = size(l), sent = size(l.map(f => gzipSync(f))); assert.ok(sent < sentMax && disk < diskMax, `${what}: ${sent.toFixed(2)} MB sent, ${disk.toFixed(2)} MB on disk`); };
+	const away = [ "terrace" ]; load(n => !away.some(p => n.startsWith(p)), 6, 9.2, "the start"); for (const p of away) { load(n => n.startsWith(p), 2.4, 4.2, p); }
 });
 test("lines: every moment has at least three, and none comes back before all were used", () => {
 	for (const [ k, l ] of Object.entries(LINES)) { assert.ok(l.length >= 3, k); for (let r = 0; r < 4; r++) { let last = null; const set = new Set(); for (let i = 0; i < l.length; i++) { const t = pickLine(k).text; assert.notEqual(t, last, k); last = t; set.add(t); } assert.equal(set.size, new Set(l.map(x => x[1])).size, k); } }
