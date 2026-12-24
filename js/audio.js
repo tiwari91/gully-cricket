@@ -72,6 +72,8 @@ export class Sound {
 			case "aww": this.crowd(8, "oh", 0.72, 0.9, 0.11); break;
 			case "gasp": this.noise(0, 0.4, 1200, 0.7, 0.16, "bandpass", 2400); break;
 			case "scold": for (let i = 0; i < 6; i++) { this.voice(i * 0.13 + 0.25, 390 + Math.random() * 130, 500, 0.12, 0.2, i % 2 ? "aa" : "ay"); } break;
+			case "row": for (let i = 0; i < 22; i++) { const f = 290 + Math.random() * 230; this.voice(i * 0.15 + Math.random() * 0.1, f, f * (0.9 + Math.random() * 0.5), 0.1 + Math.random() * 0.12, 0.085, [ "ay", "aa", "oh" ][i % 3]); } break;
+			case "claps": this.clap(0.7); break;
 			case "point": this.tone(0, 660, 660, 0.07, 0.1, "triangle"); break;
 			case "win": [ 523, 659, 784, 1047, 784, 1047 ].forEach((f, i) => this.tone(i * 0.11, f, f, 0.2, 0.16, "triangle")); break;
 			case "lose": [ 392, 370, 349, 262 ].forEach((f, i) => this.tone(i * 0.18, f, f * 0.98, 0.26, 0.14, "triangle")); break;
@@ -111,7 +113,9 @@ export class Sound {
 			case "traffic": if (e.kind === "cow") { this.play("moo"); setTimeout(() => this.play("moo"), 2100); break; } this.play("horn"); this.play("engine"); setTimeout(() => this.play("horn"), 1900); break;
 			case "dogComes": this.play("bark"); break;
 			case "ran": this.play("point"); break;
-			case "result": if (e.out && e.out !== "window") { this.play(e.out === "over" ? "gasp" : "cheer"); } else if (e.boundary) { this.play(e.runs >= 6 ? "bigcheer" : "cheer"); } break;
+			case "result": if (e.out && e.out !== "window") { this.play(e.out === "over" ? "gasp" : "cheer"); } else if (e.boundary) { this.play(e.runs >= 6 ? "bigcheer" : "cheer"); } else if (e.wide || e.runs >= 2) { this.play("claps"); } break;
+			case "argue": this.play("row"); break;
+			case "settled": this.play("point"); this.play("claps"); break;
 			case "end": this.play(e.result === "won" ? "win" : "lose"); break;
 			default: break;
 		}

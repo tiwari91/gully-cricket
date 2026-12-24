@@ -1,7 +1,7 @@
 // The lane: ground, houses, gate, end wall, windows, balconies, wires, washing, plants.
 // Every size comes from sim/layout.js, so the walls you see are the walls the ball hits.
 import * as THREE from "three";
-import { ALLEYS, BACK_Z, CREASE_Z, DRAINS, END_H, END_Z, FAR_CREASE_Z, GATE, HALF_W, HOUSES, PUDDLES, TWO_LINE, WASHING, WINDOWS, WIRES, wireY } from "../sim/layout.js";
+import { ALLEYS, BACK_Z, CREASE_Z, DRAINS, END_H, END_Z, FAR_CREASE_Z, GATE, HALF_W, HOUSES, PUDDLES, TWO_LINE, WASHING, WIDE, WINDOWS, WIRES, wireY } from "../sim/layout.js";
 import { model, picture } from "./models.js";
 import { Builder, HAND, canvas, matte, noise, satin } from "./kit.js";
 
@@ -199,7 +199,8 @@ function groundOf(root, done) {
 			for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(255,252,242,${0.5 + r() * 0.3})`; c.lineWidth = 2.4; c.beginPath(); c.moveTo(px(x0) + (r() - 0.5) * 3, pz(z0) + (r() - 0.5) * 3); c.lineTo(px(x1) + (r() - 0.5) * 3, pz(z1) + (r() - 0.5) * 3); c.stroke(); }
 		};
 		chalk(-1.35, CREASE_Z, 1.35, CREASE_Z); chalk(-1.35, FAR_CREASE_Z, 1.35, FAR_CREASE_Z);
-		chalk(-0.95, 0.1, -0.95, CREASE_Z); chalk(0.95, 0.1, 0.95, CREASE_Z);
+		// The wide lines, exactly where the rule is.
+		for (let q = 0; q < 2; q++) { for (const x of [ WIDE.leg, WIDE.off ]) { chalk(x, 0.35, x, CREASE_Z); } }
 		// The two-run line, right across the lane.
 		for (let q = 0; q < 4; q++) { chalk(-3.5, TWO_LINE, 3.5, TWO_LINE); }
 		c.fillStyle = "#fffaf0"; c.textAlign = "center"; c.textBaseline = "middle"; c.globalAlpha = 0.9; c.font = `bold ${k * 1.5}px ${HAND}`;

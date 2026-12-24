@@ -62,9 +62,9 @@ function play(lesson = false) {
 	app.lesson = lesson;
 	view.director.title = false;
 	setGame(new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: isOpen(data.stars, "bat", data.bat) || params.has("bat") ? params.get("bat") || data.bat : "plank", setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
-		bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "mystery", "didi" ] : undefined }));
+		bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "Pinky", "mystery", "didi" ] : undefined }));
 	app.bot = params.has("auto") ? makeBot({ seed: Number(params.get("auto")) || 5, sigma: 0.035, wrong: 0.05 }) : null;
-	app.state = "play"; press = null; app.hint = null;
+	app.state = "play"; press = null; app.hint = app.row = null;
 	ui.beginHud(app.game); speak(lesson ? "teach" : "start");
 }
 function pause() { if (app.state === "play") { app.state = "pause"; ui.pause(data); } }
@@ -74,8 +74,8 @@ function speak(key, force = true, by = null) {
 	if (!force && quiet > 0) { return; }
 	const l = pickLine(key); if (!l) { return; }
 	const g = app.game, f = by && g.fielders.find(x => x.name === by) || g.live && g.live.chaser && g.live.chaser.role === "fielder" ? g.live.chaser : g.fielders[0];
-	const kind = l.who === "bowler" ? g.bowler.kind : l.who === "fielder" ? f.name : l.who;
-	const name = { bowler: BOWLERS[g.bowler.kind].name, fielder: f.name, aunty: "Aunty", batter: "You", partner: "Bunty", keeper: "Chhotu" }[l.who];
+	const T = g.team, kind = { bowler: g.bowler.kind, fielder: f.name, batter: T.on[0], partner: T.on[1], bench: T.wait[0] || T.out[0] || T.on[1] }[l.who] || l.who;
+	const name = { bowler: BOWLERS[g.bowler.kind].name, fielder: BOWLERS[f.name] ? BOWLERS[f.name].name : f.name, aunty: "Aunty", keeper: "Chhotu" }[l.who] || kind;
 	ui.speak(l, kind, name); quiet = 3.2;
 }
 // ---- replay: the game waits, the camera shows it again, then back to the batting view ----
@@ -85,6 +85,8 @@ function endReplay(cut = true) {
 	app.replaying = false; view.replay.stop(); ui.replay(false); press = null; keys.hit = false; acc = 0;
 	if (cut) { view.director.reset(); }
 }
+// What the argument is about, and the lines for it.
+const ROWS = { runout: "argueRunout", oneBounce: "argueOne", wide: "argueWide", wall: "argueWall", ground: "argueGround" };
 function handle(e) {
 	const g = app.game;
 	view.onEvent(e, g);
@@ -93,6 +95,9 @@ function handle(e) {
 	switch (e.type) {
 		case "runup": app.hint = null; ui.hush(); ui.score(g); ui.rightSide(g); if (g.lesson) { ui.showTip(LESSON.steps[g.lesson.step].text, 9); } else if (e.seen) { speak("habit"); } else if (e.tip && data.hints && (g.endless ? g.balls < 12 : g.chase.id <= 4)) { ui.showTip(e.tip, 2.6); } else if (g.bowled % 3 === 1) { speak("ready", false); } break;
 		case "newBowler": speak(e.kind); break;
+		case "newBatter": ui.score(g); ui.showTip(e.why === "turn" ? `${e.went} had a full turn. <b>${e.came}</b> bats now.` : `<b>${e.came}</b> comes in to bat.`, 2.8); speak(e.why === "turn" ? "turnOver" : "newBatter", false); break;
+		case "argue": app.row = { key: ROWS[e.kind], next: 0.15 }; ui.argue(g); break;
+		case "settled": app.row = null; ui.score(g); ui.settled(e); speak("settle" + e.how[0].toUpperCase() + e.how.slice(1)); break;
 		case "release": app.hint = g.lesson ? (LESSON.steps[g.lesson.step].shot === "run" ? "drive" : LESSON.steps[g.lesson.step].shot) : data.hints && !g.endless && g.chase.glow ? bestShot(g.flight).shot : null; break;
 		case "hit": app.hint = null; ui.showTiming(e.res, e.kph); if (g.lesson && LESSON.steps[g.lesson.step].shot === "run") { ui.showTip("Now HOLD SPACE and run!", 3); } break;
 		case "miss": app.hint = null; ui.showTiming(e.res); if (!g.lesson && Math.random() < 0.4) { speak("appeal", false); } break;
@@ -195,7 +200,7 @@ function tick(rt, now) {
 	}
 	if (app.replaying) { render(now); return; }
 	if (app.game === g) { view.update(g, acc / DT, dt, app.state === "pause" ? 0 : rt); }
-	if (app.state === "play" || app.state === "result") { quiet -= rt; ui.tick(app.game, view, app.state === "pause" ? 0 : rt, heldShot(), app.hint); }
+	if (app.state === "play" || app.state === "result") { if (app.row && g.phase === "argue" && g.t > app.row.next) { app.row.next = g.t + 1.3; speak(app.row.key); } quiet -= rt; ui.tick(app.game, view, app.state === "pause" ? 0 : rt, heldShot(), app.hint); }
 	render(now);
 }
 function render(now) {

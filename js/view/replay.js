@@ -26,7 +26,7 @@ export class Replay {
 		const v = this.v, out = [], one = (o, owner = null) => out.push({ o, owner });
 		this.cast = Object.values(v.people);
 		for (const p of this.cast) { one(p.root); one(p.body, p.root); p.body.children.forEach(c => one(c, p.root)); }
-		for (const o of [ v.ball, v.blob, v.bat ]) { one(o); }
+		for (const o of [ v.ball, v.blob, ...Object.values(v.bats) ]) { one(o); }
 		for (const a of [ v.cow, v.dog ]) { one(a.root); a.root.children.forEach(c => one(c, a.root)); }
 		for (const s of [ v.sA, v.sB ]) { s.root.children.forEach(c => one(c)); }
 		this.list = out; this.data = new Float32Array(out.length * N * MAX); this.moods = new Uint8Array(this.cast.length * MAX); this.times = new Float32Array(MAX);

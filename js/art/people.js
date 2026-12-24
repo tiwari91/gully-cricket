@@ -7,8 +7,8 @@ import { POSES } from "./poses.js";
 export { POSES, clueOver, mirror, stride } from "./poses.js";
 
 export const CAST = {
-	batter: { h: 1.42, skin: "#a9714b", hair: "#1d1512", shirt: "#f4efe2", stripe: "#e2572b", shorts: "#2f4f86", shoe: "#f1efe8", style: "messy" },
-	partner: { h: 1.3, skin: "#8c5a3a", hair: "#17110f", shirt: "#7fb04e", stripe: "#f4efe2", shorts: "#5a4636", shoe: "#3a6ea5", style: "short" },
+	Chiku: { h: 1.42, skin: "#a9714b", hair: "#1d1512", shirt: "#f4efe2", stripe: "#e2572b", shorts: "#2f4f86", shoe: "#f1efe8", style: "messy" },
+	Bunty: { h: 1.3, skin: "#8c5a3a", hair: "#17110f", shirt: "#7fb04e", stripe: "#f4efe2", shorts: "#5a4636", shoe: "#3a6ea5", style: "short" },
 	fast: { h: 1.74, skin: "#9a6442", hair: "#1a1310", shirt: "#d5352f", stripe: "#f7d04a", shorts: "#262b38", shoe: "#f7f3ea", style: "band", trousers: true },
 	spin: { h: 1.68, skin: "#b17a52", hair: "#8f8b86", shirt: "#f6f3ec", stripe: "#f6f3ec", shorts: "#6c5842", shoe: "#33251c", style: "uncle", vest: true, trousers: true },
 	mystery: { h: 1.16, skin: "#b98258", hair: "#221813", shirt: "#8a4fa3", stripe: "#f7d04a", shorts: "#e0a243", shoe: "#d8463c", style: "cap" },

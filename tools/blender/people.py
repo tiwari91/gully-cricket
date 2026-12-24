@@ -17,8 +17,8 @@ def hexc(h): return np.array([ int(h[i:i + 2], 16) / 255 for i in (1, 3, 5) ], F
 
 DEF = dict(kid=True, wide=1.0, belly=0.0, limbs=1.0, top="tee", low="shorts", feet="shoe", sleeve=.085, hem=.43, collar=None, sock="#f3efe6", jaw=1.0, cheek=1.0, nose=1.0, ear=1.0, eye=1.0, brow=1.0, lash=False, lip=1.0, trim=None, glasses=None, moustache=None, chin=1.0)
 CAST = {
-	"batter": dict(stripe=1, skin="#ab7650", hair="#1d1512", shirt="#f6f0e2", trim="#e2572b", shorts="#2f4f86", shoe="#f1efe8", style="messy"),
-	"partner": dict(skin="#9b6644", hair="#17110f", shirt="#7fb04e", trim="#f4efe2", shorts="#5a4636", shoe="#3a6ea5", style="short", low="trouser", wide=.92, limbs=.92, ear=1.25, jaw=.92),
+	"Chiku": dict(was="batter", stripe=1, skin="#ab7650", hair="#1d1512", shirt="#f6f0e2", trim="#e2572b", shorts="#2f4f86", shoe="#f1efe8", style="messy"),
+	"Bunty": dict(was="partner", skin="#9b6644", hair="#17110f", shirt="#7fb04e", trim="#f4efe2", shorts="#5a4636", shoe="#3a6ea5", style="short", low="trouser", wide=.92, limbs=.92, ear=1.25, jaw=.92),
 	"keeper": dict(gloves="#5f8f3f", skin="#a86e48", hair="#1c1411", shirt="#f2c14b", trim="#3f79b5", shorts="#4c6e52", shoe="#efe9dc", style="bowl", wide=1.02, cheek=1.15, glasses="#2b2320"),
 	"Pinky": dict(skin="#b97f57", hair="#1c1310", shirt="#ea5f96", trim="#ffffff", shorts="#3b4a6b", shoe="#ffffff", style="pony", top="kurta", hem=.36, low="trouser", wide=.92, limbs=.9, lash=True, jaw=.9, nose=.85, sleeve=.07),
 	"Sonu": dict(skin="#976240", hair="#15100e", shirt="#3aa0b8", trim="#f7f3ea", shorts="#59452f", shoe="#d8463c", style="curly", wide=.88, limbs=.86, jaw=.9, nose=1.15, sleeve=.1, top="vesttee"),
@@ -62,7 +62,7 @@ def flip(piece): P, N, T = piece; m = v(-1, 1, 1); return P * m, N * m, T[:, ::-
 
 # ---- the figure ----
 def build(name, o, say):
-	kid = o["kid"]; R = rig(kid); J = { k: v(*a) for k, a in R["joints"].items() }; body = Body(); L = o["limbs"]; W = o["wide"]; seed = sum(map(ord, name))
+	kid = o["kid"]; R = rig(kid); J = { k: v(*a) for k, a in R["joints"].items() }; body = Body(); L = o["limbs"]; W = o["wide"]; seed = sum(map(ord, o.get("was", name)))
 	c, s = .766, .643; d = v(c, -s, 0); sh = J["uarmR"]; el = J["farmR"]; wr = J["handR"]; top = R["hipY"] + R["torso"]
 	skin = hexc(o["skin"]); shirt, low, shoe, trim = (hexc(o[k]) for k in ("shirt", "shorts", "shoe", "trim")); k = (top - .43) / .322
 	Y = lambda y: .43 + (y - .43) * k      # kid numbers stretched to the adult torso

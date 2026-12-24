@@ -15,6 +15,9 @@ export const HOUSE_RULES = {
 
 // The card that everybody can read.
 export const RULE_CARD = [
+	[ "Turns", "Everybody bats. The board shows how many balls are left in your turn. Then the next one walks in." ],
+	[ "One run or three", "The two of you change ends, so your friend bats the next ball." ],
+	[ "Wide", "Outside the chalk lines beside the wicket, or far over your head, and nobody touches it: one run, and the ball does not count. A swing and a miss changes nothing." ],
 	[ "End wall", "4 along the ground, 6 on the full." ],
 	[ "The chalk 2 line", "Roll the ball past the line behind the bowler: two runs, even if you stand still." ],
 	[ "Gate or side lane", "4. The number is painted there, nobody can argue." ],
@@ -25,6 +28,7 @@ export const RULE_CARD = [
 	[ "Drain", "Keep running while they look. Three runs is the limit." ],
 	[ "Overhead wire", "Ball does not count. Bowl it again." ],
 	[ "Behind the wicket", "No runs. There is only a wall and homework there." ],
+	[ "A close call", "Both sides may shout about it. An oath, a toss or an elder settles it. Sometimes the ball is bowled again." ],
 	[ "Leg before", "No such thing. Nobody would ever agree." ]
 ];
 

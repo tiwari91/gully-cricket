@@ -90,6 +90,29 @@ export const POSES = {
 	ouch: () => ({ curl: 0.45, hip: [ 0, 0.47, 0 ], lean: 0.12, nod: 0.15, handR: [ 0.085, 0.98, 0 ], handL: [ -0.085, 0.98, 0 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0 ], elbow: [ 1, 0.4, -0.3 ] }),
 	scold: t => ({ curlR: 0.08, hip: [ 0, 0.478, 0 ], lean: 0.2, nod: 0.2, handR: [ 0.12 + s(t * 9) * 0.03, 0.95 + s(t * 9) * 0.03, -0.2 ], handL: [ -0.14, 0.5, -0.05 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0 ], elbow: [ 1, -0.2, 0.2 ] }),
 	lean: t => ({ hip: [ 0, 0.47, 0.04 ], lean: 0.28, nod: 0.1, look: s(t * 0.6) * 0.4, handR: [ 0.12, 0.6, -0.2 ], handL: [ -0.12, 0.6, -0.2 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0.06 ] }),
+	// ---- waiting, watching, arguing ----
+	// h: how high the bench is, as a part of body height.
+	sit: (t, h = 0.36) => ({ hip: [ 0, h + 0.05, 0.02 ], lean: 0.12 + s(t * 1.3) * 0.02, look: s(t * 0.53) * 0.5, nod: 0.05, handR: [ 0.1, h + 0.1, -0.2 ], handL: [ -0.1, h + 0.1, -0.2 ], footR: [ 0.07, 0.01, -0.27 ], footL: [ -0.07, 0.01, -0.25 ], knees: 0.15, elbow: [ 0.6, -0.5, 0.5 ] }),
+	// Hands on knees, looking up the lane.
+	knees: t => ({ hip: [ 0, 0.42, 0.06 ], lean: 0.75 + s(t * 1.7) * 0.02, nod: 0.3, look: s(t * 0.6) * 0.2, handR: [ 0.115, 0.29, -0.13 ], handL: [ -0.115, 0.29, -0.13 ], footR: [ 0.13, 0, 0 ], footL: [ -0.13, 0, -0.02 ], knees: 0.4, elbow: [ 1, 0.1, 0.3 ] }),
+	clap: (t, slow = 1) => { const k = Math.abs(s(t * 7.5 * slow)) ** 0.6; return { palm: [ -1, 0.1, 0 ], curl: 0.08, hip: [ 0, 0.476, 0 ], lean: 0.04, nod: -0.05, look: s(t * 0.9) * 0.2, handR: [ 0.022 + k * 0.09, 0.72, -0.22 ], handL: [ -0.022 - k * 0.09, 0.72 - k * 0.02, -0.22 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0.02 ], elbow: [ 0.8, -0.6, 0.2 ] }; },
+	overhead: t => { const k = Math.abs(s(t * 6)) ** 0.6; return { palm: [ -1, 0, 0 ], curl: 0.08, hip: [ 0, 0.476, 0 ], lean: -0.04, nod: -0.1, handR: [ 0.03 + k * 0.12, 1.12 - k * 0.05, -0.1 ], handL: [ -0.03 - k * 0.12, 1.12 - k * 0.05, -0.1 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0.03 ], elbow: [ 1, 0.1, 0.1 ] }; },
+	// Both arms straight out: a wide.
+	wide: t => ({ palm: [ 0, -1, 0 ], curl: 0.05, hip: [ 0, 0.478, 0 ], lean: 0, nod: -0.05, look: 0, handR: [ 0.42, 0.755 + s(t * 3) * 0.004, -0.02 ], handL: [ -0.42, 0.755 - s(t * 3) * 0.004, -0.02 ], footR: [ 0.09, 0, 0 ], footL: [ -0.09, 0, 0 ], elbow: [ 0, -1, 0.2 ] }),
+	stretch: t => ({ hip: [ 0, 0.47, 0 ], side: s(t * 1.4) * 0.3, lean: 0, handR: [ 0.05 + s(t * 1.4) * 0.1, 1.14, 0 ], handL: [ -0.05 + s(t * 1.4) * 0.1, 1.14, 0 ], curl: 0.8, footR: [ 0.12, 0, 0 ], footL: [ -0.12, 0, 0 ], elbow: [ 1, 0.2, 0.2 ] }),
+	// Rubs the hands together and shifts from foot to foot.
+	rub: t => ({ palm: [ -1, 0, 0 ], curl: 0.1, hip: [ s(t * 2.2) * 0.02, 0.468, 0 ], lean: 0.12, nod: 0.1, handR: [ 0.02, 0.6 + s(t * 11) * 0.02, -0.18 ], handL: [ -0.02, 0.6 - s(t * 11) * 0.02, -0.18 ], footR: [ 0.09, 0, 0 ], footL: [ -0.09, 0, 0 ], elbow: [ 0.8, -0.5, 0.3 ] }),
+	folded: t => ({ hip: [ 0.012, 0.477, 0 ], lean: -0.02, look: s(t * 0.7) * 0.3, handR: [ -0.06, 0.66, -0.13 ], handL: [ 0.06, 0.63, -0.14 ], curl: 0.6, footR: [ 0.09, 0, 0 ], footL: [ -0.08, 0, -0.03 ], elbow: [ 1, -0.6, 0.1 ] }),
+	// Tells a story with one hand.
+	chat: t => ({ curlR: 0.15, palm: [ 0, 1, 0 ], hip: [ 0, 0.477, 0 ], lean: 0.06 + s(t * 2.1) * 0.03, nod: s(t * 5) * 0.07, tilt: s(t * 1.7) * 0.1, handR: [ 0.16 + s(t * 3.1) * 0.04, 0.68 + s(t * 4.3) * 0.05, -0.2 ], handL: [ -0.135, 0.5, -0.02 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0.02 ], elbow: [ 0.8, -0.6, 0.3 ] }),
+	// Chest out, open hands pushing the air. Nobody is hit.
+	push: t => { const k = Math.max(0, s(t * 4.2)); return { palm: [ 0, 0, -1 ], curl: 0.1, hip: [ 0, 0.47, -0.02 - k * 0.03 ], lean: 0.02 + k * 0.16, nod: -0.1, handR: [ 0.1, 0.72, -0.16 - k * 0.14 ], handL: [ -0.1, 0.72, -0.16 - k * 0.14 ], footR: [ 0.09, 0, 0.09 ], footL: [ -0.09, 0, -0.1 ], elbow: [ 0.9, -0.5, 0.2 ] }; },
+	// Hand on the heart: on my mother's life.
+	oath: t => ({ curlR: 0.1, curlL: 0.1, palm: [ -0.3, 0, 1 ], hip: [ 0, 0.478, 0 ], lean: -0.03, nod: -0.12 + s(t * 4) * 0.06, handR: [ -0.03, 0.72, -0.12 ], handL: [ -0.17, 1.0, -0.12 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0 ], elbow: [ 0.9, -0.6, 0.1 ] }),
+	// Flicks a coin and looks up after it.
+	toss: t => { const u = (t % 1.6) / 1.6; return { curlR: 0.7, hip: [ 0, 0.476, 0 ], lean: 0, nod: u < 0.6 ? -0.45 : 0.3, handR: [ 0.08, 0.68 + Math.max(0, 0.12 - u) * 1.2, -0.25 ], handL: [ -0.14, 0.45, -0.04 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0 ], elbow: [ 0.7, -0.7, 0.3 ] }; },
+	// Straps on a pad that is really a folded newspaper.
+	padUp: t => ({ hip: [ 0, 0.36, 0.09 ], lean: 0.95, nod: 0.25, handR: [ 0.12, 0.2 + s(t * 6) * 0.02, -0.2 ], handL: [ 0.02, 0.17 - s(t * 6) * 0.02, -0.21 ], footR: [ 0.08, 0, -0.14 ], footL: [ -0.09, 0, 0.08 ], knees: 0.3, elbow: [ 0.9, 0, 0.3 ] }),
 	ride: () => ({ curl: 0.95, palm: [ 0, -1, 0 ], hip: [ 0, 0.47, 0.06 ], lean: 0.1, handR: [ 0.17, 0.62, -0.26 ], handL: [ -0.17, 0.62, -0.26 ], footR: [ 0.08, 0.15, -0.22 ], footL: [ -0.08, 0.15, -0.22 ], knees: 0.3 })
 };
 // The clue in a bowler's run-up, laid over the running pose.

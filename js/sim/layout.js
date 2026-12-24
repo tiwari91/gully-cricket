@@ -69,6 +69,11 @@ export const WIRES = [
 // Washing on a line: it kills the pace of the ball.
 export const WASHING = { z: -22.8, x0: -3.4, x1: 0.9, y0: 3.75, y1: 4.55, rope: 4.65 };
 
+// The wide lines beside the wicket. A ball that nobody touches is wide when its middle goes past the stumps
+// outside one of them, or higher than `high`. The same numbers draw the chalk.
+export const WIDE = { leg: -0.85, off: 1, high: 2 };
+export const isWide = p => p.x > WIDE.off || p.x < WIDE.leg || p.y > WIDE.high;
+
 // The chalk line across the lane. A ball that crosses it along the ground is worth two, run or not.
 export const TWO_LINE = -19;
 
