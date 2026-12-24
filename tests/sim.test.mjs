@@ -4,10 +4,12 @@ import { DT, Game } from "../js/sim/game.js";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { GOOD, MISS, PERFECT, POOR, SHOTS, SWING, bestShot, fitFor, resolveShot } from "../js/sim/batting.js";
 import { BOWLERS, buildFlight, chooseBall } from "../js/sim/bowling.js";
-import { ALLEYS, BALL_R, DRAINS, GATE, HALF_W, HOUSES, PUDDLES, TWO_LINE, WINDOWS } from "../js/sim/layout.js";
+import { gzipSync } from "node:zlib";
+import { ALLEYS, BALL_R, DRAINS, GATE, HALF_W, HOUSES, PUDDLES, TWO_LINE, WIDE, WINDOWS, isWide } from "../js/sim/layout.js";
 import { SUB, newBall } from "../js/sim/physics.js";
 import { CHASES, LESSON } from "../js/sim/chases.js";
 import { BATS, UNLOCKS, isOpen } from "../js/sim/settings.js";
+import { Batting, TEAM } from "../js/sim/team.js";
 import { TODAY, rulesFor } from "../js/sim/rules.js";
 import { makeBot } from "../js/sim/bot.js";
 import { mover, moveBody, runIn, wrap, yawTo } from "../js/view/mover.js";
@@ -291,7 +293,7 @@ test("the same shot again and again stops working, and a repeated shot gets a di
 });
 test("swings: at the ball the hands are between waist and shoulder and the blade is where the ball is", () => {
 	const r = makeRng(3), H = 1.42, long = 0.47;
-	for (const kind of [ "fast", "spin", "mystery", "didi" ]) {
+	for (const kind of [ "fast", "spin", "mystery", "Pinky", "didi" ]) {
 		for (let i = 0; i < 150; i++) {
 			const f = buildFlight(chooseBall(r, kind, CHASES[4]));
 			for (const s of Object.keys(SHOTS)) {
@@ -319,11 +321,13 @@ test("feet: a planted foot does not slide, in the run-up, the bowling action and
 		assert.ok(held > 30, `${style}: feet are hardly ever down (${held})`); assert.ok(worst < 0.1, `${style}: planted foot moves at ${worst.toFixed(2)} m/s`);
 	}
 });
-test("models: every file the game asks for is there, and all of them together stay near 8 MB", () => {
+test("models: every file the game asks for is there, and all of them together stay small", () => {
 	const root = new URL("../models/", import.meta.url), has = [ ...readdirSync(root), ...readdirSync(new URL("tex/", root)) ];
-	for (const n of [ "batter", "partner", "keeper", "Pinky", "Sonu", "Munni", "Tinku", "Montu", "fast", "spin", "mystery", "didi", "aunty", "rider", "lane", "things" ]) { assert.ok(has.includes(n + ".glb"), n); }
+	for (const n of [ "Chiku", "Bunty", "Rani", "Golu", "Appu", "keeper", "Pinky", "Sonu", "Munni", "Tinku", "Montu", "fast", "spin", "mystery", "didi", "aunty", "rider", "lane", "things" ]) { assert.ok(has.includes(n + ".glb"), n); }
 	for (const h of HOUSES) { assert.ok(has.includes(h.id + ".webp"), h.id); assert.ok(has.includes(`side-${h.colour}.webp`), h.colour); } for (const n of [ "end", "back", "ground" ]) { assert.ok(has.includes(n + ".webp"), n); }
-	const size = [ root, new URL("tex/", root) ].flatMap(d => readdirSync(d).filter(f => f.includes(".")).map(f => statSync(new URL(f, d)).size)).reduce((a, b) => a + b, 0) / 1e6; assert.ok(size < 8.1, `${size} MB`);
+	// GitHub Pages sends the models packed (gzip); pictures are packed already. The limit is on what a player downloads.
+	const files = [ root, new URL("tex/", root) ].flatMap(d => readdirSync(d).filter(f => f.includes(".")).map(f => readFileSync(new URL(f, d)))), size = l => l.reduce((a, b) => a + b.length, 0) / 1e6;
+	const disk = size(files), sent = size(files.map(f => gzipSync(f))); assert.ok(sent < 6 && disk < 9.2, `${sent.toFixed(2)} MB sent, ${disk.toFixed(2)} MB on disk`);
 });
 test("lines: every moment has at least three, and none comes back before all were used", () => {
 	for (const [ k, l ] of Object.entries(LINES)) { assert.ok(l.length >= 3, k); for (let r = 0; r < 4; r++) { let last = null; const set = new Set(); for (let i = 0; i < l.length; i++) { const t = pickLine(k).text; assert.notEqual(t, last, k); last = t; set.add(t); } assert.equal(set.size, new Set(l.map(x => x[1])).size, k); } }
@@ -340,6 +344,62 @@ test("bodies: somebody sent the other way stops, turns and then runs, and never 
 	}
 	const [ z0, v0 ] = runIn(0, 1.5, -21, -13.7, 6), [ z1, v1 ] = runIn(1, 1.5, -21, -13.7, 6); assert.deepEqual([ z0, v0, z1 ], [ -21, 0, -13.7 ]); assert.ok(Math.abs(v1 - 6) < 1e-9);
 	let last = -21; for (let u = 0; u <= 1; u += 0.05) { const z = runIn(u, 1.5, -21, -13.7, 6)[0]; assert.ok(z >= last - 1e-9, "the run-up never goes backwards"); last = z; }
+});
+// A ball that goes past the stumps at exactly x and y.
+function past(x, y, { shot = null, late = 0.4, setup = null, chase = 5 } = {}) {
+	const g = new Game({ seed: 3, chase }); if (setup) { setup(g); } until(g, a => a.phase === "flight");
+	const n = 130, pts = Array.from({ length: n + 40 }, (_, i) => [ x, y, -13.6 + i * 13.6 / n ]); g.flight = { plan: { ...g.plan, speed: 13.6 / (n * SUB) }, pts, bounce: { x, z: -5, t: 80 * SUB } };
+	const at = fitFor(g.flight, shot || "drive").at.t - SWING + late; let sent = false;
+	done(g, a => { const go = shot && !sent && a.phase === "flight" && a.t >= at; sent ||= go; return { shot: go ? shot : null }; }); return g;
+}
+test("wide: just inside and just outside the chalk, on both sides and over the head", () => {
+	for (const [ x, y, wide ] of [ [ WIDE.off - 0.01, 0.6, false ], [ WIDE.off + 0.01, 0.6, true ], [ WIDE.leg + 0.01, 0.6, false ], [ WIDE.leg - 0.01, 0.6, true ], [ 0.3, WIDE.high - 0.01, false ], [ 0.3, WIDE.high + 0.01, true ] ]) {
+		const g = past(x, y); assert.equal(!!g.last.wide, wide, `${x}, ${y}`); assert.equal(isWide({ x, y }), wide); assert.equal(g.runs, wide ? 1 : 0); assert.equal(g.balls, wide ? 0 : 1); assert.equal(g.team.faced.Chiku, wide ? 0 : 1);
+	}
+	const lane = readFileSync(new URL("../js/art/lane.js", import.meta.url), "utf8"); assert.ok(lane.includes("[ WIDE.leg, WIDE.off ]"), "the chalk uses the numbers of the rule");
+});
+test("wide: a swing and a miss changes nothing, but bat on ball does", () => {
+	for (const shot of [ "drive", "pull", "cut" ]) { const g = past(WIDE.off + 0.1, 0.7, { shot, late: 0.2 }); assert.ok(g.last.wide && g.swing.res.miss, shot); assert.equal(g.runs, 1); }
+	const inside = past(WIDE.off - 0.1, 0.7, { shot: "cut", late: 0.2 }); assert.ok(!inside.last.wide); assert.equal(inside.balls, 1);
+	const g = past(WIDE.off + 0.1, 0.7, { shot: "cut", late: 0 }); assert.ok(!g.last.wide); assert.equal(g.balls, 1); assert.ok(seen(g, "hit"));
+});
+test("wide: on the last ball it is bowled again, and it can win the chase", () => {
+	const last = past(WIDE.off + 0.2, 0.6, { setup: g => { g.balls = g.chase.balls - 1; g.runs = 3; } }); assert.equal(last.result, null); assert.equal(last.ballsLeft, 1); assert.equal(last.runs, 4);
+	const won = past(WIDE.off + 0.2, 0.6, { setup: g => { g.balls = g.chase.balls - 1; g.runs = g.chase.target - 1; } }); assert.equal(won.result, "won");
+});
+test("wide: nobody lives from wides by swinging at everything", () => {
+	for (const k of Object.keys(BOWLERS)) { const r = makeRng(8); let n = 0; for (let i = 0; i < 800; i++) { const f = buildFlight(chooseBall(r, k, CHASES[4])), z = f.pts.findIndex(p => p[2] >= 0), p = f.pts[z]; n += isWide({ x: p[0], y: p[1] }); } assert.ok(n / 800 < 0.1, `${k}: ${n / 8}% wide`); }
+});
+test("the whole team bats: turns, wickets, and a change of ends after odd runs", () => {
+	const all = Object.keys(TEAM), t = new Batting(2); assert.deepEqual([ t.striker, t.on[1], t.next ], [ "Chiku", "Bunty", "Rani" ]);
+	t.count(1, true); assert.equal(t.after({ out: false, crossed: true }), null); assert.equal(t.striker, "Bunty");
+	t.count(0, true); t.count(0, true); assert.deepEqual(t.after({ out: false, crossed: false }), { came: "Rani", went: "Bunty", why: "turn" }); assert.deepEqual(t.wait, [ "Golu", "Appu", "Bunty" ]);
+	t.count(0, true); assert.deepEqual(t.after({ out: true, crossed: false }), { came: "Golu", went: "Rani", why: "out" }); assert.deepEqual(t.out, [ "Rani" ]); assert.equal(new Set([ ...t.on, ...t.wait, ...t.out ]).size, 5);
+	let everybody = 0, n = 0; for (const c of CHASES) { for (let i = 0; i < 12; i++) { const g = new Game({ seed: 60 + i * 7, chase: c.id }), b = makeBot({ seed: i }); while (g.phase !== "over") { g.step(b(g)); } assert.equal(all.reduce((s, k) => s + g.team.runs[k], 0), g.runs); if (g.balls >= c.balls - 2) { n++; everybody += g.team.batted.size >= 4; } } }
+	assert.ok(everybody / n > 0.95, `${everybody} of ${n} long chases had four or five batters`);
+});
+test("the other side takes turns with the ball, and nobody is in two places", () => {
+	for (const c of CHASES) { const g = new Game({ seed: 5, chase: c.id }), b = makeBot({ seed: 2, sigma: 0.02 }), used = new Set(); while (g.phase !== "over") { g.step(b(g)); used.add(g.bowler.kind); const names = [ g.bowler.kind, ...g.fielders.map(f => f.name) ]; assert.equal(new Set(names).size, names.length, names.join()); } if (c.bowlers.length > 1 && g.balls > c.balls * 0.7) { assert.ok(used.size > 1, `chase ${c.id}`); } }
+});
+test("arguments: only close calls, not often, short, a key ends them, and the call is clear", () => {
+	const kinds = {}, hows = {}; let balls = 0, rows = 0;
+	for (let i = 0; i < 260; i++) {
+		const g = new Game({ seed: 900 + i, chase: 1 + i % 8 }), b = makeBot({ seed: i }); let from = -99, t0 = 0, called = null;
+		while (g.phase !== "over") {
+			const was = g.phase, skip = i % 2 === 1; g.step(g.phase === "argue" ? { shot: skip && g.t > 0.5 ? "drive" : null } : b(g));
+			if (g.phase === "argue" && was !== "argue") {
+				rows++; assert.ok(g.last.out || g.last.wide); assert.ok(g.events.some(e => e.type === "result"), "the call comes first"); assert.ok(g.bowled - from >= 5); from = g.bowled; t0 = g.time; const D = g.dispute; kinds[D.kind] = (kinds[D.kind] || 0) + 1; hows[D.how] = (hows[D.how] || 0) + 1;
+				called = { w: g.wickets, balls: g.balls, runs: g.runs, by: g.team.striker, stands: D.stands, wide: g.last.wide, r: g.last.runs };
+			}
+			if (was === "argue" && g.phase !== "argue") {
+				assert.ok(g.time - t0 < (skip ? 2.2 : 5.9), `${g.time - t0} s`);
+				if (called.stands) { assert.deepEqual([ g.wickets, g.balls, g.runs ], [ called.w, called.balls, called.runs ]); } else { assert.deepEqual([ g.wickets, g.balls, g.runs, g.team.striker ], [ called.w - 1, called.balls - 1, called.runs - called.r, called.by ]); }
+				if (called.wide) { assert.ok(called.stands, "a wide stays a wide"); }
+			}
+		}
+		balls += g.bowled;
+	}
+	assert.ok(rows / balls > 0.015 && rows / balls < 0.08, `${rows} in ${balls} balls`); for (const k of [ "runout", "oneBounce", "wide" ]) { assert.ok(kinds[k], k); } for (const k of [ "oath", "toss", "elder", "again" ]) { assert.ok(hows[k], k); }
 });
 test("endless keeps a best score for each lane, and old saves still load", () => {
 	const d = fresh(); assert.ok(record(d, { chase: 0, runs: 20, balls: 15, setting: "day" })); assert.ok(record(d, { chase: 0, runs: 9, balls: 8, setting: "rain" })); assert.ok(!record(d, { chase: 0, runs: 8, balls: 8, setting: "rain" }));

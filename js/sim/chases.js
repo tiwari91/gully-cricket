@@ -2,12 +2,12 @@
 // skill = hands and speed of the fielders, pace = bowling speed, wild = how badly they miss their spot.
 export const CHASES = [
 	{ id: 1, setting: "day", title: "My bat, so I bat first", intro: "Warm-up before homework.", target: 13, balls: 8, wickets: 3, bowlers: [ "spin" ], fielders: 3, fields: [ "ring", "off" ], skill: 0.78, pace: 0.96, wild: 1, today: "none", stumps: "bricks", glow: true, noBalls: [ "quick" ] },
-	{ id: 2, setting: "day", title: "Raju has new shoes", intro: "He says they make him faster.", target: 15, balls: 10, wickets: 3, bowlers: [ "fast" ], fielders: 3, fields: [ "ring", "leg" ], skill: 0.82, pace: 0.94, wild: 1, today: "scooter", stumps: "bricks", glow: true },
-	{ id: 3, setting: "day", title: "Loser buys the kulfi", intro: "You have four rupees. Do not lose.", target: 23, balls: 12, wickets: 3, bowlers: [ "spin", "mystery" ], fielders: 4, fields: [ "ring", "deep" ], skill: 0.86, pace: 0.98, wild: 1, today: "drainTwo", stumps: "chair", glow: true },
-	{ id: 4, setting: "evening", title: "Five more minutes, Ma!", intro: "Dinner is ready. The match is not.", target: 20, balls: 12, wickets: 3, bowlers: [ "fast", "mystery" ], fielders: 4, fields: [ "ring", "off", "deep" ], skill: 0.9, pace: 1, wild: 0.95, today: "oneBounceOff", stumps: "bricks" },
-	{ id: 5, setting: "day", title: "The next lane is watching", intro: "Collars up, everybody.", target: 27, balls: 14, wickets: 3, bowlers: [ "spin", "fast" ], fielders: 4, fields: [ "ring", "leg", "deep" ], skill: 0.94, pace: 1.02, wild: 0.9, today: "gateSix", stumps: "chair" },
+	{ id: 2, setting: "day", title: "Raju has new shoes", intro: "He says they make him faster.", target: 17, balls: 10, wickets: 3, bowlers: [ "fast" ], fielders: 3, fields: [ "ring", "leg" ], skill: 0.82, pace: 0.94, wild: 1, today: "scooter", stumps: "bricks", glow: true },
+	{ id: 3, setting: "day", title: "Loser buys the kulfi", intro: "You have four rupees. Do not lose.", target: 22, balls: 12, wickets: 3, bowlers: [ "spin", "mystery" ], fielders: 4, fields: [ "ring", "deep" ], skill: 0.86, pace: 0.98, wild: 1, today: "drainTwo", stumps: "chair", glow: true },
+	{ id: 4, setting: "evening", title: "Five more minutes, Ma!", intro: "Dinner is ready. The match is not.", target: 21, balls: 12, wickets: 3, bowlers: [ "fast", "mystery" ], fielders: 4, fields: [ "ring", "off", "deep" ], skill: 0.9, pace: 1, wild: 0.95, today: "oneBounceOff", stumps: "bricks" },
+	{ id: 5, setting: "day", title: "The next lane is watching", intro: "Collars up, everybody.", target: 29, balls: 14, wickets: 3, bowlers: [ "spin", "Pinky", "fast" ], fielders: 4, fields: [ "ring", "leg", "deep" ], skill: 0.94, pace: 1.02, wild: 0.9, today: "gateSix", stumps: "chair" },
 	{ id: 6, setting: "rain", title: "Only one ball left in the house", intro: "Lose it and the tournament is over.", target: 22, balls: 14, wickets: 3, bowlers: [ "mystery", "fast" ], fielders: 5, fields: [ "ring", "off", "deep" ], skill: 0.98, pace: 1.03, wild: 0.9, today: "wallCatch", stumps: "bricks" },
-	{ id: 7, setting: "evening", title: "Light is going", intro: "If you cannot see it, swing earlier.", target: 30, balls: 16, wickets: 3, bowlers: [ "fast", "spin", "mystery" ], fielders: 5, fields: [ "ring", "leg", "deep" ], skill: 1.02, pace: 1.05, wild: 0.85, today: "washing", stumps: "chair" },
+	{ id: 7, setting: "evening", title: "Light is going", intro: "If you cannot see it, swing earlier.", target: 30, balls: 16, wickets: 3, bowlers: [ "fast", "Pinky", "spin", "mystery" ], fielders: 5, fields: [ "ring", "leg", "deep" ], skill: 1.02, pace: 1.05, wild: 0.85, today: "washing", stumps: "chair" },
 	{ id: 8, setting: "evening", title: "The grudge final", intro: "Everyone remembers last summer.", target: 35, balls: 16, wickets: 3, bowlers: [ "fast", "mystery", "spin" ], fielders: 5, fields: [ "ring", "off", "leg", "deep" ], skill: 1.06, pace: 1.08, wild: 0.8, today: "lastDouble", stumps: "chair" }
 ];
 
@@ -26,7 +26,7 @@ export const LESSON = {
 };
 
 // Endless: three wickets, no target. It gets harder every six balls.
-export function endlessAt(balls, bowlers = [ "spin", "fast", "mystery" ]) {
+export function endlessAt(balls, bowlers = [ "spin", "fast", "Pinky", "mystery" ]) {
 	const over = Math.floor(balls / 6), k = Math.min(1, over / 7);
 	return { id: 0, title: "Endless", intro: "Bat until the street lights come on.", target: null, balls: Infinity, wickets: 3,
 		bowlers: [ bowlers[over % bowlers.length] ], fielders: over < 1 ? 3 : over < 4 ? 4 : 5, fields: over < 2 ? [ "ring", "off" ] : [ "ring", "off", "leg", "deep" ],

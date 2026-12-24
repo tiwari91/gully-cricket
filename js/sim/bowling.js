@@ -15,7 +15,7 @@ export const BOWLERS = {
 			short: { w: 3, speed: 16.8, line: 0.12, len: 7.8, swing: 0, turn: 0, e: 0.68, clue: "long", tip: "Extra long run-up: short ball, up near your chest. Pull or cut." },
 			yorker: { w: 2, speed: 17, line: 0.03, len: 2.2, swing: 0.4, turn: 0, e: 0.5, clue: "shoes", tip: "He is staring at your shoes: full and fast. Drive it." },
 			slower: { w: 2, speed: 12, line: 0.02, len: 4.6, swing: 0, turn: 0, e: 0.62, clue: "jog", tip: "Lazy run-up: slower ball. Wait for it, then loft." },
-			wideOff: { w: 2, speed: 16, line: 0.55, len: 6.6, swing: 1.2, turn: 0.2, e: 0.68 },
+			wideOff: { w: 2, speed: 16, line: 0.31, len: 6.6, swing: 0.5, turn: 0.1, e: 0.68 },
 			legs: { w: 2, speed: 15.6, line: -0.42, len: 4.4, swing: -0.4, turn: 0, e: 0.56, clue: "pads", tip: "He points at your legs: it comes on the left side. Flick." }
 		}
 	},
@@ -37,6 +37,17 @@ export const BOWLERS = {
 			grubber: { w: 2, speed: 13.4, line: 0.04, len: 9, swing: 0, turn: 0, e: 0.14, clue: "low", tip: "He ducked: it will roll along the ground. Drive, do not be fancy." },
 			zigzag: { w: 3, speed: 11.4, line: -0.6, len: 5.6, swing: 2.4, turn: 1.6, e: 0.64, clue: "wiggle", tip: "He wiggled: big swing, then big turn to the off. Cut." },
 			bounceBall: { w: 3, speed: 11.2, line: -0.05, len: 6.2, swing: 0, turn: -0.2, e: 0.84, clue: "hop", tip: "He hopped: it will jump at you. Pull." }
+		}
+	},
+	// The best arm among the children: medium pace, very straight.
+	Pinky: {
+		name: "Pinky", role: "Medium pace. Keeps a list of everyone she got out.", runup: 1.5, from: -19.5, height: 1.66, style: "fast", x: -0.15, err: 0.75,
+		balls: {
+			stock: { w: 5, speed: 13.4, line: 0.12, len: 5.4, swing: 0.7, turn: 0, e: 0.66 },
+			slower: { w: 2, speed: 9.8, line: 0.02, len: 4.2, swing: 0, turn: 0, e: 0.62, clue: "jog", tip: "Pinky jogs in: slower ball. Wait, then loft." },
+			short: { w: 2, speed: 13.6, line: 0.05, len: 7.2, swing: 0, turn: 0, e: 0.74, clue: "long", tip: "Longer run-up from Pinky: short ball. Pull." },
+			legs: { w: 2, speed: 12.8, line: -0.42, len: 4.2, swing: -0.3, turn: 0, e: 0.58, clue: "pads", tip: "She points at your legs. Flick it." },
+			away: { w: 2, speed: 13, line: 0.44, len: 5.8, swing: 0.3, turn: 0.15, e: 0.68, clue: "sleeve", tip: "She rubs the ball on her sleeve: it goes away from you. Cut." }
 		}
 	},
 	// Opened with stars. Joins Endless.

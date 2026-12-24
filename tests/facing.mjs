@@ -7,13 +7,14 @@ const res = await withPage((page, errors) => page.evaluate(async () => {
 	G.app.manual = true; document.getElementById("loading")?.remove(); G.sc.renderer.render = () => {}; G.openCard(5); G.play();
 	const dt = 1 / 60, people = G.view.people, out = {}, worst = [], seen = { styles: {}, phases: {}, balls: 0, newBowlers: 0, replays: 0 }, wrap = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
 	const onEvent = G.view.onEvent.bind(G.view); G.view.onEvent = (e, g) => { if (e.type === "newBowler") { seen.newBowlers++; } if (e.type === "release") { seen.balls++; seen.styles[g.plan.style] = (seen.styles[g.plan.style] || 0) + 1; } onEvent(e, g); };
-	for (const [ seed, bowlers ] of [ [ 3, [ "fast" ] ], [ 4, [ "spin" ] ], [ 5, [ "mystery" ] ], [ 6, [ "didi" ] ], [ 7, [ "spin", "fast", "mystery", "didi" ] ], [ 8, [ "didi", "mystery", "fast", "spin" ] ], [ 9, [ "fast", "didi" ] ], [ 10, [ "mystery", "spin", "didi", "fast" ] ], [ 11, [ "fast", "mystery" ] ], [ 12, [ "didi", "spin" ] ] ]) {
-		const g = new Game({ seed, chase: 5, endless: seed > 6, bowlers }); g.bowler.kind = bowlers[0]; G.app.game = g; G.app.state = "play"; G.view.reset(g); G.app.bot = makeBot({ seed, sigma: 0.04, nerve: 0.8 });
+	for (const [ seed, bowlers ] of [ [ 3, [ "fast" ] ], [ 4, [ "spin" ] ], [ 5, [ "mystery" ] ], [ 6, [ "didi" ] ], [ 7, [ "spin", "fast", "mystery", "didi" ] ], [ 8, [ "didi", "mystery", "fast", "spin" ] ], [ 9, [ "fast", "didi" ] ], [ 10, [ "mystery", "spin", "didi", "fast" ] ], [ 11, [ "fast", "mystery" ] ], [ 12, [ "didi", "spin" ] ], [ 13, null ] ]) {
+		const g = new Game({ seed, chase: seed > 12 ? 7 : 5, endless: seed < 13, bowlers }); G.app.game = g; G.app.state = "play"; G.view.reset(g); G.app.bot = makeBot({ seed, sigma: 0.04, nerve: 0.8 });
 		const last = {};
 		for (let i = 0; i < 60 * 75 && G.app.state === "play"; i++) {
 			const again = G.app.replaying; G.advance(dt); if (G.app.replaying && !again) { seen.replays++; } if (G.app.replaying !== again) { for (const k of Object.keys(last)) { delete last[k]; } continue; }
 			const phase = G.app.replaying ? "replay" : g.phase; seen.phases[phase] = (seen.phases[phase] || 0) + 1;
 			if (G.app.replaying) { continue; }       // the replay shows recorded pictures, which are measured when they are made
+			for (const k of g.team.on) { if (phase !== "over" && !people[k].root.visible && G.view.director.cam.position.z > 3) { throw new Error(`${k} is batting and cannot be seen (${phase})`); } }
 			for (const [ k, q ] of Object.entries(people)) {
 				const o = q.root.position, yaw = q.root.rotation.y, w = last[k], on = q.root.visible && k !== "rider" && k !== "aunty";
 				const one = g.everyone.find(f => (f.role === "bowler" ? g.bowler.kind : f.role === "keeper" ? "keeper" : f.name) === k);
@@ -21,13 +22,13 @@ const res = await withPage((page, errors) => page.evaluate(async () => {
 				if (q.last && !Object.values(q.last).flat().every(v => typeof v !== "number" || Number.isFinite(v))) { throw new Error(`${k} has a broken pose: ${JSON.stringify(q.last)}`); }
 				const hist = w ? w.hist : []; hist.push([ o.x, o.z, yaw ]); if (hist.length > 5) { hist.shift(); } last[k] = { hist, bad: w ? w.bad : 0 };
 				// At the crease the batter stands side-on and shuffles, and a dive goes sideways.
-				if (hist.length < 5 || (one && one.dive) || (k === "batter" && !g.run.dir)) { last[k].bad = 0; continue; }
-				const [ x, z ] = hist[0], vx = (o.x - x) / (4 * dt), vz = (o.z - z) / (4 * dt), sp = Math.hypot(vx, vz), role = one ? one.role : k, t = out[role] ||= { frames: 0, over60: 0, back: 0, longest: 0, jumps: 0, turn: 0 };
+				if (hist.length < 5 || (one && one.dive) || (k === g.team.on[0] && !g.run.dir && G.view.atCrease === k)) { last[k].bad = 0; continue; }
+				const [ x, z ] = hist[0], vx = (o.x - x) / (4 * dt), vz = (o.z - z) / (4 * dt), sp = Math.hypot(vx, vz), role = one ? one.role : Object.keys(g.team.runs).includes(k) ? "batting side" : k, t = out[role] ||= { frames: 0, over60: 0, back: 0, longest: 0, jumps: 0, turn: 0 };
 				if (sp > 9) { t.jumps++; worst.push(`${k} jump ${g.phase} t=${g.t.toFixed(2)} ${sp.toFixed(1)} m/s 0 degrees z ${z.toFixed(1)} to ${o.z.toFixed(1)}, x ${x.toFixed(1)} to ${o.x.toFixed(1)}`); last[k].hist = []; continue; }
 				if (sp < 1) { last[k].bad = 0; continue; }
 				const a = wrap(Math.atan2(-vx, -vz) - hist[2][2]); t.frames++; t.turn = Math.max(t.turn, wrap(yaw - hist[3][2]) / dt);
 				if (a > Math.PI / 3) { t.over60++; }
-				if (a > Math.PI * 0.55) { t.back++; const b = ++last[k].bad; if (b * dt > t.longest) { t.longest = b * dt; } if (b === 12) { worst.push(`${k} ${g.phase} t=${g.t.toFixed(2)} ${sp.toFixed(1)} m/s ${Math.round(a * 57.3)} degrees ${q.act ? q.act.pose : q.src}`); } } else { last[k].bad = 0; }
+				if (a > Math.PI * 0.55) { t.back++; const b = ++last[k].bad; if (b * dt > t.longest) { t.longest = b * dt; } if (b === 5) { worst.push(`${k} ${g.phase} t=${g.t.toFixed(2)} ${sp.toFixed(1)} m/s ${Math.round(a * 57.3)} degrees ${q.act ? q.act.pose : q.src}`); } } else { last[k].bad = 0; }
 			}
 		}
 	}
