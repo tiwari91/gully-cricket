@@ -39,7 +39,7 @@ const res = await withPage(async (page, errors) => {
 		}
 		G.sc.quality(true); return out;
 	});
-	// Size after unpacking. What a player downloads is about 5.5 MB (measured in npm test).
+	// Size after unpacking. What a player downloads is about 5.3 MB (measured in npm test).
 	const loaded = await page.evaluate(() => ({ ms: window.__gully.app.loaded, failed: window.__gully.app.failed, megabytes: performance.getEntriesByType("resource").filter(r => r.name.includes("/models/")).reduce((s, r) => s + r.decodedBodySize, 0) / 1e6 }));
 	await page.keyboard.press("r"); const again = await page.evaluate(() => window.__gully.app.game.bowled === 0 && window.__gully.app.state === "play");
 	return { title, swung, paused, again, loaded, places, evening, back, ...f, errors };
