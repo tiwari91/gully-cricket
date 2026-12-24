@@ -2,6 +2,7 @@
 // with boxes, wires and washing. All callers use the same small step.
 import { ALLEYS, BALL_R, END_Z, HALF_W, WASHING, WIRES, WINDOWS, inDrain, inPuddle, wireY } from "./layout.js";
 import { DRY } from "./settings.js";
+import { hyp } from "./rng.js";
 
 export const G = 9.81;
 export const SUB = 1 / 240;
@@ -15,7 +16,7 @@ export function windowAt(side, y, z) {
 export function stepBall(b, boxes, hit) {
 	const dt = SUB, r = BALL_R, land = b.ground;
 	const pz = b.z;
-	const sp = Math.hypot(b.vx, b.vy, b.vz);
+	const sp = hyp(b.vx, b.vy, b.vz);
 	const d = Math.max(0, 1 - DRAG * sp * dt);
 	b.vx *= d; b.vy *= d; b.vz *= d;
 	if (b.curve) { b.vx += b.curve * dt; }
@@ -36,7 +37,7 @@ export function stepBall(b, boxes, hit) {
 			b.top = 0;
 		} else {
 			b.vy = 0; b.rolling = true;
-			const h = Math.hypot(b.vx, b.vz), n = Math.max(0, h - (wet ? 9 : land.roll) * dt);
+			const h = hyp(b.vx, b.vz), n = Math.max(0, h - (wet ? 9 : land.roll) * dt);
 			if (h > 0) { b.vx *= n / h; b.vz *= n / h; }
 		}
 	} else if (b.y > r + 0.02) { b.rolling = false; }
@@ -101,8 +102,8 @@ export function predict(ball, boxes, touched, secs = 7) {
 		stepBall(b, boxes, hit);
 		const t = (i + 1) * SUB;
 		if (!end) { const e = exitOf(b); if (e) { end = { kind: e }; } }
-		if (i % 4 === 3 || end) { path.push({ t, x: b.x, y: b.y, z: b.z, bounces, high, wall, v: Math.hypot(b.vx, b.vy, b.vz) }); }
-		if (b.rolling && Math.hypot(b.vx, b.vz) < 0.15) { break; }
+		if (i % 4 === 3 || end) { path.push({ t, x: b.x, y: b.y, z: b.z, bounces, high, wall, v: hyp(b.vx, b.vy, b.vz) }); }
+		if (b.rolling && hyp(b.vx, b.vz) < 0.15) { break; }
 	}
 	if (end) { end.t = path.length ? path[path.length - 1].t : 0; }
 	return { path, end };

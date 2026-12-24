@@ -65,7 +65,7 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - Pinky bowls too. A bowler who rests goes into the field.
 - The friends who wait sit on a bench, chat, clap and shout. No two of them do the same thing at the same time.
 - Wide lines in chalk, exactly where the rule is. A swing and a miss at a wide ball is still a wide. A touch with the bat is not.
-- Close calls start an argument. An oath, a slipper toss or Aunty settles it, or the ball is bowled again. SPACE ends it.
+- Close calls start an argument. An oath, a slipper toss or Aunty settles it, or the ball is bowled again. SPACE ends it. This happens once in a match at most, and never in the first over.
 - A fielder takes the ball in both hands and winds up, and the ball leaves the hand as the arm comes over.
 - Chase 2 needs 17, chase 3 needs 22, chase 4 needs 21 and chase 5 needs 29. The chance to win stays about the same as in version 3.1.
 
@@ -86,10 +86,12 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 ## Tests
 
 ```bash
-npm test          # rules, every way of getting out, same seed = same game, 2,000 balls
+npm test          # the rules: no browser, about 5 seconds
+npm run check     # everything, at the same time where possible: under 40 seconds
 npm run balance   # how often pretend players win each chase
-npm run smoke     # three short Chrome runs: the game, the game without models, and who faces which way (needs Playwright; set PLAYWRIGHT_FROM to a package.json that has it)
 ```
+
+The browser tests need Playwright and Chrome. Set `PLAYWRIGHT_FROM` to a package.json that has Playwright. All of them share one Chrome. `tests/frames.mjs` measures how fast the pictures are drawn, so it runs alone first. A test that takes longer than 100 seconds is stopped.
 
 ## The models
 

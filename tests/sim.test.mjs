@@ -20,8 +20,10 @@ import { contact } from "../js/view/swing.js";
 import { ballOf, plant } from "../js/view/feet.js";
 import { POSES, stride } from "../js/art/poses.js";
 
-let passed = 0;
-const test = (name, fn) => { try { fn(); passed++; console.log("ok   " + name); } catch (e) { console.log("FAIL " + name + "\n     " + e.message); process.exitCode = 1; } };
+// "node tests/sim.test.mjs 2/4" runs every fourth test, starting with the second: tools/check.mjs runs all four parts at the same time.
+const [ part, parts ] = (process.argv[2] || "1/1").split("/").map(Number);
+let passed = 0, count = 0;
+const test = (name, fn) => { if (count++ % parts !== part - 1) { return; } try { fn(); passed++; console.log("ok   " + name); } catch (e) { console.log("FAIL " + name + "\n     " + e.message); process.exitCode = 1; } };
 const until = (g, f, input = () => ({}), secs = 40) => { for (let i = 0; i < secs / DT && !f(g); i++) { g.step(input(g)); } assert.ok(f(g), `never got there (phase ${g.phase})`); return g; };
 const seen = (g, type) => g.events.some(e => e.type === type);
 
@@ -388,7 +390,7 @@ test("arguments: only close calls, not often, short, a key ends them, and the ca
 		while (g.phase !== "over") {
 			const was = g.phase, skip = i % 2 === 1; g.step(g.phase === "argue" ? { shot: skip && g.t > 0.5 ? "drive" : null } : b(g));
 			if (g.phase === "argue" && was !== "argue") {
-				rows++; assert.ok(g.last.out || g.last.wide); assert.ok(g.events.some(e => e.type === "result"), "the call comes first"); assert.ok(g.bowled - from >= 5); from = g.bowled; t0 = g.time; const D = g.dispute; kinds[D.kind] = (kinds[D.kind] || 0) + 1; hows[D.how] = (hows[D.how] || 0) + 1;
+				rows++; assert.ok(g.last.out || g.last.wide); assert.ok(g.events.some(e => e.type === "result"), "the call comes first"); assert.ok(g.bowled > 6, "never in the first over"); assert.ok(from < 0, "one argument in a chase is enough"); from = g.bowled; t0 = g.time; const D = g.dispute; kinds[D.kind] = (kinds[D.kind] || 0) + 1; hows[D.how] = (hows[D.how] || 0) + 1;
 				called = { w: g.wickets, balls: g.balls, runs: g.runs, by: g.team.striker, stands: D.stands, wide: g.last.wide, r: g.last.runs };
 			}
 			if (was === "argue" && g.phase !== "argue") {

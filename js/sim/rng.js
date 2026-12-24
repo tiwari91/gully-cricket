@@ -30,3 +30,5 @@ export function makeRng(seed = 1) {
 }
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
+// Length of a vector. Much faster than Math.hypot, and there are thousands of them in a second of play.
+export const hyp = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z);

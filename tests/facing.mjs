@@ -45,7 +45,7 @@ const res = await withPage((page, errors) => page.evaluate(async () => {
 	for (const t of Object.values(out)) { t.over60 = +(100 * t.over60 / t.frames).toFixed(2); t.back = +(100 * t.back / t.frames).toFixed(2); t.longest = +t.longest.toFixed(2); t.turn = +t.turn.toFixed(1); }
 	const tally = {}; for (const w of worst) { const k = w.replace(/t=\S+ \S+ m\/s \S+ degrees /, ""); tally[k] = (tally[k] || 0) + 1; }
 	return { out, seen, crease, worst: worst.slice(0, 8), tally };
-}).then(r => ({ ...r, errors })), { limit: 170000, port: Number(process.env.PORT) || 8880 });
+}).then(r => ({ ...r, errors })), { limit: 170000 });
 console.log("Moving faster than 1 m/s: share of pictures more than 60 degrees off, share going backwards, longest time backwards (s), jumps, fastest turn (rad/s)");
 console.table(res.out); console.log("In the stance:", JSON.stringify(res.crease)); console.log(JSON.stringify(res.seen), "\nBackwards for 0.2 s or more:", JSON.stringify(res.tally, null, 1), "\n" + res.worst.join("\n"), res.errors.slice(0, 3));
 const s = res.seen, ok = !res.errors.length && res.crease.afterReplay > 500 && !res.crease.turned && !res.crease.apart && s.balls > 60 && s.newBowlers > 2 && s.replays > 1 && [ "fast", "left", "spin", "chuck", "lob" ].every(k => s.styles[k]) && [ "ready", "runup", "flight", "live", "dead" ].every(k => s.phases[k]) &&
