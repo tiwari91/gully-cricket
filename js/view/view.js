@@ -134,7 +134,7 @@ export class View {
 			case "washing": this.lane.hitWashing(this.t); break;
 			case "stumps": (e.end ? this.sB : this.sA).smash(e.end ? 1 : 1); this.bits.burst(0, 0.3, e.end ? FAR_STUMPS_Z : 0, 14, { colour: [ "#c26d47", "#e9d7b3" ], size: 0.03, speed: 1.4, up: 1.8 }); break;
 			case "drop": this.act(e.by, "ouch", 1.3); this.act(game.bowler.kind, "argue", 1.6, 0.2); break;
-			case "throw": this.act(e.by, "throw", 0.45); break;
+			case "throw": this.act(e.by, "throw", 0.34); break;
 			case "result":
 				R.choose(e, game);
 				if (e.out && e.out !== "window") {
@@ -195,7 +195,7 @@ export class View {
 		const u = (this.t - a.t0) / a.dur;
 		if (u >= 1) { p.act = null; return null; }
 		if (u < 0) { return null; }
-		if (a.pose === "throw") { return POSES.throw(u); }
+		if (a.pose === "throw") { return POSES.throw(0.42 + u * 0.58); }
 		if (a.pose === "after") { return POSES.bowl(1 + u * 0.8, p.bowl); }
 		return POSES[a.pose](this.t + p.off);
 	}
@@ -210,7 +210,7 @@ export class View {
 			if (!p.m && this.started) { p.m = mover(-5.3, -10.6, -Math.PI / 2); }      // joins from the chai lane
 			const way = (game.phase === "argue" && this.quarrel(game, kind, p)) || (f.role === "bowler" ? this.leaving !== kind && this.left !== kind && this.bowlerWay(game, p, dt) : this.fielderWay(game, f, p));
 			if (f.role === "bowler" && (this.leaving === kind || this.left === kind)) { continue; }
-			const sp = this.placePerson(p, way || f, dt, way && way.face || ((live || game.phase === "dead" || game.phase === "flight") && (!way || game.phase === "flight") ? ballAt : home), way ? way.cap : f.dive ? 9 : 7);
+			const sp = this.placePerson(p, way || f, dt, way && way.face || (f === game.holder && live ? { x: 0, z: f.z < FAR_STUMPS_Z / 2 ? FAR_STUMPS_Z : 0 } : 0) || ((live || game.phase === "dead" || game.phase === "flight") && (!way || game.phase === "flight") ? ballAt : home), way ? way.cap : f.dive ? 9 : 7);
 			if (!f.dive && f !== game.holder) { p.lead = null; }
 			let pose = this.actPose(p), src = p.act && pose ? p.act.pose : null;
 			if (src === "after") {
@@ -235,7 +235,9 @@ export class View {
 				}
 			} else if (game.phase === "argue" && way && sp <= 0.6) { pose = this.fighting(game, kind, p); src = "row " + p.row; }
 			else if (pose) { /* an acted moment */ }
-			else if (f === game.holder) { pose = game.last && game.last.out === "oneBounce" ? POSES.oneHand(1.02) : game.last && game.last.out === "caught" ? { ...POSES.cheer(t), jump: 0.02 } : POSES.throw(0.02); }
+			else if (f === game.holder) { pose = game.last && game.last.out === "oneBounce" ? POSES.oneHand(1.02) : game.last && game.last.out === "caught" ? { ...POSES.cheer(t), jump: 0.02 } : null;
+				// Both hands round the ball, look up, then the arm goes back; the ball leaves as the arm comes over.
+				if (!pose) { const h = f.hold, go = game.run.dir !== 0 && live; pose = go && h < 0.24 ? POSES.throw(h > 0.1 ? 0 : 0.42 * (1 - Math.max(0, h) / 0.1)) : h > 0 ? POSES.gather(t) : POSES.keep(t + p.off); src = go && h < 0.24 ? "wind" : h > 0 ? "gather" : "keep"; } }
 			else if (f.job === "dig") { pose = POSES.dig(t); }
 			else {
 				const d = Math.hypot(b.x - f.x, b.z - f.z);
@@ -443,7 +445,8 @@ export class View {
 		m.position.lerpVectors(last, now, game.holder ? 1 : k); this.lastBall = now;
 		// Out of the hand and onto its path, without a jump.
 		if (game.phase === "flight" && game.t < 0.16) { const p = this.people[game.bowler.kind], w = ease(cl(1 - game.t / 0.16)); if (p.handAt) { const q0 = game.flight.pts[0]; m.position.x += (p.handAt.x - q0[0]) * w; m.position.y += (p.handAt.y - q0[1]) * w; m.position.z += (p.handAt.z - q0[2]) * w; } }
-		m.rotation.x -= dt * 14; m.rotation.z += dt * 5;
+		// It turns as fast as it travels, and lies still when it stops.
+		if (!game.holder) { const v = Math.min(22, Math.hypot(b.vx || 0, b.vz || 0)); m.rotation.x += dt * v * 2.4 * Math.sign(b.vz || 1); m.rotation.z -= dt * v * 0.5; }
 		// Never let the ball get too small to follow on screen.
 		const r = Math.max(0.048, cam.distanceTo(m.position) * 0.0043); this.r = r; m.scale.setScalar(r / 0.036);
 		m.position.y = Math.max(m.position.y, r * 0.9);

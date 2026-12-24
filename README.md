@@ -4,7 +4,7 @@ Quick cricket chases in a narrow Indian lane. You bat, because it is your bat.
 
 Play it: https://tiwari91.github.io/gully-cricket/ (desktop browser, keyboard)
 
-A 3D browser game for desktop. No build step. It loads three.js 0.186 from jsdelivr, so the first load needs the internet. The models and pictures are 8 MB.
+A 3D browser game for desktop. No build step. It loads three.js 0.186 from jsdelivr, so the first load needs the internet. The models and pictures are 9 MB on disk. GitHub Pages packs them, so a player downloads about 5.5 MB.
 
 ## Run it
 
@@ -57,6 +57,18 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - Chases 6, 7 and 8 need fewer runs: 22 from 14 balls, 30 from 16 and 35 from 16.
 - "Graphics: low" is much lighter: half the triangles, half the pixels and a third fewer draw calls. People have a soft dark spot under them instead of a shadow.
 
+## What is new in version 3.2
+
+- Everybody faces where they run. A bowler jogs back to the mark, turns, runs in faster and faster, and slows down over a few steps after the ball.
+- A real right-hander's stance: side-on, both hands on the handle, the toe of the bat behind the back foot, and a backlift as the ball comes.
+- The whole team bats: Chiku, Bunty, Rani, Golu and Appu. The board shows who bats, how many balls are left in the turn, and who is next. One run or three brings the other batter on strike.
+- Pinky bowls too. A bowler who rests goes into the field.
+- The friends who wait sit on a bench, chat, clap and shout. No two of them do the same thing at the same time.
+- Wide lines in chalk, exactly where the rule is. A swing and a miss at a wide ball is still a wide. A touch with the bat is not.
+- Close calls start an argument. An oath, a slipper toss or Aunty settles it, or the ball is bowled again. SPACE ends it.
+- A fielder takes the ball in both hands and winds up, and the ball leaves the hand as the arm comes over.
+- Chase 2 needs 17, chase 3 needs 22, chase 4 needs 21 and chase 5 needs 29. The chance to win stays about the same as in version 3.1.
+
 The timing windows, the speeds of the first three bowlers and the batting camera are the same as in version 1. A test makes sure that they stay the same.
 
 For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?endless&go&place=rain`, `?endless&go&bowler=didi`, `?chase=1&go&bat=gold`. `?simple` plays with the simple shapes and downloads no models.
@@ -68,7 +80,7 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 | `js/sim/` | The game itself: lane, ball flight, bowling, shots, fielding, rules, chases. No drawing. Fixed step of 1/120 s and a seeded random generator, so it also runs in Node |
 | `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `poses.js` has the poses, `people.js` has the simple people |
 | `models/` | The sculpted models (`.glb`) and the painted walls and ground (`.webp`). Made by the scripts in `tools/blender/` |
-| `js/view/` | Reads the simulation and moves the art. `swing.js` is the way of the bat, `feet.js` keeps feet in place. Camera, slow motion, replay, light, dust, ball trail |
+| `js/view/` | Reads the simulation and moves the art. `mover.js` turns and moves the bodies, `life.js` is the bench and what people do while they wait. `swing.js` is the way of the bat, `feet.js` keeps feet in place. Camera, slow motion, replay, light, dust, ball trail |
 | `js/ui.js`, `js/audio.js`, `js/lines.js`, `js/store.js` | Text on screen, sounds, spoken lines, saved results |
 
 ## Tests
@@ -85,7 +97,7 @@ All models and pictures are our own work. Scripts make them from numbers. No dow
 
 | Script in `tools/blender/` | What it makes |
 |---|---|
-| `people.py` | 14 people: `batter`, `partner`, `keeper`, `Pinky`, `Sonu`, `Munni`, `Tinku`, `Montu`, `fast` (Raju), `spin` (Uncle ji), `mystery` (Guddu), `didi` (Meera didi), `aunty`, `rider`. The table `CAST` at the top holds colours, clothes, hair and build |
+| `people.py` | 17 people: `Chiku`, `Bunty`, `Rani`, `Golu`, `Appu` (the batting side), `keeper`, `Pinky`, `Sonu`, `Munni`, `Tinku`, `Montu`, `fast` (Raju), `spin` (Uncle ji), `mystery` (Guddu), `didi` (Meera didi), `aunty`, `rider`. The table `CAST` at the top holds colours, clothes, hair and build |
 | `lane.py` | `lane.glb` and all pictures in `models/tex/`. It reads the sizes from `js/sim/layout.js` |
 | `things.py` | `things.glb`: cow, dog, scooter, chair, bricks, bat |
 | `sculpt.py`, `glb.py` | Shared code: shapes, painting, writing small files |

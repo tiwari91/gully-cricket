@@ -35,7 +35,8 @@ export class Replay {
 	mark(name) { this.marks[name] ??= this.t; }
 	record(dt) {
 		if (this.n >= MAX || dt <= 0) { return; }
-		this.t += dt; this.times[this.n] = this.t;
+		// 70 pictures a second are enough, also on a faster screen; so a long ball fits.
+		this.t += dt; if (this.n && this.t - this.times[this.n - 1] < 1 / 75) { return; } this.times[this.n] = this.t;
 		const d = this.data, base = this.n * this.list.length * N;
 		this.list.forEach(({ o, owner }, i) => {
 			const k = base + i * N; d[k] = o.visible ? 1 : 0;
