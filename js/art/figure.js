@@ -56,7 +56,7 @@ export function figure(kind, data) {
 	};
 
 	// ---- the skeleton ----
-	const S = [ "R", "L" ].map((s, i) => { const k = i ? -1 : 1, dir = new V3(0.766 * k, -0.643, 0), back = new V3(0.643 * k, 0.766, 0); return { s, k, dir, back, curlAxis: new V3(0, 0, -k), thumbAxis: dir.clone().multiplyScalar(-k), td: rest["shin" + s].clone().sub(rest["thigh" + s]).normalize(), sd: rest["foot" + s].clone().sub(rest["shin" + s]).normalize(), q: new Q4(), sh: new V3(), fore: new V3(), grip: new V3() }; });
+	const S = [ "R", "L" ].map((s, i) => { const k = i ? -1 : 1, dir = new V3(0.766 * k, -0.643, 0), back = new V3(0.643 * k, 0.766, 0); return { s, k, dir, back, curlAxis: new V3(0, 0, -k), thumbAxis: dir.clone().multiplyScalar(-k), td: rest["shin" + s].clone().sub(rest["thigh" + s]).normalize(), sd: rest["foot" + s].clone().sub(rest["shin" + s]).normalize(), q: new Q4(), sh: new V3(), fore: new V3(), grip: new V3(), miss: new V3() }; });
 	const a = new V3(), b = new V3(), d = new V3(), u = new V3(), n = new V3(), kn = new V3(), wr = new V3(), pole = new V3(), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4();
 	// Turns `from` by the shortest way so that the direction `was` points along `to`.
 	const swing = (out, from, was, to) => { t1.copy(was).applyQuaternion(from); return out.setFromUnitVectors(t1, t2.copy(to).normalize()).multiply(from); };
@@ -97,8 +97,8 @@ export function figure(kind, data) {
 			a.set(k * rig.shoulder[0], rig.shoulder[1], 0).multiplyScalar(H).applyQuaternion(cq).add(hip); o.sh.copy(a);
 			const h = q["hand" + s]; b.set(h[0] * H, h[1] * H, h[2] * H);
 			if (hold) { o.grip.copy(b); seat(o, t1.set(...hold.dir).clone(), t2.set(...hold.face).clone(), o.grip); }
-			if (q.elbow) { pole.set(k * q.elbow[0], q.elbow[1], q.elbow[2]); } else { pole.set(k * 0.75, -0.7, 0.55); }
-			joint(rig.armU * H, rig.armL * H);
+			const el = q["elbow" + s] || q.elbow; if (el) { pole.set(k * el[0], el[1], el[2]); } else { pole.set(k * 0.75, -0.7, 0.55); }
+			o.miss.copy(b); joint(rig.armU * H, rig.armL * H); o.miss.sub(b);      // what the arm could not reach
 			const ua = "uarm" + s, fa = "farm" + s, ha = "hand" + s;
 			swing(bone[ua].quaternion, cq, o.dir, d.subVectors(kn, a)); bone[ua].position.copy(a);
 			swing(bone[fa].quaternion, bone[ua].quaternion, o.dir, d.subVectors(b, kn)); bone[fa].position.copy(kn);
@@ -131,5 +131,6 @@ export function figure(kind, data) {
 	const handPos = (out, side = "R") => { const i = side === "R" ? 0 : 1; return body.localToWorld(out.copy(inHand[i]).multiplyScalar(H).applyQuaternion(bone["hand" + side].quaternion).add(bone["hand" + side].position)); };
 	// The middle of a handle held in the right hand.
 	const gripPos = out => body.localToWorld(out.copy(S[0].grip));
-	return { root, body, gripPos, anchors: { head: bone.head, chest: bone.chest, handR: bone.handR, handL: bone.handL }, height: H, setPose, handPos, setMood, live, get mood() { return mood; }, kind, sculpted: true, bone, face, skin };
+	const short = () => S[0].miss.lengthSq() > S[1].miss.lengthSq() ? S[0].miss : S[1].miss;
+	return { root, body, gripPos, short, anchors: { head: bone.head, chest: bone.chest, handR: bone.handR, handL: bone.handL }, height: H, setPose, handPos, setMood, live, get mood() { return mood; }, kind, sculpted: true, bone, face, skin };
 }

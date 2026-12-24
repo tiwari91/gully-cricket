@@ -19,6 +19,9 @@ export const CAST = {
 	Munni: { h: 1.18, skin: "#a86e48", hair: "#1a120f", shirt: "#f39a2d", stripe: "#7b3f8f", shorts: "#7b3f8f", shoe: "#f7d04a", style: "plaits" },
 	Tinku: { h: 1.1, skin: "#c08a60", hair: "#241914", shirt: "#5a8f3d", stripe: "#f7d04a", shorts: "#a2432f", shoe: "#3f79b5", style: "cap" },
 	Montu: { h: 1.36, skin: "#7c4d30", hair: "#120e0c", shirt: "#f1ece0", stripe: "#2d6b52", shorts: "#2d6b52", shoe: "#e8e2d4", style: "short" },
+	Rani: { h: 1.34, skin: "#b07a53", hair: "#1a120f", shirt: "#4fa3d1", stripe: "#fff1c9", shorts: "#c2415f", shoe: "#f7f3ea", style: "pony" },
+	Golu: { h: 1.37, skin: "#a06a45", hair: "#15100e", shirt: "#8c2f45", stripe: "#f2c14b", shorts: "#3d4a3a", shoe: "#efe9dc", style: "messy" },
+	Appu: { h: 1.17, skin: "#c08a62", hair: "#211713", shirt: "#f08a24", stripe: "#24506e", shorts: "#24506e", shoe: "#f2c14b", style: "cap" },
 	aunty: { h: 1.56, skin: "#ad7650", hair: "#1c1411", shirt: "#c22f62", stripe: "#f3b52b", shorts: "#2f8f86", shoe: "#5a3524", style: "bun", trousers: true },
 	rider: { h: 1.66, skin: "#94603f", hair: "#1c1411", shirt: "#e9e2cf", stripe: "#8c8f8a", shorts: "#4b4f5a", shoe: "#2c211a", style: "helmet", trousers: true }
 };

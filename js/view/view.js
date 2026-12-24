@@ -19,6 +19,8 @@ function turn(o, want, k) { let d = want - o.rotation.y; d = Math.atan2(Math.sin
 const ACTION = { fast: 0.62, left: 0.6, spin: 0.55, chuck: 0.5, lob: 0.6 };
 // Where a bowler starts: no further back than a person can run in the time.
 const markOf = k => Math.max(BOWLERS[k].from - 0.2, RELEASE_Z - 4.3 * BOWLERS[k].runup);
+// The hands sit this much higher on the handle than its middle.
+const HIGH = 0.04;
 const LENGTH = { SHORT: "#ff9d5c", GOOD: "#fff6d8", FULL: "#7fe3ff" };
 const PARTY = { fast: "plane", spin: "fist", mystery: "dance", didi: "fist", Pinky: "dance", Sonu: "plane", Munni: "cheer", Tinku: "dance", Montu: "fist", keeper: "cheer" };
 const GLAD = [ "cheer", "plane", "dance", "fist", "batUp" ];
@@ -62,7 +64,7 @@ export class View {
 		// Everything that flies off is remembered, so the replay can throw it again.
 		const burst = this.bits.burst.bind(this.bits); this.bits.burst = (...a) => { this.replay.effect(() => burst(...a)); burst(...a); };
 		this.prev = {}; this.director = new Director(this);
-		this.bx = { x: -0.5, z: -0.85 };
+		this.bx = { x: -0.62, z: -0.85 };
 	}
 	reset(game) {
 		this.lane.mendWindows(); this.trail.clear(); this.ringT = null; this.ballPrev = null;
@@ -71,7 +73,7 @@ export class View {
 		this.sA = art.stumps(game.chase.stumps); this.sB = art.stumps(game.chase.stumps); this.sB.root.position.z = FAR_STUMPS_Z; this.sB.root.rotation.y = Math.PI; this.scene.add(this.sA.root, this.sB.root);
 		for (const p of Object.values(this.people)) { p.act = null; p.m = null; p.feeling = null; p.last = p.from = p.src = null; p.gaze = 0; }
 		this.leaving = this.left = this.from = this.bowling = null; this.away = false; this.partnerZ = undefined;
-		this.bx = { x: -0.5, z: -0.85 }; this.swingFrom = null; this.game = game; this.dark = 0; this.place = game.setting; this.setLight(0); this.replay.clear(); this.replay.nodes();
+		this.bx = { x: -0.62, z: -0.85 }; this.swingFrom = null; this.game = game; this.dark = 0; this.place = game.setting; this.setLight(0); this.replay.clear(); this.replay.nodes();
 		this.director.reset(); this.graded = null;
 	}
 	// Follows the Graphics setting: in low, only things that stand still throw a real shadow.
@@ -313,10 +315,10 @@ export class View {
 		const sw = game.swing, fl = game.phase === "flight" || (sw && (game.phase === "live" || game.phase === "dead"));
 		const st = sw ? (game.phase === "flight" ? game.t - sw.press : this.swingClock = (this.swingClock || SWING) + dt) : null;
 		if (sw && game.phase === "flight") { this.swingClock = st; }
-		let want = { x: -0.5, z: -0.85 }, hit = null;
+		let want = { x: -0.62, z: -0.85 }, hit = null;
 		if (sw) {
 			const at = sw.res.reach || sw.res.at, c = sw.res.miss ? { x: sw.res.at.x + 0.1, y: Math.max(0.08, sw.res.at.y), z: SHOTS[sw.shot].cz } : { x: at.x, y: Math.max(0.05, at.y), z: cl(at.z, -2, 0.1) };
-			hit = contact(sw.shot, c, H, SWEET); want = { x: hit.stand.x, z: Math.min(-0.46, hit.stand.z) };
+			hit = contact(sw.shot, c, H, SWEET + HIGH); want = { x: hit.stand.x, z: Math.min(-0.46, hit.stand.z) };
 		}
 		else if (game.phase === "flight" && game.t > game.flight.bounce.t * 0.6) { const a = flightAtZ(game.flight, -1); want = { x: cl(a.x, -0.7, 0.7) - 0.5, z: -0.85 }; }
 		want.x = cl(want.x, -1.35, 0.35);
@@ -324,11 +326,12 @@ export class View {
 		this.bx.x += (want.x - this.bx.x) * k; this.bx.z += (want.z - this.bx.z) * k;
 		p.root.position.set(this.bx.x, 0, this.bx.z);
 		const W = (x, y, z) => [ (x - this.bx.x) / H, y / H, (z - this.bx.z) / H ];
-		const lift = game.phase === "runup" ? cl((game.t - game.plan.runup + 0.45) / 0.45) * 0.55 : game.phase === "flight" ? 0.55 + 0.45 * cl(game.t / 0.3) : 0;
-		const tap = game.phase === "runup" || game.phase === "ready" ? Math.max(0, Math.sin(t * 5.5)) * 0.03 : 0;
-		const rest = { h: [ this.bx.x + 0.3, 0.6 + tap, this.bx.z - 0.02 ], d: [ 0.18, -1, -0.12 ] }, back = backswing(this.bx, H);
+		const lift = game.phase === "runup" ? cl((game.t - game.plan.runup + 0.75) / 0.75) * 0.55 : game.phase === "flight" ? 0.55 + 0.45 * cl(game.t / 0.3) : 0;
+		const tap = game.phase === "runup" || game.phase === "ready" ? Math.max(0, Math.sin(t * 6.5)) * Math.max(0, Math.sin(t * 1.1 + 1)) * 0.09 : 0;
+		// Side-on, hands by the front thigh, the toe of the bat on the ground behind the back foot.
+		const drop = 0.43 * H, slope = cl((drop - 0.03) / 0.71, 0, 0.97), rest = { h: [ this.bx.x + 0.19 * H, drop, this.bx.z - 0.07 * H ], d: [ -0.06, -slope + tap, Math.sqrt(1 - slope * slope) ] }, back = backswing(this.bx, H);
 		const L3 = (a, b2, u) => a.map((v, i) => lerp(v, b2[i], u));
-		let h = L3(rest.h, back.h, ease(lift)), d = L3(rest.d, back.d, ease(lift)), lean = 0.32, twist = -1.25, nod = 0.1, front = -0.17, hip = 0.455;
+		let h = L3(rest.h, back.h, ease(lift)), d = L3(rest.d, back.d, ease(lift)), lean = 0.36, twist = -1.25, nod = 0.12, front = -0.18, hip = 0.435;
 		if (sw) {
 			({ h, d } = swingAt(sw.shot, st, SWING, hit, want, H));
 			const z = cl((st - SWING) / FOLLOW), cross = sw.shot === "cut" || sw.shot === "pull", low = cl((0.55 - hit.h[1] + 0.25) / 0.4) * (1 - z * 0.6);
@@ -341,9 +344,12 @@ export class View {
 		const act = (!sw || (game.phase === "dead" && game.t > 0.3 && st > 0.6) || game.phase === "over") && this.actPose(p);
 		if (act) { const down = p.act && (p.act.pose === "argue" || p.act.pose === "shrug" || p.act.pose === "ouch"), dir = down ? [ 0.25, -0.9, -0.3 ] : [ 0.2, 0.9, -0.2 ]; this.pose(p, { ...act, hold: { R: { dir, face: [ 0, 0, -1 ] } } }, p.act ? p.act.pose : "act", dt); this.batInHand(p, down ? [ 0.25, -0.9, -0.3 ] : [ 0.2, 0.9, -0.2 ], p.root.rotation.y); return; }
 		p.last = null; p.src = null;
-		const ang = sw ? SHOTS[sw.shot].angle * Math.PI / 180 : 0, FA = [ Math.sin(ang), 0.05, -Math.cos(ang) ];
-		p.setPose(this.plant(p, { hip: [ 0, hip, 0.01 ], lean, twist, nod, look: sw && fl ? 0.05 : 0, handR: W(bot.x, bot.y, bot.z), handL: W(top.x, top.y, top.z), footL: [ 0.02, 0, front ], footR: [ -0.02, 0, 0.12 ], toeL: -1.0, toeR: -1.45, hold: { R: { dir: D3.toArray(), face: FA }, L: { dir: D3.toArray(), face: FA } }, knees: 0.9, elbow: [ 0.7, -0.5, 0.2 ], reach: 0.09 }, dt));
-		this.setBat(h3, D3, new V3(...FA));
+		const ang = sw ? SHOTS[sw.shot].angle * Math.PI / 180 : 0, turned = sw ? ease(cl(st / (SWING * 0.85))) : 0, FA = L3([ 0.8, 0.05, -0.6 ], [ Math.sin(ang), 0.05, -Math.cos(ang) ], turned);
+		const stance = { hip: [ 0, hip, 0.01 ], lean, twist, nod, look: sw && fl ? 0.05 : 0, handR: W(bot.x, bot.y, bot.z), handL: W(top.x, top.y, top.z), footL: [ 0.02, 0, front ], footR: [ -0.02, 0, 0.12 ], toeL: -1.0, toeR: -1.45, hold: { R: { dir: D3.toArray(), face: FA }, L: { dir: D3.toArray(), face: FA } }, knees: 0.9, elbowR: [ 0.5, -0.45, 0.75 ], elbowL: [ -0.15, sw ? 0.1 : -0.25, -1 ], reach: 0.09 };
+		// If the arms are too short for the ball, the body goes with them, so that the hands stay on the handle.
+		p.setPose(this.plant(p, stance, dt));
+		for (let i = 0; i < 3 && p.short && p.short().length() > 0.004; i++) { const m = p.short(), q = stance.hip; stance.hip = [ cl(q[0] + m.x / H * 1.1, -0.16, 0.16), cl(q[1] + m.y / H, 0.34, 0.475), cl(q[2] + m.z / H * 1.1, -0.16, 0.16) ]; p.setPose(this.plant(p, stance, 0)); }
+		this.setBat(h3.addScaledVector(D3, HIGH), D3, new V3(...FA));
 	}
 	// The bat in the right hand only. dir points from the grip to the toe, in the body's own directions.
 	batInHand(p, dir, yaw) {
