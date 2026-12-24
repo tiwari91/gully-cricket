@@ -263,7 +263,10 @@ def everything():
 				if yb > .5: S.box(xc - .42, xc + .42, yb - .05, yb + 1.15, zf, zf + sgn * .06, "#efe3c8", .015).box(xc - .34, xc - .01, yb + .03, yb + 1.07, zf, zf + sgn * .09, cs[(q + r + 2) % 6], .01).box(xc + .01, xc + .34, yb + .03, yb + 1.07, zf, zf + sgn * .09, cs[(q + r + 2) % 6], .01).box(xc - .5, xc + .5, yb + 1.25, yb + 1.31, zf, zf + sgn * .32, "#d8c9ac", .01)
 		S.lathe((x0 + w * .3, hh + .12, zf - sgn * 1.2), [ (.55, .0), (.55, 1.0), (.4, 1.2), (.16, 1.25), (0, 1.3) ], "#262b30" if w > 4 else "#d8d4c8", 10)
 	for i in range(9): far(-18 + i * 4.4, 4.1, 5.5 + R.rand() * 4.4, -38, 8, cs[i % 6])
-	for i in range(5): far(-11 + i * 4.6, 4.3, 4.4 + R.rand() * 3.4, LAY["BACK_Z"] + 4, 5, cs[(i + 1) % 6], -1)
+	# behind the batter: low in the middle, so that the bowler sees sky and more roofs further away
+	for i in range(5): R.rand(); far(-11 + i * 4.6, 4.3, (4.9, 3.7, 3.1, 3.5, 4.6)[i], LAY["BACK_Z"] + 4, 5, cs[(i + 1) % 6], -1)
+	for i in range(6): far(-15 + i * 5.3, 4.2, (5.6, 5.2, 4.3, 5.5, 4.6, 6.2)[i], LAY["BACK_Z"] + 19, 5, cs[(i * 2 + 3) % 6], -1)
+	tree(1.7, LAY["BACK_Z"] + 12, 4.3, 2.0, 12, ("#6b9447", "#55803b"))
 	tree(5.6, -35, 5.6, 2.6, 7); tree(-10.5, -35.4, 5.0, 2.2, 8, ("#6b9447", "#55803b"))
 	b = LAY["BACK_Z"]; S.box(-W2, W2, 0, 2.6, b + .01, b + .3, "#c9a67a").box(-W2, W2, 2.6, 2.7, b - .05, b + .35, "#a94f3e", .02)
 	balcony(-1, -15.6, -19.4, 3, 3.35, "#e9dcc0", "#b4402e", 1); balcony(1, -12.6, -15.6, 3.1, 3.55, "#e9dcc0", "#2d6f84", 2)

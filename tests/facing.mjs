@@ -3,21 +3,21 @@
 import { withPage } from "./browser.mjs";
 
 const res = await withPage((page, errors) => page.evaluate(async () => {
-	const G = window.__gully, { makeBot } = await import("./js/sim/bot.js"), { Game } = await import("./js/sim/game.js");
+	const G = window.__gully, { makeBot } = await import("./js/sim/bot.js"), { Game } = await import("./js/sim/game.js"), { makeBowler } = await import("./js/sim/bowl.js"), { MATCHES, Match } = await import("./js/sim/match.js"), { makeRng } = await import("./js/sim/rng.js");
 	G.app.manual = true; document.getElementById("loading")?.remove(); G.sc.renderer.render = () => {}; G.openCard(5); G.play();
 	const dt = 1 / 60, people = G.view.people, out = {}, worst = [], seen = { styles: {}, phases: {}, balls: 0, newBowlers: 0, replays: 0 }, wrap = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
 	// Where the body really looks, from its matrix: rotation.y alone can lie.
 	const looks = r => { r.updateMatrixWorld(true); const e = r.matrixWorld.elements; return Math.atan2(e[8], e[10]); };
 	const crease = { frames: 0, turned: 0, apart: 0, afterReplay: 0, first: "" }; let settled = 0;
 	const onEvent = G.view.onEvent.bind(G.view); G.view.onEvent = (e, g) => { if (e.type === "newBowler") { seen.newBowlers++; } if (e.type === "release") { seen.balls++; seen.styles[g.plan.style] = (seen.styles[g.plan.style] || 0) + 1; } onEvent(e, g); };
-	for (const [ seed, bowlers ] of [ [ 3, [ "fast" ] ], [ 4, [ "spin" ] ], [ 5, [ "mystery" ] ], [ 6, [ "didi" ] ], [ 7, [ "spin", "fast", "mystery", "didi" ] ], [ 8, [ "didi", "mystery", "fast", "spin" ] ], [ 9, [ "fast", "didi" ] ], [ 10, [ "mystery", "spin", "didi", "fast" ] ], [ 11, [ "fast", "mystery" ] ], [ 12, [ "didi", "spin" ] ], [ 13, null ] ]) {
-		const g = new Game({ seed, chase: seed > 12 ? 7 : 5, endless: seed < 13, bowlers }); G.app.game = g; G.app.state = "play"; G.view.reset(g); G.app.bot = makeBot({ seed, sigma: 0.04, nerve: 0.8 });
+	for (const [ seed, bowlers ] of [ [ 3, [ "fast" ] ], [ 4, [ "spin" ] ], [ 5, [ "mystery" ] ], [ 6, [ "didi" ] ], [ 7, [ "spin", "fast", "mystery", "didi" ] ], [ 8, [ "didi", "mystery", "fast", "spin" ] ], [ 9, [ "fast", "didi" ] ], [ 10, [ "mystery", "spin", "didi", "fast" ] ], [ 11, [ "fast", "mystery" ] ], [ 12, [ "didi", "spin" ] ], [ 13, null ], [ 21, "grudge" ], [ 22, "friendly" ] ]) {
+		const ours = typeof bowlers === "string", g = ours ? new Match({ ...MATCHES[bowlers], balls: 20, wickets: 20 }, { first: "bowl" }).start(seed) : new Game({ seed, chase: seed > 12 ? 7 : 5, endless: seed < 13, bowlers }); G.app.game = g; G.app.state = "play"; G.view.reset(g); G.app.bot = ours ? makeBowler({ rng: makeRng(seed) }) : makeBot({ seed, sigma: 0.04, nerve: 0.8 }); if (ours) { seen.ours = (seen.ours || 0) + 1; }
 		const last = {};
 		for (let i = 0; i < 60 * 75 && G.app.state === "play"; i++) {
 			const again = G.app.replaying; G.advance(dt); if (G.app.replaying && !again) { seen.replays++; } if (G.app.replaying !== again) { for (const k of Object.keys(last)) { delete last[k]; } continue; }
 			const phase = G.app.replaying ? "replay" : g.phase; seen.phases[phase] = (seen.phases[phase] || 0) + 1;
 			if (G.app.replaying) { continue; }       // the replay shows recorded pictures, which are measured when they are made
-			for (const k of g.team.on) { if (phase !== "over" && !people[k].root.visible && G.view.director.cam.position.z > 3) { throw new Error(`${k} is batting and cannot be seen (${phase})`); } }
+			for (const k of g.team.on) { if (phase !== "over" && !people[k].root.visible && (g.side || G.view.director.cam.position.z > 3)) { throw new Error(`${k} is batting and cannot be seen (${phase})`); } }
 			// In the stance: chest line down the lane, and the bat in the hands.
 			const bk = g.team.on[0], bp = people[bk]; settled = G.view.atCrease === bk && [ "ready", "runup", "flight" ].includes(phase) && !g.swing && !bp.act ? settled + dt : 0;
 			if (settled > 0.6) {

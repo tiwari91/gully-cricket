@@ -35,8 +35,10 @@ export function makeScene(canvas, high) {
 			const L = LIGHT[name] || LIGHT.day, k = 1 - dark * 0.45, u = sky.material.uniforms;
 			u.lo.value.setRGB(...L.sky[0]); u.mid.value.setRGB(...L.sky[1]); u.hi.value.setRGB(...L.sky[2]);
 			scene.fog.color.set(L.fog); hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * k;
-			sun.color.set(L.sun[0]); sun.intensity = L.sun[1] * k; fill.intensity = L.fill * k; renderer.toneMappingExposure = L.exposure;
+			sun.color.set(L.sun[0]); sun.intensity = L.sun[1] * k; fill.intensity = (L.fill + (api.fill || 0)) * k; renderer.toneMappingExposure = L.exposure;
 		},
+		// Looking the other way, the sun is in front of you: the soft light comes from behind the camera then.
+		setSide(bowl) { api.fill = bowl ? 1.15 : 0; fill.position.set(...(bowl ? [ -5, 7, -40 ] : [ -8, 6, -4 ])); fill.color.set(bowl ? "#ffe2bd" : "#9fc4e8"); },
 		quality(h) {
 			api.high = h;
 			renderer.setPixelRatio(h ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.7);

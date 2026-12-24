@@ -11,7 +11,11 @@ import { Sound } from "./audio.js";
 import { UI } from "./ui.js";
 import { pickLine } from "./lines.js";
 import { loadArt } from "./art/index.js";
-import { load, record, save } from "./store.js";
+import { MATCHES, Match } from "./sim/match.js";
+import { BALLS } from "./sim/bowl.js";
+import { nameOf } from "./sim/team.js";
+import { halfTime, matchCard, matchResult } from "./matchui.js";
+import { load, record, recordMatch, save } from "./store.js";
 
 const params = new URLSearchParams(location.search);
 const data = load(), sound = new Sound(data.sound), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("reduced");
@@ -22,14 +26,19 @@ const failed = await loadArt(k => {
 	document.getElementById("loadText").textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * LOADING.length))];
 }, !params.has("simple"));
 const view = new View(sc, { reduced });
-const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, replaying: false, bot: null, frames: [], speed: 1 };
+const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, match: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1 };
 const keys = { left: false, right: false, up: false, down: false, hit: false };
-let press = null, mouseShot = null, acc = 0, last = performance.now(), quiet = 0, seedNext = Number(params.get("seed")) || 0;
+let press = null, ball = null, mouseShot = null, acc = 0, last = performance.now(), quiet = 0, seedNext = Number(params.get("seed")) || 0;
 const seed = () => seedNext || (Math.random() * 2 ** 31) | 0;
 
 const ui = new UI(document.getElementById("ui"), (what, v) => {
 	sound.start(); sound.play("click");
-	if (what === "card") { openCard(Number(v)); }
+	if (what === "ball") { ball = v; if (document.activeElement) { document.activeElement.blur(); } }
+	else if (what === "matchCard") { app.state = "card"; app.match = null; matchCard(ui, data, app.set); }
+	else if (what === "level" || what === "where") { app.set[what === "level" ? "level" : "place"] = v; matchCard(ui, data, app.set); const b = document.querySelector(`[data-act="${what}"][data-v="${v}"]`); if (b) { b.focus(); } }
+	else if (what === "match") { startMatch(v); }
+	else if (what === "rematch") { startMatch(app.match.first); }
+	else if (what === "card") { openCard(Number(v)); }
 	else if (what === "play") { play(); }
 	else if (what === "again") { openCard(app.endless ? 0 : app.chase); }
 	else if (what === "lesson") { play(true); }
@@ -53,19 +62,22 @@ const toggleSound = () => { data.sound = !data.sound; sound.set(data.sound); sav
 view.hints = data.hints;
 function setGame(g) { endReplay(false); app.game = g; view.reset(g); acc = 0; }
 function title() {
-	app.state = "title"; app.lesson = false; view.director.title = true;
+	app.state = "title"; app.lesson = false; app.match = null; view.director.title = true;
 	setGame(new Game({ seed: 11 + (Math.random() * 500 | 0), chase: 4, setting: data.taught && Math.random() < 0.4 ? "evening" : "day" })); app.bot = makeBot({ seed: 3, sigma: 0.03 });
 	ui.title(data);
 }
-function openCard(id) { app.lesson = false; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
+const batNow = () => isOpen(data.stars, "bat", data.bat) || params.has("bat") ? params.get("bat") || data.bat : "plank";
+function startMatch(first) { app.match = new Match(MATCHES[app.set.level], { first, bat: batNow(), setting: app.set.place, today: params.get("today") }); app.lesson = app.endless = false; play(); }
+function openCard(id) { app.lesson = false; app.match = null; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
 function play(lesson = false) {
 	app.lesson = lesson;
 	view.director.title = false;
-	setGame(new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: isOpen(data.stars, "bat", data.bat) || params.has("bat") ? params.get("bat") || data.bat : "plank", setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
+	setGame(app.match && !lesson ? app.match.start(seed()) : new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
 		bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "Pinky", "mystery", "didi" ] : undefined }));
-	app.bot = params.has("auto") ? makeBot({ seed: Number(params.get("auto")) || 5, sigma: 0.035, wrong: 0.05 }) : null;
+	ball = null;
+	app.bot = params.has("auto") && !app.game.side ? makeBot({ seed: Number(params.get("auto")) || 5, sigma: 0.035, wrong: 0.05 }) : null;
 	app.state = "play"; press = null; app.hint = app.row = null;
-	ui.beginHud(app.game); speak(lesson ? "teach" : "start");
+	if (app.game.side) { tell(app.game); } ui.beginHud(app.game); speak(lesson ? "teach" : app.game.side ? "bowlStart" : "start"); if (app.game.side) { bowlTips(); }
 }
 function pause() { if (app.state === "play") { app.state = "pause"; ui.pause(data); } }
 function resume() { if (app.state === "pause") { app.state = "play"; ui.close(); last = performance.now(); } }
@@ -75,7 +87,7 @@ function speak(key, force = true, by = null) {
 	const l = pickLine(key); if (!l) { return; }
 	const g = app.game, f = by && g.fielders.find(x => x.name === by) || g.live && g.live.chaser && g.live.chaser.role === "fielder" ? g.live.chaser : g.fielders[0];
 	const T = g.team, kind = { bowler: g.bowler.kind, fielder: f.name, batter: T.on[0], partner: T.on[1], bench: T.wait[0] || T.out[0] || T.on[1] }[l.who] || l.who;
-	const name = { bowler: BOWLERS[g.bowler.kind].name, fielder: BOWLERS[f.name] ? BOWLERS[f.name].name : f.name, aunty: "Aunty", keeper: "Chhotu" }[l.who] || kind;
+	const name = { bowler: nameOf(g.bowler.kind) }[l.who] || nameOf(kind);
 	ui.speak(l, kind, name); quiet = 3.2;
 }
 // ---- replay: the game waits, the camera shows it again, then back to the batting view ----
@@ -93,14 +105,15 @@ function handle(e) {
 	if (app.state === "title") { return; }
 	sound.onEvent(e);
 	switch (e.type) {
-		case "runup": app.hint = null; ui.hush(); ui.score(g); ui.rightSide(g); if (g.lesson) { ui.showTip(LESSON.steps[g.lesson.step].text, 9); } else if (e.seen) { speak("habit"); } else if (e.tip && data.hints && (g.endless ? g.balls < 12 : g.chase.id <= 4)) { ui.showTip(e.tip, 2.6); } else if (g.bowled % 3 === 1) { speak("ready", false); } break;
-		case "newBowler": speak(e.kind); break;
-		case "newBatter": ui.score(g); ui.showTip(e.why === "turn" ? `${e.went} had a full turn. <b>${e.came}</b> bats now.` : `<b>${e.came}</b> comes in to bat.`, 2.8); speak(e.why === "turn" ? "turnOver" : "newBatter", false); break;
+		case "pressed": ui.bowl.pressed(e); sound.play(e.q > 0.6 ? "point" : "click"); break;
+		case "runup": app.hint = null; ui.hush(); ui.score(g); ui.rightSide(g); if (g.side) { if (g.bowled < 2 && !data.bowled) { ui.showTip("Now press <kbd>SPACE</kbd> when the marker is in the yellow part.", 1.6); } } else if (g.lesson) { ui.showTip(LESSON.steps[g.lesson.step].text, 9); } else if (e.seen) { speak("habit"); } else if (e.tip && data.hints && (g.endless ? g.balls < 12 : g.chase.id <= 4)) { ui.showTip(e.tip, 2.6); } else if (g.bowled % 3 === 1) { speak("ready", false); } break;
+		case "newBowler": speak(e.kind); if (g.side) { ui.rightSide(g); } break;
+		case "newBatter": if (g.side) { tell(g); } ui.score(g); ui.showTip(e.why === "turn" ? `${nameOf(e.went)} had a full turn. <b>${nameOf(e.came)}</b> bats now.` : `<b>${nameOf(e.came)}</b> comes in to bat.`, 2.8); if (g.side) { ui.rightSide(g); } speak(e.why === "turn" ? "turnOver" : "newBatter", false); break;
 		case "argue": app.row = { key: ROWS[e.kind], next: 0.15 }; ui.argue(g); break;
 		case "settled": app.row = null; ui.score(g); ui.settled(e); speak("settle" + e.how[0].toUpperCase() + e.how.slice(1)); break;
 		case "release": app.hint = g.lesson ? (LESSON.steps[g.lesson.step].shot === "run" ? "drive" : LESSON.steps[g.lesson.step].shot) : data.hints && !g.endless && g.chase.glow ? bestShot(g.flight).shot : null; break;
-		case "hit": app.hint = null; ui.showTiming(e.res, e.kph); if (g.lesson && LESSON.steps[g.lesson.step].shot === "run") { ui.showTip("Now HOLD SPACE and run!", 3); } break;
-		case "miss": app.hint = null; ui.showTiming(e.res); if (!g.lesson && Math.random() < 0.4) { speak("appeal", false); } break;
+		case "hit": app.hint = null; if (g.side) { ui.showRival(e.res, nameOf(g.team.striker)); break; } ui.showTiming(e.res, e.kph); if (g.lesson && LESSON.steps[g.lesson.step].shot === "run") { ui.showTip("Now HOLD SPACE and run!", 3); } break;
+		case "miss": app.hint = null; if (g.side) { ui.showRival(e.res, nameOf(g.team.striker)); } else { ui.showTiming(e.res); } if (!g.lesson && Math.random() < 0.4) { speak("appeal", false); } break;
 		case "traffic": if (e.kind === "cow") { ui.say("COW CROSSING", "Play stops. She is in no hurry.", { small: true, time: 3.6 }); speak("cowWalk"); break; } ui.say("GAADI! GAADI!", "Play stops for the scooter.", { small: true, time: 3.6 }); speak("traffic"); break;
 		case "trafficEnd": speak("trafficEnd"); break;
 		case "drain": speak("drain"); if (!g.rules.drainRuns) { ui.showTip("Ball in the drain! Keep running. Three is the limit.", 3.4); } break;
@@ -125,15 +138,31 @@ function result(e, g) {
 	app.hint = null; ui.outcome(e); ui.score(g);
 	if (g.lesson) { ui.tip.hidden = true; speak(e.good ? "teachGood" : "teachMiss"); return; }
 	if (g.result) { return; }
+	if (g.side) { bowlTips(e); }
 	const w = e.out ? e.out : e.line ? "line" : e.replay ? "wire" : e.wide ? "wide" : e.why === "dog" ? "dog" : e.why === "aunty" ? "aunty" : e.why === "oldWindow" ? "oldWindow" : e.why === "windowFree" ? "window" : e.why === "gate" ? "gate" : e.boundary ? (e.runs >= 6 ? "six" : "four") : e.why === "behind" ? "behind" : e.why === "miss" || e.why === "leave" ? e.why : e.runs > 0 ? "single" : null;
 	if (w) { speak(w, ![ "miss", "leave", "single", "behind" ].includes(w), e.by); }
 }
 function finish(g) {
 	app.state = "result";
 	if (g.lesson) { data.taught = true; save(data); ui.taught(); return; }
+	if (app.match) { matchOver(g); return; }
 	const before = starCount(data.stars), s = g.summary(), best = record(data, s), after = starCount(data.stars); save(data);
 	speak(g.endless ? "lost" : g.result);
 	ui.result(s, g.chase, best, data, UNLOCKS.filter(u => u.at > before && u.at <= after));
+}
+
+// ---- full match ----
+function matchOver(g) {
+	const m = app.match; m.take(g); if (g.side) { data.bowled = true; }
+	if (!m.done) { app.state = "card"; save(data); speak(g.side ? "halfBowled" : "halfBatted"); halfTime(ui, m); return; }
+	const first = recordMatch(data, m.def.id, m.won, m.stars); save(data); speak(m.won ? "matchWon" : "matchLost"); matchResult(ui, m, first);
+}
+// Which ball suits which batter: told for the first two that you ever meet. After that you see the habit, and think.
+function tell(g) { g.told ||= []; const k = g.team.striker; if (!data.bowled && g.told.length < 2 && !g.told.includes(k)) { g.told.push(k); } }
+// The first balls you ever bowl come with a word of help each.
+function bowlTips() {
+	const g = app.game; if (data.bowled || g.bowled > 1) { return; }
+	ui.showTip(g.bowled ? "Other ball, other place? Read the note about the batter on the right." : "Move the ring with the arrow keys. Then press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>4</kbd> to bowl.", 12);
 }
 
 // ---- keys and mouse ----
@@ -144,6 +173,7 @@ addEventListener("keydown", e => {
 	if (app.state === "play" && app.replaying && (e.code === "Space" || e.code === "Enter")) { e.preventDefault(); if (!e.repeat) { endReplay(); } return; }
 	if (app.state === "play") {
 		if (k) { e.preventDefault(); if (!e.repeat) { keys[k] = true; if (k === "hit") { press = heldShot(); sound.start(); } } }
+		else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) { ball = Object.keys(BALLS)[Number(e.code.slice(-1)) - 1]; sound.start(); }
 		else if (e.code === "KeyP" || e.code === "Escape") { pause(); }
 		else if (e.code === "KeyR") { play(app.lesson); }
 		else if (e.code === "KeyM") { toggleSound(); }
@@ -151,7 +181,7 @@ addEventListener("keydown", e => {
 	}
 	if (e.code === "KeyM") { toggleSound(); refresh(); }
 	if (app.state === "pause" && (e.code === "KeyP" || e.code === "Escape")) { resume(); }
-	else if ((app.state === "pause" || app.state === "result") && e.code === "KeyR") { play(app.lesson); }
+	else if ((app.state === "pause" || app.state === "result") && e.code === "KeyR") { if (app.match && app.match.done) { startMatch(app.match.first); } else { play(app.lesson); } }
 	else if (e.code === "Escape" && app.state !== "title") { title(); }
 	else if (e.code === "Space" && !e.repeat && document.activeElement === document.body) { const b = ui.screen && ui.screen.querySelector("[data-first]"); if (b) { e.preventDefault(); b.click(); } }
 	if (ui.screen && k && k !== "hit" && !e.repeat) {
@@ -164,6 +194,7 @@ addEventListener("blur", () => { for (const k of Object.keys(keys)) { keys[k] = 
 sc.renderer.domElement.addEventListener("pointerdown", e => {
 	if (app.state !== "play" || e.button) { return; }
 	if (app.replaying) { endReplay(); return; }
+	if (app.game.side) { press = "drive"; sound.start(); return; }
 	const p = view.headOf("batter") || { x: 0.45, y: 0.55 }, x = e.clientX / innerWidth - p.x, y = e.clientY / innerHeight - p.y - 0.1, a = Math.abs(x) * 1.6, b = Math.abs(y);
 	press = a < 0.1 && b < 0.1 ? "drive" : a > b ? (x > 0 ? "cut" : "pull") : y < 0 ? "loft" : "flick"; mouseShot = press; keys.hit = true; sound.start();
 });
@@ -190,8 +221,9 @@ function tick(rt, now) {
 			acc -= DT;
 			// The ball is over: show it again before the next one, if it was worth it.
 			if (app.state === "play" && data.replays && !g.lesson && g.phase === "dead" && g.t + DT > g.deadFor && view.replay.ready) { startReplay(); break; }
-			const input = app.bot ? app.bot(g) : { shot: press, run: keys.hit };
-			press = null;
+			// Seen from the bowler, right is the other way round.
+			const input = app.bot ? app.bot(g) : g.side ? { aim: { x: keys.left - keys.right, y: keys.up - keys.down }, press: !!press, ball } : { shot: press, run: keys.hit };
+			press = ball = null;
 			g.step(app.state === "play" || app.bot ? input : {});
 			for (const e of g.drain()) { handle(e); }
 			if (app.game !== g) { break; }
@@ -211,7 +243,7 @@ function render(now) {
 }
 // For tests: `app.manual = true`, then advance(seconds) moves the game by exact steps.
 const advance = secs => { for (let i = 0; i < Math.round(secs * 60); i++) { tick(1 / 60, performance.now()); } };
-window.__gully = { advance, keys, hit: s => { press = s; }, app, view, ui, sc, data, sound, play, openCard, title, startReplay, endReplay };
+window.__gully = { startMatch, matchCard: () => matchCard(ui, data, app.set), advance, keys, hit: s => { press = s; }, app, view, ui, sc, data, sound, play, openCard, title, startReplay, endReplay };
 title();
 if (params.has("lesson")) { play(true); }
 else if (params.has("chase") || params.has("endless")) { openCard(params.has("endless") ? 0 : Number(params.get("chase"))); if (params.has("go")) { play(); } }

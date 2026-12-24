@@ -4,7 +4,7 @@ import { makeRng, clamp, hyp, lerp } from "./rng.js";
 import { BALL_R, CREASE_Z, FAR_CREASE_Z, FAR_STUMPS_Z, HALF_W, HOUSES, PROPS, RUN_LEN, TWO_LINE, WIDE, buildWorld, isWide } from "./layout.js";
 import { SUB, exitOf, newBall, predict, stepBall } from "./physics.js";
 import { Batting, TEAM } from "./team.js";
-import { RELEASE_Z, buildFlight, chooseBall, flightAt, flightAtZ } from "./bowling.js";
+import { RELEASE_Z, armOf, buildFlight, chooseBall, flightAt, flightAtZ } from "./bowling.js";
 import { SWING, fitFor, resolveShot } from "./batting.js";
 import { rulesFor } from "./rules.js";
 import { BATS, SETTINGS } from "./settings.js";
@@ -31,11 +31,12 @@ export function onPath(path, d) {
 }
 
 export class Game {
+	// chase: a number on the ladder, or a whole description of the same kind (one half of a match).
 	constructor({ seed = 1, chase = 1, endless = false, lesson = false, today = null, bat = "plank", setting = null, bowlers = undefined } = {}) {
 		this.seed = seed;
 		this.rng = makeRng(seed);
 		this.endless = endless; this.lesson = lesson ? { step: 0, tries: 0 } : null; this.bowlers = bowlers;
-		this.chase = lesson ? LESSON : endless ? endlessAt(0, bowlers) : CHASES[chase - 1];
+		this.chase = lesson ? LESSON : endless ? endlessAt(0, bowlers) : typeof chase === "object" ? chase : CHASES[chase - 1];
 		this.bat = BATS[bat] || BATS.plank; this.setting = setting || this.chase.setting || "day"; this.place = SETTINGS[this.setting];
 		this.today = today || this.chase.today;
 		this.rules = rulesFor(this.today);
@@ -44,7 +45,7 @@ export class Game {
 		this.runs = 0; this.balls = 0; this.wickets = 0; this.bowled = 0;
 		this.log = [];
 		// Everybody bats: short turns in a short chase.
-		this.team = new Batting(lesson ? Infinity : endless ? 6 : Math.max(2, Math.ceil(this.chase.balls / 5)));
+		this.team = new Batting(lesson ? Infinity : endless ? 6 : Math.max(2, Math.ceil(this.chase.balls / 5)), this.roster);
 		this.dispute = null; this.lastDispute = -9;
 		this.habit = { shot: null, n: 0 };     // the shot you keep playing, and how many times in a row
 		this.broken = [];
@@ -54,7 +55,7 @@ export class Game {
 		this.result = null;
 		this.ball = { ...newBall(0, 1, RELEASE_Z, 0, 0, 0), shown: false };
 		this.run = { p: 0, dir: 0, runs: 0, atFar: false, armed: false };
-		const c0 = COW_SPOTS.left[0];
+		const c0 = this.cowSpots.left[0];
 		this.cow = { x: c0[0], z: c0[1], tx: c0[0], tz: c0[1], heading: 0, walking: false, side: "left" };
 		this.dark = false;
 		this.dog = { on: false, x: -8, z: -9, state: "away" };
@@ -66,6 +67,8 @@ export class Game {
 		this.enter("ready");
 		this.readyFor = 2.4;
 	}
+	// Who bats, and what everybody is a little better or worse at.
+	get roster() { return TEAM; }
 	emit(type, data = {}) { this.events.push({ ...data, type, time: this.time }); }
 	drain() { const e = this.events; this.events = []; return e; }
 	enter(phase) { this.phase = phase; this.t = 0; }
@@ -74,6 +77,7 @@ export class Game {
 	get everyone() { return [ ...this.fielders, this.bowler, this.keeper ]; }
 
 	// ---- between balls ----
+	somebody(...a) { return somebody(...a); }
 	setField(first) {
 		const c = this.chase, name = this.rng.pick(c.fields), F = FIELDS[name];
 		this.fieldName = F.name;
@@ -84,6 +88,7 @@ export class Game {
 			if (first) { this.fielders[i].x = hx; this.fielders[i].z = hz; }
 		}
 	}
+	get cowSpots() { return COW_SPOTS; }
 	// Who bowls the next ball.
 	get nextKind() {
 		if (this.endless) { return endlessAt(this.balls, this.bowlers).bowlers[0]; }
@@ -101,7 +106,7 @@ export class Game {
 		if (this.dark) { this.dark = false; this.emit("lightsBack"); }
 		else if (this.place.powerCut && !this.lesson && this.time - (this.lastCut ?? -20) > 45 && this.rng.chance(0.2)) { this.dark = true; this.lastCut = this.time; this.emit("powercut"); }
 		if (this.rng.chance(0.4)) {
-			const s = this.rng.pick(COW_SPOTS[this.cow.side]);
+			const s = this.rng.pick(this.cowSpots[this.cow.side]);
 			this.cow.tx = s[0]; this.cow.tz = s[1];
 		}
 		this.enter("ready");
@@ -155,7 +160,7 @@ export class Game {
 		this.lastTraffic = this.time;
 		this.enter("traffic");
 		if (this.trafficKind === "cow") {
-			const c = this.cow, to = c.side === "left" ? "right" : "left", s = COW_SPOTS[to][0], d = hyp(s[0] - c.x, s[1] - c.z);
+			const c = this.cow, to = c.side === "left" ? "right" : "left", s = this.cowSpots[to][0], d = hyp(s[0] - c.x, s[1] - c.z);
 			c.side = to; c.tx = s[0]; c.tz = s[1];
 			this.traffic = { kind: "cow", d: 0, t: 0, dur: d / 1.55 };
 			this.bowler.tx = this.bowler.x; this.bowler.tz = this.bowler.z;
@@ -198,11 +203,12 @@ export class Game {
 	}
 	stepReady() {
 		this.walkHome(3.4);
-		const start = { fast: -23.5, spin: -17.6, mystery: -19, didi: -21 }[this.bowler.kind];
-		this.bowler.tx = 0; this.bowler.tz = start; this.move(this.bowler, 4);
+		this.bowler.tx = 0; this.bowler.tz = armOf(this.bowler.kind).from; this.move(this.bowler, 4);
 		if (this.run.p !== 0) { this.run.p = Math.max(0, this.run.p - DT * RUN_SPEED / RUN_LEN); this.run.dir = this.run.p > 0 ? -1 : 0; }
-		if (this.t > this.readyFor && this.run.p === 0) { this.startRunup(); }
+		if (this.t > this.readyFor && this.run.p === 0 && this.wantsBall()) { this.startRunup(); }
 	}
+	// The other side bowls when it is ready. When you bowl, you decide (see bowl.js).
+	wantsBall() { return true; }
 	stepRunup() {
 		this.walkHome(2.4);
 		const u = clamp(this.t / this.plan.runup, 0, 1);
@@ -210,12 +216,15 @@ export class Game {
 		this.bowler.z = lerp(this.plan.from, RELEASE_Z - 0.12, u * u * 0.35 + u * 0.65);
 		if (this.trafficAt !== null && this.t > this.trafficAt) { this.trafficAt = null; this.startTraffic(); return; }
 		if (u >= 1) {
+			this.letGo();
 			this.ball = { ...newBall(this.plan.x, this.plan.height, RELEASE_Z, 0, 0, 0), shown: true };
 			this.pitched = false;
 			this.enter("flight");
 			this.emit("release", { kind: this.plan.kind, ball: this.plan.type, bounce: this.flight.bounce });
 		}
 	}
+	// The last moment before the ball leaves the hand.
+	letGo() {}
 	stepTraffic() {
 		const s = this.traffic;
 		s.t += DT;
@@ -229,7 +238,7 @@ export class Game {
 		}
 	}
 	// Everybody holds the same bat a little differently.
-	get batNow() { const b = this.bat, m = TEAM[this.team.striker]; return this.lesson ? b : { ...b, power: b.power * m.power, reach: (b.reach ?? 1) * m.reach, calm: (b.calm ?? 1) * m.calm }; }
+	get batNow() { const b = this.bat, m = this.roster[this.team.striker]; return this.lesson ? b : { ...b, power: b.power * m.power, reach: (b.reach ?? 1) * m.reach, calm: (b.calm ?? 1) * m.calm }; }
 	stepFlight(input) {
 		const f = this.flight;
 		if (input.shot && !this.swing) {
@@ -489,7 +498,7 @@ export class Game {
 			f.cool = 0.55;
 			if (air || one) {
 				const p = air ? clamp((1.1 - 0.024 * speed - 0.22 * stretch) * (0.35 + 0.65 * skill), 0.08, 0.97) : clamp((0.9 - 0.035 * speed - 0.2 * stretch) * skill, 0.05, 0.85);
-				if (this.rng.chance(p)) {
+				if (this.rng.chance(this.hands(p, f))) {
 					this.holder = f; b.vx = b.vy = b.vz = 0;
 					this.emit("catch", { by: f.name, one, x: b.x, y: b.y, z: b.z });
 					this.finish({ out: one ? "oneBounce" : "caught", by: f.name });
@@ -514,6 +523,9 @@ export class Game {
 			return;
 		}
 	}
+	// The chance that a catch sticks, and that a throw hits.
+	hands(p) { return p; }
+	aim(p) { return p; }
 	sendSearcher() {
 		const L = this.live;
 		let near = null;
@@ -550,7 +562,7 @@ export class Game {
 		const d0 = hyp(f.x, f.z), d1 = hyp(f.x, f.z - FAR_STUMPS_Z), end = d0 < d1 ? 0 : 1, dist = Math.min(d0, d1);
 		const tz = end ? FAR_STUMPS_Z : 0;
 		if (dist < 1.1) { this.breakStumps(end); if (this.phase === "live") { f.hold = 0.3; } return; }
-		const direct = this.rng.chance(clamp(0.66 - 0.022 * dist, 0.16, 0.6) * this.chase.skill);
+		const direct = this.rng.chance(this.aim(clamp(0.66 - 0.022 * dist, 0.16, 0.6) * this.chase.skill, f));
 		this.thrown = { x: b.x, y: b.y, z: b.z, tx: 0, tz, end, t: 0, dur: Math.max(0.12, dist / THROW), dist, direct };
 		f.cool = 0.8;
 		this.holder = null;
@@ -687,10 +699,13 @@ export class Game {
 		this.deadFor = r.out ? 2.6 : r.boundary ? 2.3 : r.why === "dog" ? 2.8 : 1.25;
 		this.emit("result", this.last);
 		const c = this.chase;
-		if (c.target !== null && this.runs >= c.target) { this.result = "won"; }
-		else if (this.wickets >= c.wickets || this.ballsLeft <= 0) { this.result = "lost"; }
+		if (c.target !== null && this.runs >= c.target) { this.result = this.verdict(true); }
+		else if (this.wickets >= c.wickets || this.ballsLeft <= 0) { this.result = this.verdict(false); }
 		this.dispute = this.result ? null : this.isClose(r);
 	}
+
+	// there: the batting side has its runs. Without a target the innings only ends.
+	verdict(there) { return there ? "won" : this.chase.target === null && !this.endless ? "set" : "lost"; }
 
 	// ---- was it out? ----
 	// Only a close call is worth a fight: never in the first over, once in a chase, and in Endless not twice in four overs.

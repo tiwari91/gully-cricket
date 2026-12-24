@@ -4,8 +4,8 @@ import { withPage } from "./browser.mjs";
 const res = await withPage(async (page, errors) => {
 	const places = await page.evaluate(async () => {
 		const G = window.__gully, a = G.app, wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
-		for (const [ name, id, high ] of [ [ "day", 5, true ], [ "evening", 7, true ], [ "rain", 6, true ], [ "low", 7, false ] ]) {
-			G.sc.quality(high); G.openCard(id); G.play(); await wait(700); a.frames.length = 0; await wait(2300);
+		for (const [ name, id, high ] of [ [ "day", 5, true ], [ "evening", 7, true ], [ "rain", 6, true ], [ "bowling", 0, true ], [ "low", 7, false ] ]) {
+			G.sc.quality(high); if (id) { G.openCard(id); G.play(); } else { G.startMatch("bowl"); } await wait(700); a.frames.length = 0; await wait(2300);
 			const d = a.frames.slice(1).map((x, i) => x[0] - a.frames[i][0]).sort((x, y) => x - y), r = G.sc.renderer.info.render, draw = a.frames.map(x => x[1]).sort((x, y) => x - y);
 			out[name] = { median: +d[Math.floor(d.length / 2)].toFixed(1), p95: +d[Math.floor(d.length * 0.95)].toFixed(1), worst: +d[d.length - 1].toFixed(1), draw95: +draw[Math.floor(draw.length * 0.95)].toFixed(1), calls: r.calls, triangles: r.triangles };
 		}

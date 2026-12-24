@@ -63,6 +63,17 @@ export const BOWLERS = {
 	}
 };
 
+// Your five friends with the ball. pace, turn, spray: what each of them is good at (a smaller spray is straighter).
+const ours = (name, role, style, pace, turn, spray, height) => ({ name, role, style, pace, turn, spray, height, runup: 1.6, from: -18.4, x: -0.3 });
+export const OURS = {
+	Chiku: ours("Chiku", "A bit of everything.", "fast", 1, 1, 1, 1.7),
+	Bunty: ours("Bunty", "Long arms. The fast one.", "fast", 1.07, 0.9, 1.1, 1.66),
+	Rani: ours("Rani", "Spins it round corners.", "spin", 0.98, 1.35, 1, 1.66),
+	Golu: ours("Golu", "Heavy ball. Sometimes it even goes straight.", "fast", 1.05, 1, 1.3, 1.68),
+	Appu: ours("Appu", "Slow, small, never misses the spot.", "chuck", 0.94, 1.1, 0.6, 1.5)
+};
+export const armOf = k => BOWLERS[k] || OURS[k];
+
 export function chooseBall(rng, kind, chase) {
 	const B = BOWLERS[kind];
 	const list = Object.entries(B.balls).filter(([ k ]) => !(chase.noBalls || []).includes(k));

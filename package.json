@@ -1,7 +1,7 @@
 {
 	"name": "gully-cricket",
-	"version": "3.2.0",
-	"description": "Quick cricket chases in a narrow Indian lane. A 3D browser game.",
+	"version": "3.3.0",
+	"description": "Cricket in a narrow Indian lane: bat, bowl, argue. A 3D browser game.",
 	"type": "module",
 	"private": true,
 	"license": "MIT",

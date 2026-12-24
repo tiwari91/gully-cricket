@@ -2,7 +2,8 @@
 import { SHOTS, PERFECT, GOOD, MISS } from "./sim/batting.js";
 import { BOWLERS } from "./sim/bowling.js";
 import { CHASES, FIELDS, LESSON } from "./sim/chases.js";
-import { TEAM } from "./sim/team.js";
+import { TEAM, nameOf } from "./sim/team.js";
+import { BowlHud, bowlHelp, bowlNotes, bowlSlate } from "./matchui.js";
 import { BATS, SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
 import { RULE_CARD, TODAY } from "./sim/rules.js";
 import { TITLES, WHY } from "./lines.js";
@@ -24,7 +25,7 @@ export class UI {
 		this.shotEls = Object.fromEntries([ ...this.shots.children ].map(e => [ e.dataset.s, e ]));
 		this.runs.innerHTML = "<p><span class='a'></span><span class='b'></span></p><div class='track'><i></i></div>";
 		this.rA = this.runs.querySelector(".a"); this.rB = this.runs.querySelector(".b"); this.rI = this.runs.querySelector("i");
-		this.until = {};
+		this.until = {}; this.bowl = new BowlHud(this);
 		root.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) { act(b.dataset.act, b.dataset.v); } });
 	}
 	show(html, cls = "veil") { this.close(); this.screen = el("div", cls, html); this.root.append(this.screen); const b = this.screen.querySelector("[data-first]"); if (b) { b.focus({ preventScroll: true }); } }
@@ -36,6 +37,7 @@ export class UI {
 		this.show(`<h1 class="logo">Gully<span>Cricket</span></h1><p class="tag">My bat, so I bat first.</p>
 			<div class="menu">${first ? `<button class="btn main" data-first data-act="lesson">First over <small>learn in 2 minutes</small></button>` : ""}
 			<button class="btn ${first ? "" : "main"}" ${first ? "" : "data-first"} data-act="card" data-v="${next.id}">${n ? "Next chase" : first ? "Skip to chase 1" : "Play"} <small>${first ? "" : next.id + ". " + next.title}</small></button>
+			<button class="btn" data-act="matchCard">Full match <small>bat and bowl</small></button>
 			<button class="btn" data-act="ladder">All chases <small>${n} / 24 \u2605</small></button>
 			<button class="btn" data-act="card" data-v="0">Endless <small>${d.endless.runs ? "best " + d.endless.runs : "3 wickets"}</small></button>
 			<button class="btn" data-act="kit">Kit bag <small>${BATS[d.bat].name}</small></button>
@@ -60,6 +62,7 @@ export class UI {
 			<div class="keys">${Object.entries(SHOTS).map(([ k, s ]) => `<div><kbd>${ARROW[k].replace(" + SPACE", "")}</kbd><b>${s.label}</b>${USE[k]}</div>`).join("")}</div>
 			<p>Early drags the ball left and up in the air. Late sends it right. On time, it goes where you want.</p>
 			<p style="margin-top:10px">After the hit, press and <b>hold</b> <kbd>SPACE</kbd> to run. Let go to stop. Let go early and you turn back.</p>
+			<p style="margin-top:14px">In a full match you also bowl. Read the note about the batter, then choose a ball that he or she does not like.</p>${bowlHelp()}
 			<p style="margin-top:10px">Watch the bowler: a tug at the vest or a look at the sky means something. The ring shows where the ball will land: <b style="color:#ff9d5c">short</b>, <b>good</b> or <b style="color:#7fe3ff">full</b>.</p>
 			<p style="margin-top:10px"><kbd>P</kbd> pause &nbsp; <kbd>R</kbd> start again &nbsp; <kbd>M</kbd> sound &nbsp; Mouse: point above, below, left or right of the batter and click.</p>
 			<div class="row"><button class="btn main" data-first data-act="title">Got it</button><button class="btn" data-act="lesson">First over</button><button class="btn" data-act="rules" data-v="title">House rules</button></div></div>`);
@@ -92,14 +95,16 @@ export class UI {
 	}
 
 	// ---- while playing ----
-	beginHud(game) { this.close(); this.hud.hidden = false; for (const e of [ this.banner, this.timing, this.runs, this.bubble, this.tip ]) { e.hidden = true; } this.until = {}; this.score(game); this.rightSide(game); }
+	beginHud(game) { this.close(); this.hud.hidden = false; for (const e of [ this.banner, this.timing, this.runs, this.bubble, this.tip ]) { e.hidden = true; } this.until = {}; this.bowl.hide(); this.score(game); this.rightSide(game); }
 	replay(on) { this.again.hidden = !on; this.hud.classList.toggle("away", on); }
 	score(g) {
 		if (g.lesson) { const st = LESSON.steps[g.lesson.step]; this.slate.innerHTML = `<div class="n">First over</div><div class="s">Step ${g.lesson.step + 1} of ${LESSON.steps.length}: ${st.shot === "run" ? "running" : SHOTS[st.shot].label.toLowerCase()}</div><div class="balls">${LESSON.steps.map((_, i) => `<i class="${i < g.lesson.step ? "r4" : "todo"}">${i < g.lesson.step ? "\u2713" : ""}</i>`).join("")}</div>`; return; }
-		const c = g.chase, need = g.need;
-		const head = g.endless ? `${g.runs} run${g.runs === 1 ? "" : "s"}` : need > 0 ? `Need ${need} in ${g.ballsLeft}` : "Won!";
+		const c = g.chase, need = g.need, open = g.chase.target === null && !g.endless;
+		const head = g.endless || open ? `${g.runs} run${g.runs === 1 ? "" : "s"}` : need > 0 ? `Need ${need} in ${g.ballsLeft}` : "Won!";
 		const list = g.log.slice(-14).map(l => { const t = l.out ? (l.runs > 0 ? l.runs + "W" : "W") : l.replay ? "\u21BB" : l.wide ? "wd" : l.runs; return `<i class="${l.out ? "w" : l.runs >= 6 ? "r6" : l.runs >= 4 ? "r4" : ""}">${t}</i>`; }).join("") + (g.endless ? "" : "<i class='todo'></i>".repeat(Math.max(0, Math.min(14, g.ballsLeft))));
-		this.slate.innerHTML = `<div class="n">${head}</div><div class="s">${g.endless ? `Ball ${g.balls + 1}` : `${g.runs} of ${c.target}`}</div><div class="bricks">${Array.from({ length: c.wickets }, (_, i) => `<span class="brick ${i < c.wickets - g.wickets ? "" : "gone"}"></span>`).join("")}<span style="margin-left:5px">wickets</span></div><div class="balls">${list}</div>${this.turn(g)}`;
+		const bricks = `<div class="bricks">${Array.from({ length: c.wickets }, (_, i) => `<span class="brick ${i < c.wickets - g.wickets ? "" : "gone"}"></span>`).join("")}<span style="margin-left:5px">wickets</span></div>`;
+		if (g.side) { this.slate.innerHTML = bowlSlate(g, bricks, list); return; }
+		this.slate.innerHTML = `<div class="n">${head}</div><div class="s">${g.endless ? `Ball ${g.balls + 1}` : open ? `${Math.max(0, g.ballsLeft)} ball${g.ballsLeft === 1 ? "" : "s"} left. Make many.` : `${g.runs} of ${c.target}`}</div>${bricks}<div class="balls">${list}</div>${this.turn(g)}`;
 	}
 	// Who bats, how long still, and who comes after.
 	turn(g) {
@@ -114,6 +119,7 @@ export class UI {
 	}
 	rightSide(g) { const b = BOWLERS[g.bowler.kind];
 		if (g.lesson) { this.right.innerHTML = `<button class="chip" data-act="skipLesson">Skip the lesson</button>`; return; }
+		if (g.side) { this.right.innerHTML = bowlNotes(g); return; }
 		const F = Object.values(FIELDS).find(f => f.name === g.fieldName); this.right.innerHTML = `<p><b>${b.name}</b> to bowl.</p><p>${g.fieldName}. <b>${F.hint}.</b></p>${g.today === "none" || g.bowled > 1 ? "" : `<p>${TODAY[g.today].text}</p>`}`; }
 	say(text, sub = "", { out = false, small = false, time = 1.9 } = {}) {
 		this.banner.className = "banner"; void this.banner.offsetWidth; this.banner.className = `banner pop${out ? " out" : ""}${small ? " small" : ""}`;
@@ -141,6 +147,11 @@ export class UI {
 		this.timing.className = `timing ${res.miss ? "" : res.label === "Perfect" ? "perfect" : ""}`;
 		this.timing.innerHTML = `<p>${fit}${kph && !res.edge ? ` <em>${kph} km/h</em>` : ""}</p><div class="bar"><i style="left:${(u * 100).toFixed(1)}%"></i></div>`; this.timing.hidden = false; this.until.timing = 1.7;
 	}
+	// The other side bats: say in words what the batter did wrong.
+	showRival(res, name) {
+		const t = res.miss ? { "Too early": "swings too early!", "Too late": "swings too late!" }[res.why] || "plays the wrong shot!" : res.edge ? "only touches it." : res.label === "Perfect" ? "hits it perfectly." : res.tq > 0.7 ? "hits it well." : res.e < 0 ? "is too early." : "is too late.";
+		this.timing.className = "timing"; this.timing.innerHTML = `<p><b>${name}</b> ${t}</p>`; this.timing.hidden = false; this.until.timing = 1.5;
+	}
 	speak(line, kind, name) { this.line = { ...line, kind }; this.bubble.innerHTML = `${name ? `<small>${name}</small>` : ""}${line.text}`; this.until.bubble = Math.max(1.7, 0.9 + line.text.length * 0.045); this.bubble.hidden = false; }
 	hush() { this.bubble.hidden = true; delete this.until.bubble; }
 	showTip(text, time = 3) { this.tip.innerHTML = text; this.tip.hidden = false; this.until.tip = time; }
@@ -151,12 +162,15 @@ export class UI {
 			const x = p ? p.x * W : W * 0.5, y = p ? p.y * H : H * 0.36;
 			// Keep clear of the score, the keys, and the middle where the ball is.
 			let cx = Math.max(half, Math.min(W - half, x)), cy = Math.max(h + (cx < 300 + half || cx > W - 360 - half ? 170 : 10), Math.min(H - 90, y - 8));
+			// While you aim, nothing covers the pitch.
+			if (g.side && (g.phase === "ready" || g.phase === "runup")) { cx = cx > W * 0.5 ? Math.max(cx, W * 0.86) : Math.min(cx, W * 0.14); cx = Math.max(half, Math.min(W - half, cx)); cy = Math.max(cy, h + 230); }
 			// During a big moment the line moves to the corner, out of the picture.
 			if (g.phase === "dead" && (g.last.out || g.last.boundary) || !this.banner.hidden) { cx = half + 14; cy = H - 34; }
+			if (g.side && g.phase !== "ready" && g.phase !== "runup" && g.phase !== "argue") { cx = W - half - 14; cy = H - 34; }
 			this.bubble.style.left = cx + "px"; this.bubble.style.top = cy + "px"; this.bubble.classList.toggle("edge", !p || Math.abs(cx - x) > 30 || Math.abs(cy - y) > 40);
 		}
 		const live = g.phase === "live", run = live && g.live && !(g.live.plan && g.live.plan.end && [ "end", "gate", "alley", "over", "window", "behind" ].includes(g.live.plan.end.kind) && g.run.dir === 0 && !g.holder);
-		this.shots.hidden = live || g.phase === "argue" || (g.phase === "flight" && !hint) || g.phase === "dead" || g.phase === "over"; this.runs.hidden = !run;
+		this.bowl.tick(g, dt); this.shots.hidden = !!g.side || live || g.phase === "argue" || (g.phase === "flight" && !hint) || g.phase === "dead" || g.phase === "over"; this.runs.hidden = !run || !!g.side;
 		if (run) {
 			const r = g.runRisk(), R = g.run, c = r.margin > 0.45 ? "safe" : r.margin > 0.05 ? "risky" : "no";
 			this.rA.innerHTML = R.dir ? (R.turned ? "Going back!" : "Running") : "Hold <kbd>SPACE</kbd> to run"; this.rB.className = "b " + c; this.rB.textContent = R.dir ? (c === "safe" ? "Easy" : c === "risky" ? "Quick!" : "Danger!") : (c === "safe" ? "Safe run" : c === "risky" ? "Risky" : "No run there");

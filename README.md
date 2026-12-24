@@ -1,6 +1,6 @@
 # Gully Cricket
 
-Quick cricket chases in a narrow Indian lane. You bat, because it is your bat.
+Cricket in a narrow Indian lane. You bat, because it is your bat. In a full match you also bowl.
 
 Play it: https://tiwari91.github.io/gully-cricket/ (desktop browser, keyboard)
 
@@ -27,6 +27,14 @@ Then open http://localhost:8877. To use another port: `PORT=8878 npm start`.
 | P or Esc | Pause |
 | R | Start again |
 | M | Sound on or off |
+
+When you bowl:
+
+| Key | What it does |
+|---|---|
+| Arrow keys | Move the ring where the ball will land |
+| 1, 2, 3, 4 | Fast, slow, spin left, spin right. The bowler starts to run |
+| SPACE | Let the ball go when the marker is in the yellow part. The same press for a catch and a throw |
 
 W A S D work like the arrow keys. With a mouse, point above, below, left or right of the batter and click.
 
@@ -69,6 +77,15 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - A fielder takes the ball in both hands and winds up, and the ball leaves the hand as the arm comes over.
 - Chase 2 needs 17, chase 3 needs 22, chase 4 needs 21 and chase 5 needs 29. The chance to win stays about the same as in version 3.1.
 
+## What is new in version 3.3
+
+- Full match: your team bats, and you bowl at the other side, in the order that you choose. Three levels: friendly, serious and grudge. If the runs are the same, you win, because it is your bat.
+- You bowl: choose one of four balls, aim the ring, and press at the right moment. Too early goes further, too late is shorter. The dotted line turns gold if the ball will hit the wicket, and red if it will be a wide.
+- Every batter of the other side has a habit. One pulls everything, one looks at his new shoes, one runs for everything. For the first two batters the game tells you the right ball. After that you find it.
+- The same ball again and again gets hit. A change of speed is a surprise.
+- One press in the field: for a catch, and for a throw at the wicket while they run.
+- Lower houses behind the batter, so that the bowler sees sky.
+
 The timing windows, the speeds of the first three bowlers and the batting camera are the same as in version 1. A test makes sure that they stay the same.
 
 For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?endless&go&place=rain`, `?endless&go&bowler=didi`, `?chase=1&go&bat=gold`. `?simple` plays with the simple shapes and downloads no models.
@@ -77,10 +94,11 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 
 | Folder | What is in it |
 |---|---|
-| `js/sim/` | The game itself: lane, ball flight, bowling, shots, fielding, rules, chases. No drawing. Fixed step of 1/120 s and a seeded random generator, so it also runs in Node |
+| `js/sim/` | The game itself: lane, ball flight, bowling, shots, fielding, rules, chases. `bowl.js` is the half in which you bowl, `match.js` puts two halves together. No drawing. Fixed step of 1/120 s and a seeded random generator, so it also runs in Node |
 | `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `poses.js` has the poses, `people.js` has the simple people |
 | `models/` | The sculpted models (`.glb`) and the painted walls and ground (`.webp`). Made by the scripts in `tools/blender/` |
-| `js/view/` | Reads the simulation and moves the art. `mover.js` turns and moves the bodies, `life.js` is the bench and what people do while they wait. `swing.js` is the way of the bat, `feet.js` keeps feet in place. Camera, slow motion, replay, light, dust, ball trail |
+| `js/view/` | Reads the simulation and moves the art. `mover.js` turns and moves the bodies, `life.js` is the bench and what people do while they wait. `swing.js` is the way of the bat, `feet.js` keeps feet in place. `aim.js` is the ring and the dotted line when you bowl. Camera, slow motion, replay, light, dust, ball trail |
+| `js/matchui.js` | The screens of a full match, and the keys and the bar while you bowl |
 | `js/ui.js`, `js/audio.js`, `js/lines.js`, `js/store.js` | Text on screen, sounds, spoken lines, saved results |
 
 ## Tests
@@ -89,6 +107,7 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 npm test          # the rules: no browser, about 5 seconds
 npm run check     # everything, at the same time where possible: under 40 seconds
 npm run balance   # how often pretend players win each chase
+node tools/matches.mjs   # the same for the full matches
 ```
 
 The browser tests need Playwright and Chrome. Set `PLAYWRIGHT_FROM` to a package.json that has Playwright. All of them share one Chrome. `tests/frames.mjs` measures how fast the pictures are drawn, so it runs alone first. A test that takes longer than 100 seconds is stopped.

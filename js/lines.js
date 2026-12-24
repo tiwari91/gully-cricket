@@ -59,6 +59,16 @@ export const LINES = {
 	settleToss: [ [ "keeper", "Slipper toss. Right side up. Done!" ], [ "bowler", "The slipper has spoken." ], [ "partner", "That slipper is not neutral. Okay, okay." ] ],
 	settleElder: [ [ "aunty", "Enough! That is my decision. Play quietly." ], [ "aunty", "I saw everything. Now shut up and bowl." ], [ "aunty", "One more shout and I keep the ball AND the bat." ] ],
 	settleAgain: [ [ "keeper", "Okay, baby over. Bowl it again." ], [ "bowler", "Fine! Again! I will do it again!" ], [ "partner", "Bowl again, everybody is friends." ], [ "bench", "Do it again! I was not looking!" ] ],
+	bowlStart: [ [ "keeper", "We bowl! Everybody look dangerous." ], [ "fielder", "I will stand here. The ball never comes here." ], [ "bowler", "Give me the ball. No, the other ball. There is only one? Give me that." ], [ "keeper", "Field ready? Pockets empty? Good." ] ],
+	Chiku: [ [ "bowler", "My bat, my ball, my over." ], [ "bowler", "I can bowl everything. A little." ], [ "keeper", "Chiku bowls. Somebody hold his bat." ] ],
+	Bunty: [ [ "bowler", "Move back. No, more. More." ], [ "bowler", "Long arms, short match." ], [ "keeper", "Bunty is bowling fast. My gloves are not happy." ] ],
+	Rani: [ [ "bowler", "Watch it turn. You will not see it." ], [ "bowler", "It goes left. Or right. I know which." ], [ "keeper", "Rani spins. Nobody blink." ] ],
+	Golu: [ [ "bowler", "Heavy ball coming. Mind the bricks." ], [ "bowler", "Straight? I will try straight." ], [ "keeper", "Golu to bowl. Everybody hold the lane." ] ],
+	Appu: [ [ "bowler", "I practised on a biscuit. I hit the biscuit." ], [ "bowler", "Small steps. Big trouble." ], [ "keeper", "Appu never misses. Ask the biscuit." ] ],
+	halfBowled: [ [ "keeper", "Half time! Water, water." ], [ "partner", "Your turn. Try to do better." ], [ "keeper", "Change sides. Do not change the score." ] ],
+	halfBatted: [ [ "partner", "Enough runs? Nearly enough runs?" ], [ "keeper", "Half time! Who has the ball?" ], [ "partner", "Now we have to run after it. My knees know." ] ],
+	matchWon: [ [ "keeper", "We won! Both halves! With our own hands!" ], [ "partner", "Tell the next lane. Tell every lane." ], [ "keeper", "Good match. Same time tomorrow, same result please." ] ],
+	matchLost: [ [ "keeper", "Good match. The wrong side won, but good match." ], [ "partner", "Tomorrow. Tomorrow we are ready." ], [ "keeper", "They were lucky. Eleven times." ] ],
 	teach: [ [ "bowler", "Slow ball, beta. Watch it all the way." ], [ "bowler", "No hurry. The ball is coming to you." ], [ "bowler", "Good players wait. Then they do not wait." ] ],
 	teachGood: [ [ "bowler", "Shabash! That is the one." ], [ "bowler", "See? Easy. Now do it a thousand times." ], [ "partner", "Look at you! Like on TV!" ], [ "bowler", "Good. One samosa for you." ] ],
 	teachMiss: [ [ "bowler", "Again. No problem. I have all evening." ], [ "bowler", "Close, close. Next one." ], [ "partner", "I also did that. For two years." ] ]
@@ -79,6 +89,6 @@ export function pickLine(key, random = Math.random) {
 }
 export const TITLES = { bowled: "BOWLED!", caught: "CAUGHT!", oneBounce: "ONE HAND, ONE BOUNCE!", window: "WINDOW GAYI!", over: "SIX... AND OUT!", runout: "RUN OUT!" };
 export const WHY = {
-	bowled: "The ball hit your wicket.", caught: "Caught on the full.", oneBounce: "House rule: the ball went up, bounced once, and was taken in one hand.",
+	bowled: "The ball hit the wicket.", caught: "Caught on the full.", oneBounce: "House rule: the ball went up, bounced once, and was taken in one hand.",
 	window: "House rule: broken window is out.", over: "House rule: over a roof or a wall is six, and you are out.", runout: "You were between the wickets when they broke the stumps."
 };

@@ -9,8 +9,8 @@ export const TEAM = {
 	Appu: { power: 0.95, reach: 1.02, calm: 0.85, says: "small and very serious" }
 };
 export class Batting {
-	constructor(turn) {
-		const all = Object.keys(TEAM);
+	constructor(turn, roster = TEAM) {
+		const all = this.all = Object.keys(roster);
 		this.on = all.slice(0, 2); this.wait = all.slice(2); this.out = []; this.turn = turn;
 		this.faced = Object.fromEntries(all.map(n => [ n, 0 ])); this.runs = { ...this.faced }; this.batted = new Set(this.on);
 	}
@@ -27,3 +27,6 @@ export class Batting {
 		return came ? { came, went: was, why: out ? "out" : "turn" } : null;
 	}
 }
+// What everybody is called.
+const NAMES = { fast: "Raju", spin: "Uncle ji", mystery: "Guddu", didi: "Meera didi", keeper: "Chhotu", aunty: "Aunty" };
+export const nameOf = k => NAMES[k] || k;

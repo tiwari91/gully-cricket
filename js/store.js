@@ -1,10 +1,10 @@
 // Best results and settings, kept in this browser only.
 const KEY = "gully-cricket-v1";
-export const fresh = () => ({ stars: {}, best: {}, endless: { runs: 0, balls: 0 }, lanes: {}, bat: "plank", lane: "day", taught: false, replays: true, sound: true, high: true, hints: true });
+export const fresh = () => ({ stars: {}, best: {}, endless: { runs: 0, balls: 0 }, lanes: {}, matches: {}, bat: "plank", lane: "day", taught: false, replays: true, sound: true, high: true, hints: true });
 export function load(box = globalThis.localStorage) {
 	try {
 		const d = JSON.parse(box.getItem(KEY) || "null"), f = fresh();
-		return d && typeof d === "object" ? { ...f, ...d, stars: { ...d.stars }, best: { ...d.best }, endless: { ...f.endless, ...d.endless }, lanes: { ...(d.endless && d.endless.runs ? { day: d.endless } : {}), ...d.lanes } } : f;
+		return d && typeof d === "object" ? { ...f, ...d, stars: { ...d.stars }, best: { ...d.best }, matches: { ...d.matches }, endless: { ...f.endless, ...d.endless }, lanes: { ...(d.endless && d.endless.runs ? { day: d.endless } : {}), ...d.lanes } } : f;
 	} catch { return fresh(); }
 }
 export function save(data, box = globalThis.localStorage) { try { box.setItem(KEY, JSON.stringify(data)); } catch { /* private window: play on without saving */ } }
@@ -23,3 +23,7 @@ export function record(data, s) {
 	return better;
 }
 export const unlocked = (data, id) => id === 1 || (data.stars[id - 1] || 0) > 0;
+// A finished full match. Returns true for the very first win.
+export function recordMatch(data, id, won, stars) {
+	const first = won && !Object.values(data.matches).some(m => m.won), m = data.matches[id] || { won: 0, lost: 0, stars: 0 }; m[won ? "won" : "lost"]++; m.stars = Math.max(m.stars, stars); data.matches[id] = m; return first;
+}
