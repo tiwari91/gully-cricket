@@ -12,7 +12,7 @@ const DRAG = 0.0105;          // per metre
 // Moves the ball one small step. `hit(kind, data)` is called for each contact.
 export function stepBall(b, boxes, hit) {
 	const dt = SUB, r = BALL_R, land = b.ground, site = b.site;
-	const pz = b.z;
+	const pz = b.z; b.clock += dt;
 	const sp = hyp(b.vx, b.vy, b.vz);
 	const d = Math.max(0, 1 - DRAG * sp * dt);
 	b.vx *= d; b.vy *= d; b.vz *= d;
@@ -23,7 +23,7 @@ export function stepBall(b, boxes, hit) {
 	if (b.y > b.top) { b.top = b.y; }
 	// Ground, and the drain that is a hole in it.
 	if (b.y <= r) {
-		if (site.inDrain(b.x, b.z)) { b.y = -0.2; b.vx = b.vy = b.vz = 0; hit("drain", null); return; }
+		if (site.inDrain(b.x, b.z, b.clock)) { b.y = -0.2; b.vx = b.vy = b.vz = 0; hit("drain", null); return; }
 		b.y = r;
 		const wet = land.puddles && site.inPuddle(b.x, b.z);
 		if (b.vy < -0.7) {
@@ -78,7 +78,7 @@ export function stepBall(b, boxes, hit) {
 	}
 }
 
-export const newBall = (x, y, z, vx, vy, vz) => ({ x, y, z, vx, vy, vz, curve: 0, rolling: false, top: y, gone: false, ground: DRY, site: SITES.lane });
+export const newBall = (x, y, z, vx, vy, vz) => ({ x, y, z, vx, vy, vz, curve: 0, rolling: false, top: y, gone: false, clock: 0, ground: DRY, site: SITES.lane });
 
 // Runs a copy of the ball forward so the fielders (and the camera) know where it will go.
 export function predict(ball, boxes, touched, secs = 7) {
@@ -98,7 +98,7 @@ export function predict(ball, boxes, touched, secs = 7) {
 	for (let i = 0; i < n && !end; i++) {
 		stepBall(b, boxes, hit);
 		const t = (i + 1) * SUB;
-		if (!end) { const e = exitOf(b); if (e) { end = { kind: e }; } }
+		if (!end) { const e = exitOf(b); if (e) { end = e === "line" ? { kind: "end", full: bounces === 0 && !wall } : { kind: e }; } }
 		if (i % 4 === 3 || end) { path.push({ t, x: b.x, y: b.y, z: b.z, bounces, high, wall, v: hyp(b.vx, b.vy, b.vz) }); }
 		if (b.rolling && hyp(b.vx, b.vz) < 0.15) { break; }
 	}

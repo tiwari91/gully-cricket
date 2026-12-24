@@ -49,7 +49,7 @@ export class UI {
 		const next = UNLOCKS.find(u => u.at > have), nm = u => u.type === "bat" ? BATS[u.id].name : u.type === "lane" ? "the lane \u201C" + SETTINGS[u.id].name + "\u201D" : BOWLERS[u.id].name + " in Endless";
 		this.show(`<div class="board"><h2>Kit bag</h2><p class="sub">${have} \u2605 in the bag.${next ? ` ${next.at - have} more ${next.at - have === 1 ? "opens" : "open"} ${nm(next)}.` : " Everything is open. Now go and do your homework."}</p>
 			<h3>Bat</h3><div class="kit">${Object.entries(BATS).map(([ k, b ]) => { const open = isOpen(d.stars, "bat", k); return `<button data-act="bat" data-v="${k}" class="item ${d.bat === k ? "on" : ""}" aria-pressed="${d.bat === k}" ${open ? "" : "disabled"}><svg viewBox="0 0 24 74" aria-hidden="true"><rect x="10" y="2" width="4" height="26" rx="2" fill="${b.grip}"/><rect x="5" y="24" width="14" height="48" rx="3.5" fill="${b.blade}"/><rect x="5" y="30" width="14" height="6" fill="${b.mark}"/></svg><b>${b.name}</b><span>${open ? b.text : at("bat", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
-			<h3>Place for Endless</h3><div class="kit lanes">${Object.entries(SETTINGS).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
+			<h3>Place for Endless</h3><div class="kit lanes n${Object.keys(SETTINGS).length}">${Object.entries(SETTINGS).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
 			<p class="note">${isOpen(d.stars, "bowler", "didi") ? "Meera didi now bowls in Endless." : `At ${at("bowler", "didi")} \u2605 Meera didi comes to bowl in Endless.`} A bat never changes your timing.</p>
 			<div class="row"><button class="btn main" data-first data-act="title">Done</button><button class="btn" data-act="card" data-v="0">Endless</button></div></div>`);
 	}
@@ -128,18 +128,20 @@ export class UI {
 		this.banner.className = "banner"; void this.banner.offsetWidth; this.banner.className = `banner pop${out ? " out" : ""}${small ? " small" : ""}`;
 		this.banner.innerHTML = `<b>${text}</b>${sub ? `<span>${sub}</span>` : ""}`; this.banner.hidden = false; this.until.banner = time;
 	}
-	outcome(r) {
+	// site: some places say it in their own words.
+	outcome(r, site) {
+		const said = (PLACE_RULES[site] || {}).said || {};
 		if (r.lesson) { this.say(r.good ? "Shabash!" : r.wrongShot ? "Other shot, beta" : r.shot ? (r.swing.res.miss ? "Missed it" : r.swing.res.e < 0 ? "Too early" : "Too late") : "Swing the bat!", r.good ? "" : r.wrongShot ? "Look at the green key." : r.shot ? "Press when the ball is almost on you." : "Press SPACE as the ball reaches you.", { small: true, time: 1.6 }); return; }
-		if (r.out) { this.say(TITLES[r.out], WHY[r.out], { out: true, time: 2.6, small: r.out === "oneBounce" }); return; }
+		if (r.out) { this.say(TITLES[r.out], WHY[r.why === "sea" ? "sea" : r.out], { out: true, time: 2.6, small: r.out === "oneBounce" }); return; }
 		const d = r.doubled ? " Counts double!" : "";
 		if (r.replay) { this.say("WIRE!", "Ball does not count. Bowl it again.", { small: true }); return; }
 		if (r.wide) { this.say("WIDE, +1", "Ball does not count.", { small: true, time: 1.6 }); return; }
 		if (r.why === "dog") { this.say("THE DOG HAS IT!", "Two extra runs. Nobody argues with Moti.", { small: true, time: 2.4 }); return; }
 		if (r.why === "windowFree") { this.say("MINUS FOUR", "Window repair fund.", { out: true, small: true }); return; }
-		if (r.why === "cap") { this.say(`${r.runs} RUNS`, "That is the limit in the drain.", { small: true }); return; }
+		if (r.why === "cap") { this.say(`${r.runs} RUNS`, said.cap || "That is the limit in the drain.", { small: true }); return; }
 		if (r.why === "drain") { this.say(`DRAIN: ${r.runs}`, `Today's rule.${d}`, { small: true }); return; }
 		if (r.why === "aunty") { this.say("AUNTY HAS THE BALL", "The ball is hers for one minute.", { small: true }); return; }
-		if (r.boundary) { const w = { stairs: "Down the stairs. Listen to it go.", coop: "Into the pigeon house!", gate: "Off the iron gate.", alley: "Into the side lane.", scooter: "Off the scooter! Today's rule.", washing: "Off the washing! Today's rule.", end: r.runs % 6 === 0 ? "On the full to the end wall." : "All the way to the end wall." }[r.why] || ""; this.say(r.runs >= 6 ? (r.runs === 6 ? "SIX!" : r.runs + "!") : r.runs === 4 ? "FOUR!" : r.runs + "!", w + d, { time: 1.9 }); return; }
+		if (r.boundary) { const w = said[r.why === "end" && r.runs % 6 === 0 ? "six" : r.why] || { stairs: "Down the stairs. Listen to it go.", coop: "Into the pigeon house!", gate: "Off the iron gate.", alley: "Into the side lane.", scooter: "Off the scooter! Today's rule.", washing: "Off the washing! Today's rule.", end: r.runs % 6 === 0 ? "On the full to the end wall." : "All the way to the end wall." }[r.why] || ""; this.say(r.runs >= 6 ? (r.runs === 6 ? "SIX!" : r.runs + "!") : r.runs === 4 ? "FOUR!" : r.runs + "!", w + d, { time: 1.9 }); return; }
 		if (r.why === "behind") { this.say("No run", "Nothing counts behind the wicket.", { small: true, time: 1.1 }); return; }
 		if (r.line) { this.say("2 RUNS", "Past the chalk line." + d, { small: true, time: 1.3 }); return; }
 		if (r.runs > 0) { this.say(r.runs === 1 ? "1 run" : `${r.runs} runs`, d, { small: true, time: 1.1 }); }
@@ -173,7 +175,7 @@ export class UI {
 			this.bubble.style.left = cx + "px"; this.bubble.style.top = cy + "px"; this.bubble.classList.toggle("edge", !p || Math.abs(cx - x) > 30 || Math.abs(cy - y) > 40);
 		}
 		const live = g.phase === "live", run = live && g.live && !(g.live.plan && g.live.plan.end && [ "end", "gate", "alley", "over", "window", "behind" ].includes(g.live.plan.end.kind) && g.run.dir === 0 && !g.holder);
-		this.bowl.tick(g, dt); this.shots.hidden = !!g.side || live || g.phase === "argue" || (g.phase === "flight" && !hint) || g.phase === "dead" || g.phase === "over"; this.runs.hidden = !run || !!g.side;
+		this.bowl.tick(g, dt); this.shots.hidden = !!g.side || live || g.phase === "traffic" || g.phase === "argue" || (g.phase === "flight" && !hint) || g.phase === "dead" || g.phase === "over"; this.runs.hidden = !run || !!g.side;
 		if (run) {
 			const r = g.runRisk(), R = g.run, c = r.margin > 0.45 ? "safe" : r.margin > 0.05 ? "risky" : "no";
 			this.rA.innerHTML = R.dir ? (R.turned ? "Going back!" : "Running") : "Hold <kbd>SPACE</kbd> to run"; this.rB.className = "b " + c; this.rB.textContent = R.dir ? (c === "safe" ? "Easy" : c === "risky" ? "Quick!" : "Danger!") : (c === "safe" ? "Safe run" : c === "risky" ? "Risky" : "No run there");

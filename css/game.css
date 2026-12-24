@@ -118,6 +118,7 @@ kbd { font: 700 13px/1 var(--body); background: var(--cream); color: var(--ink);
 .item.on { box-shadow: inset 0 0 0 3px var(--gold); }
 .item:disabled { opacity: .62; cursor: default; } .item:disabled svg { filter: grayscale(1); }
 .item i { width: 26px; height: 40px; border-radius: 6px; grid-row: span 2; }
+.item i.beach { background: radial-gradient(circle at 62% 34%, #fff3c4 0 12%, transparent 24%), linear-gradient(#8fa9c4, #ffc27a 46%, #3f8a94 46% 70%, #dcb988 70%); }
 .item i.terrace { background: linear-gradient(#4d8fd0, #cfe3ec 62%, #ecd2a2 62% 72%, #b88468 72%); }
 .fetch { height: 14px; border-radius: 99px; background: #0a2a30; overflow: hidden; margin: 18px 0 6px; } .fetch i { display: block; height: 100%; background: var(--gold); border-radius: 99px; transform: scaleX(.03); transform-origin: left; transition: transform .2s; }
 .item i.day { background: linear-gradient(#6ba1cc, #ffd29a 70%, #a89680 70%); } .item i.evening { background: radial-gradient(circle at 60% 30%, #ffd98f 0 12%, transparent 30%), linear-gradient(#0c1430, #99423a 78%, #4a3b38 78%); } .item i.rain { background: linear-gradient(#6b879e, #cfdadb 62%, #8d8172 62%); }
@@ -133,7 +134,9 @@ kbd { font: 700 13px/1 var(--body); background: var(--cream); color: var(--ink);
 @media (max-height: 640px) { .title .logo { font-size: 66px; } .title .tag { margin: 14px 0 10px; } .title .btn { padding: 9px 18px; } .title .menu { gap: 6px; } }
 @media (max-height: 690px) { .board { padding: 20px 26px; } .board > .row:last-child { bottom: -20px; margin: 10px -26px -20px; padding: 10px 26px 16px; } .board h3 { margin: 12px 0 7px; } .item span { font-size: 13px; } .board h2 { font-size: 31px; } .rules { font-size: 15px; gap: 5px 16px; } }
 /* Full match and bowling */
-.pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; } .pick .item { grid-template-columns: 1fr; }
+.pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; } .pick .item { grid-template-columns: 1fr; align-content: start; }
+/* Equal cards, and never one alone in a row. */
+.pick.n4, .kit.lanes.n4 { grid-template-columns: repeat(4, 1fr); } .pick.n5, .kit.lanes.n5 { grid-template-columns: repeat(5, 1fr); }
 .keys.three { grid-template-columns: repeat(3, 1fr); }
 .score { border-collapse: collapse; margin-top: 14px; width: 100%; font: 600 17px/1.3 var(--body); } .score th { text-align: left; font-size: 14px; color: var(--gold); padding: 4px 8px; } .score td { padding: 7px 8px; border-top: 2px solid rgba(255,244,220,.16); }
 .shots.bowls button { background: rgba(15,46,53,.9); border-radius: 9px; padding: 10px 14px; font: 700 15px/1 var(--body); display: flex; align-items: center; gap: 8px; white-space: nowrap; }

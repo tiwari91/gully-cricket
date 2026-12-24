@@ -408,7 +408,7 @@ def spread(a, h, w):      # small grid to full size
 def pack(g, bags, bvh, wash=(), names=("solid", "metal", "leaves"), wide=9, deep=False):
 	"""Writes the bags into the file: light in the corners, dust on the stone, parts small enough for the card."""
 	for b, name, pw in zip(bags, names, (.85, .5, .55)):
-		P, N, T, C = b.out(); near = np.abs(P[:, 0]) < wide; o = np.ones(len(P), F); o[near] = open_(bvh, b.seen()[near], N[near], .8, pw); grime = 1 - .16 * st(noise(P, 3.1, 2) + .35 * noise(P, 11, 4), .1, .9) * (name == "solid"); foot = 1 - .22 * np.exp(-(np.abs(P[:, 1]) if deep else P[:, 1]) / .12) * (name != "leaves"); C = clamp(C * (o * grime * foot)[:, None] ** v(.9, 1, 1.05))
+		P, N, T, C = b.out(); near = np.abs(P[:, 0]) < wide; o = np.ones(len(P), F); o[near] = open_(bvh, b.seen()[near], N[near], .8, pw); grime = 1 - .16 * st(noise(P, 3.1, 2) + .35 * noise(P, 11, 4), .1, .9) * (name == "solid"); foot = 1 - .22 * np.exp(-(np.abs(P[:, 1]) if deep else P[:, 1]) / .12) * (name not in ("leaves", "town")); C = clamp(C * (o * grime * foot)[:, None] ** v(.9, 1, 1.05))
 		# split so that every part can use small index numbers
 		order = np.argsort(P[T].mean(1)[:, 2]); T = T[order]; i = 0; part = 0
 		while i < len(T):

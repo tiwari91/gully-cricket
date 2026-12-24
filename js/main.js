@@ -4,6 +4,7 @@ import { bestShot } from "./sim/batting.js";
 import { BOWLERS } from "./sim/bowling.js";
 import { CHASES, LESSON, endlessAt } from "./sim/chases.js";
 import { SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
+import { PLACE_RULES } from "./sim/rules.js";
 import { makeBot } from "./sim/bot.js";
 import { makeScene } from "./view/scene.js";
 import { View } from "./view/view.js";
@@ -128,9 +129,10 @@ function handle(e) {
 		case "miss": app.hint = null; if (g.side) { ui.showRival(e.res, nameOf(g.team.striker)); } else { ui.showTiming(e.res); } if (!g.lesson && Math.random() < 0.4) { speak("appeal", false); } break;
 		case "stairs": speak("stairs"); break;
 		case "coop": speak("coop"); break;
-		case "traffic": if (e.kind === "kite") { ui.say("KITE! KITE!", "Play stops. Everybody runs.", { small: true, time: 3 }); speak("kite"); break; } if (e.kind === "cow") { ui.say("COW CROSSING", "Play stops. She is in no hurry.", { small: true, time: 3.6 }); speak("cowWalk"); break; } ui.say("GAADI! GAADI!", "Play stops for the scooter.", { small: true, time: 3.6 }); speak("traffic"); break;
-		case "trafficEnd": speak(e.kind === "kite" ? "kiteEnd" : "trafficEnd"); break;
-		case "drain": speak("drain"); if (!g.rules.drainRuns) { ui.showTip("Ball in the drain! Keep running. Three is the limit.", 3.4); } break;
+		case "castle": speak("castle"); break;
+		case "traffic": if (e.kind === "kite") { ui.say("KITE! KITE!", "Play stops. Everybody runs.", { small: true, time: 3 }); speak("kite"); break; } if (e.kind === "wave") { ui.say("BIG WAVE!", "Play stops. Lift your shoes.", { small: true, time: 3 }); speak("wave"); break; } if (e.kind === "cow") { ui.say("COW CROSSING", "Play stops. She is in no hurry.", { small: true, time: 3.6 }); speak("cowWalk"); break; } ui.say("GAADI! GAADI!", "Play stops for the scooter.", { small: true, time: 3.6 }); speak("traffic"); break;
+		case "trafficEnd": speak(e.kind === "kite" ? "kiteEnd" : e.kind === "wave" ? "waveEnd" : "trafficEnd"); break;
+		case "drain": speak("drain"); if (!g.rules.drainRuns) { ui.showTip(((PLACE_RULES[g.site.id] || {}).said || {}).tip || "Ball in the drain! Keep running. Three is the limit.", 3.4); } break;
 		case "found": speak("found"); break;
 		case "drop": speak("drop", true, e.by); break;
 		case "dive": app.dived = g.time; break;
@@ -149,11 +151,11 @@ function handle(e) {
 	}
 }
 function result(e, g) {
-	app.hint = null; ui.outcome(e); ui.score(g);
+	app.hint = null; ui.outcome(e, g.site.id); ui.score(g);
 	if (g.lesson) { ui.tip.hidden = true; speak(e.good ? "teachGood" : "teachMiss"); return; }
 	if (g.result) { return; }
 	if (g.side) { bowlTips(e); }
-	const w = e.out ? e.out : e.line ? "line" : e.replay ? "wire" : e.wide ? "wide" : e.why === "dog" ? "dog" : e.why === "aunty" ? "aunty" : e.why === "oldWindow" ? "oldWindow" : e.why === "windowFree" ? "window" : e.why === "stairs" || e.why === "coop" ? null : e.why === "gate" ? "gate" : e.boundary ? (e.runs >= 6 ? "six" : "four") : e.why === "behind" ? "behind" : e.why === "miss" || e.why === "leave" ? e.why : e.runs > 0 ? "single" : null;
+	const w = e.out ? e.out : e.line ? "line" : e.replay ? "wire" : e.wide ? "wide" : e.why === "dog" ? "dog" : e.why === "aunty" ? "aunty" : e.why === "oldWindow" ? "oldWindow" : e.why === "windowFree" ? "window" : e.why === "stairs" || e.why === "coop" || e.why === "castle" ? null : e.why === "gate" ? "gate" : e.boundary ? (e.runs >= 6 ? "six" : "four") : e.why === "behind" ? "behind" : e.why === "miss" || e.why === "leave" ? e.why : e.runs > 0 ? "single" : null;
 	if (w) { speak(w, ![ "miss", "leave", "single", "behind" ].includes(w), e.by); }
 }
 function finish(g) {
@@ -250,7 +252,7 @@ function tick(rt, now) {
 	render(now);
 }
 function render(now) {
-	sound.ambient();
+	sound.ambient(!!app.game && app.game.site.id === "beach");
 	const t0 = performance.now();
 	sc.renderer.render(sc.scene, sc.camera);
 	if (app.frames.length < 3000) { app.frames.push([ now, performance.now() - t0 ]); }

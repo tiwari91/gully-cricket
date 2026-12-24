@@ -12,7 +12,8 @@ export const HOUSE_RULES = {
 	washing: 0,
 	lastDouble: false,
 	lost: false,         // over the edge is out without runs
-	stairs: 0, coop: 0
+	stairs: 0, coop: 0, castle: 0,
+	sea: false           // on the full into the water is out; along the sand you run while they swim
 };
 // Each place has its own law on top.
 export const PLACE_RULES = {
@@ -23,7 +24,17 @@ export const PLACE_RULES = {
 		[ "Pigeon house", "4, and forty angry pigeons." ],
 		[ "Washing", "It kills the ball. Play on." ],
 		[ "A cut kite", "Play stops. Everybody runs. That is not a rule, that is nature." ]
-	], skip: [ "End wall", "Gate or side lane", "Over any roof or wall", "Window broken", "Drain", "Overhead wire", "Behind the wicket" ] }
+	], skip: [ "End wall", "Gate or side lane", "Over any roof or wall", "Window broken", "Drain", "Overhead wire", "Behind the wicket" ] },
+	beach: { flags: { sea: true, castle: 4 }, card: [
+		[ "Into the sea on the full", "Out, and no runs. The sea does not throw back." ],
+		[ "Rolls into the sea", "Run while somebody gets wet. Three runs is the limit." ],
+		[ "The old boat", "Past the boat line: 4 along the sand, 6 on the full." ],
+		[ "Over the dune", "4. The coconut seller throws it back." ],
+		[ "Sandcastle", "4, and you say sorry to Munni." ],
+		[ "Fishing net", "It holds the ball better than Tinku. Play on, but no catch." ],
+		[ "A big wave", "Play stops. Lift your shoes." ]
+	], skip: [ "End wall", "Gate or side lane", "Over any roof or wall", "Window broken", "Off the wall, then caught", "Drain", "Overhead wire" ],
+	said: { cap: "That is the limit in the sea.", alley: "Over the dune!", castle: "Sorry, Munni.", six: "On the full past the old boat.", end: "All the way to the old boat.", tip: "In the water! Keep running. Three is the limit." } }
 };
 
 // The card that everybody can read.

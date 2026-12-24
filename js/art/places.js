@@ -6,23 +6,23 @@ import { model, picture } from "./models.js";
 import { Builder, HAND, canvas, matte, noise, satin } from "./kit.js";
 import { painted, pitchChalk, sign, swingWashing, washingOf, wicketArt } from "./lane.js";
 
-export const PLACE_FILES = { terrace: [ "terrace", "tex/terrace-ground", "tex/terrace-end", "tex/terrace-edge" ] };
+export const PLACE_FILES = { terrace: [ "terrace", "tex/terrace-ground", "tex/terrace-end", "tex/terrace-edge" ], beach: [ "beach", "tex/beach-ground" ] };
 const Z0 = 6.5, Z1 = -32, LONG = Z0 - Z1, V3 = THREE.Vector3;
-const have = id => !!model(id) && PLACE_FILES[id].every(n => !n.startsWith("tex/") || picture(n.slice(4)));
-const leafy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
-function sculpted(root, id, far) {
-	const kinds = { solid: matte, metal: satin, leaves: leafy, trim: matte, town: matte, townmetal: satin };
-	for (const [ n, p ] of Object.entries(model(id).parts)) { const k = n.replace(/\d+$/, ""); if (k === "wash") { continue; } const m = new THREE.Mesh(p.geo, kinds[k]); m.castShadow = m.receiveShadow = !far.includes(k); m.name = id + ":" + n; root.add(m); }
+export const have = id => !!model(id) && PLACE_FILES[id].every(n => !n.startsWith("tex/") || picture(n.slice(4)));
+export const leafy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+export function sculpted(root, id, far, own = []) {
+	const kinds = { solid: matte, metal: satin, leaves: leafy, trim: matte, town: matte, townmetal: satin, townleaves: leafy };
+	for (const [ n, p ] of Object.entries(model(id).parts)) { const k = n.replace(/\d+$/, ""); if (k === "wash" || own.includes(k)) { continue; } const m = new THREE.Mesh(p.geo, kinds[k]); m.castShadow = m.receiveShadow = !far.includes(k); m.name = id + ":" + n; root.add(m); }
 }
 // A flat floor made of pieces, so that it can have a hole. The picture runs over the whole of it.
-function floor(root, map, half, pieces, y = 0) {
+export function floor(root, map, half, pieces, y = 0) {
 	const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.96 });
 	for (const [ x0, x1, z0, z1 ] of pieces) {
 		const g = new THREE.PlaneGeometry(x1 - x0, z0 - z1), uv = g.attributes.uv; for (let i = 0; i < 4; i++) { const z = z0 - uv.getY(i) * (z0 - z1); uv.setXY(i, (x0 + uv.getX(i) * (x1 - x0) + half) / (2 * half), (Z0 - z) / LONG); }
 		const m = new THREE.Mesh(g, mat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; root.add(m);
 	}
 }
-function plain(root, S) { const b = new Builder(); for (const o of S.boxes) { b.span(o.x0, o.x1, o.y0, o.y1, o.z0, o.z1, { edge: "#e2c795", end: "#9fd0c8", tank: "#2a2f35", coop: "#3f9a94", bench: "#7f8f4a", pots: "#5b9440" }[o.tag] || "#b9a78e"); } root.add(b.mesh(matte)); }
+export function plain(root, S) { const b = new Builder(); for (const o of S.boxes) { b.span(o.x0, o.x1, o.y0, o.y1, o.z0, o.z1, { edge: "#e2c795", end: "#9fd0c8", tank: "#2a2f35", coop: "#3f9a94", bench: "#7f8f4a", pots: "#5b9440", dune: "#dcb988", canoe: "#2f8f7a", crates: "#b08050", castle: "#c9a06c" }[o.tag] || "#b9a78e"); } root.add(b.mesh(matte)); }
 
 // ---- kites: many small ones far away in the sky, and one that is cut and sails over the game ----
 function kiteShape(a, b) {
@@ -46,13 +46,14 @@ function cutKite(root) {
 		line.geometry.attributes.position.needsUpdate = true;
 	};
 }
-// ---- pigeons: one flock that turns over the roofs. A ball on their house sends more of them up. ----
-function pigeons(root, n, home) {
-	const body = new Builder().ball(0.066, "#8d97a3", 0, 0, 0, [ 0.8, 0.75, 2.1 ], 8).ball(0.05, "#4d6a6a", 0, 0.03, -0.17, 1, 6).box(0.09, 0.012, 0.14, "#5a626e", 0, 0, 0.2).geometry();
-	const wing = s => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([ 0, 0, -0.12, s * 0.34, 0, -0.04, 0, 0, 0.13, s * 0.34, 0, -0.04, s * 0.25, 0, 0.12, 0, 0, 0.13 ], 3)); g.computeVertexNormals(); return new Builder().add(g, "#aab3bd").geometry(); };
+// ---- birds: one flock that turns in the sky. A ball on the pigeon house sends more of them up. ----
+const PIGEON = { body: "#8d97a3", head: "#4d6a6a", tail: "#5a626e", wing: "#aab3bd", size: 1.25, flap: 1, at: [ -3, 7.4, -42 ], wide: 1.5, pace: 0.55 };
+export function flock(root, n, home, look = PIGEON) {
+	const body = new Builder().ball(0.066, look.body, 0, 0, 0, [ 0.8, 0.75, 2.1 ], 8).ball(0.05, look.head, 0, 0.03, -0.17, 1, 6).box(0.09, 0.012, 0.14, look.tail, 0, 0, 0.2).geometry();
+	const wing = s => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([ 0, 0, -0.12, s * 0.34, 0, -0.04, 0, 0, 0.13, s * 0.34, 0, -0.04, s * 0.25, 0, 0.12, 0, 0, 0.13 ], 3)); g.computeVertexNormals(); return new Builder().add(g, look.wing).geometry(); };
 	const mats = [ matte, leafy, leafy ], all = [ body, wing(-1), wing(1) ].map((g, i) => { const m = new THREE.InstancedMesh(g, mats[i], n); m.frustumCulled = false; root.add(m); return m; });
-	const o = new THREE.Object3D(), w = new THREE.Object3D(), M = new THREE.Matrix4(), r = noise(17), me = Array.from({ length: n }, () => ({ a: r() * 0.9, rad: 9 + r() * 3.4, h: r() * 1.8, f: 9 + r() * 4, d: r() * 0.7, sx: r() - 0.5, sz: r() - 0.5 })), p = new V3(), q = new V3(), up = new V3(...home);
-	const path = (k, t, out) => { const a = t * 0.55 + k.a; return out.set(-3 + Math.cos(a) * k.rad * 1.5, 7.4 + k.h + Math.sin(a * 2) * 1.3, -42 + Math.sin(a) * k.rad); };
+	const o = new THREE.Object3D(), w = new THREE.Object3D(), M = new THREE.Matrix4(), r = noise(17), me = Array.from({ length: n }, () => ({ a: r() * 0.9, rad: 9 + r() * 3.4, h: r() * 1.8, f: 9 + r() * 4, d: r() * 0.7, sx: r() - 0.5, sz: r() - 0.5 })), p = new V3(), q = new V3(), up = new V3(...(home || [ 0, 0, 0 ]));
+	const path = (k, t, out) => { const a = t * look.pace + k.a, c = look.at; return out.set(c[0] + Math.cos(a) * k.rad * look.wide, c[1] + k.h + Math.sin(a * 2) * 1.3, c[2] + Math.sin(a) * k.rad); };
 	let burst = -99;
 	return {
 		scare(t) { burst = t; },
@@ -61,8 +62,8 @@ function pigeons(root, n, home) {
 			me.forEach((k, i) => {
 				path(k, t, p); path(k, t + 0.05, q);
 				if (T < 4.5) { const u = Math.max(0, Math.min(1, (T - k.d * 0.5) / 3.6)), e = u * u * (3 - 2 * u), from = u2 => new V3(up.x + k.sx * 2 - 5 * u2 + k.sx * 6 * u2, up.y + 6 * u2 + k.h * u2 * 2, up.z + k.sz * 3.4 - 9 * u2); q.copy(p); p.lerpVectors(from(u), p, e * e); const e2 = Math.min(1, u + 0.02); q.lerpVectors(from(e2), q, e2 ** 2 * (3 - 2 * e2) ** 2); o.visible = u > 0; }
-				o.position.copy(p); o.lookAt(p.x * 2 - q.x, p.y * 2 - q.y, p.z * 2 - q.z); o.scale.setScalar(1.25); o.updateMatrix(); all[0].setMatrixAt(i, o.matrix);
-				const fl = Math.sin(t * k.f * (T < 3 ? 2.2 : 1) * 1.6 + i) * 0.85 + 0.15; for (const s of [ -1, 1 ]) { w.position.set(s * 0.05, 0.03, -0.02); w.rotation.set(0, 0, s * fl); w.updateMatrix(); all[s < 0 ? 1 : 2].setMatrixAt(i, M.multiplyMatrices(o.matrix, w.matrix)); }
+				o.position.copy(p); o.lookAt(p.x * 2 - q.x, p.y * 2 - q.y, p.z * 2 - q.z); o.scale.setScalar(look.size); o.updateMatrix(); all[0].setMatrixAt(i, o.matrix);
+				const fl = Math.sin(t * k.f * (T < 3 ? 2.2 : 1) * 1.6 * (0.4 + 0.6 * look.flap) + i) * 0.85 * look.flap + 0.15; for (const s of [ -1, 1 ]) { w.position.set(s * 0.05, 0.03, -0.02); w.rotation.set(0, 0, s * fl); w.updateMatrix(); all[s < 0 ? 1 : 2].setMatrixAt(i, M.multiplyMatrices(o.matrix, w.matrix)); }
 			});
 			for (const m of all) { m.instanceMatrix.needsUpdate = true; }
 		}
@@ -99,13 +100,13 @@ function buildTerrace() {
 	// The board on the pigeon house.
 	const b = S.boxes.find(o => o.tag === "coop"), board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), new THREE.MeshStandardMaterial({ map: canvas(330, 126, (c, w, h) => sign(c, 0, 0, w, h, "#fbf0cf", "#1f5c86", [ "40 PIGEONS", "asleep. mostly." ])), roughness: 0.9 })); board.position.set(b.x0 - 0.03, 1.2, (b.z0 + b.z1) / 2); board.rotation.y = -Math.PI / 2; root.add(board);
 	const street = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), new THREE.MeshStandardMaterial({ color: "#b9a184", roughness: 1 })); street.rotation.x = -Math.PI / 2; street.position.set(0, -11, -30); root.add(street);
-	const washing = washingOf(root, S.washing, H, "terrace"), sky = kites(root, 16), cut = cutKite(root), flock = pigeons(root, 18, [ 4.3, 1.7, -9.2 ]); let now = 0;
+	const washing = washingOf(root, S.washing, H, "terrace"), sky = kites(root, 16), cut = cutKite(root), birds = flock(root, 18, [ 4.3, 1.7, -9.2 ]); let now = 0;
 	return {
 		root, windows: {}, setPlace() {}, breakWindow() {}, mendWindows() {},
 		anchors: { aunty: new V3(-6.25, 0.17, -15.8), washing: new V3(-1, 2.3, S.washing.z), endWall: new V3(0, 2.6, Z1) },
-		update(t, still, game) { now = t; if (!still) { swingWashing(washing, t, 2.4); } sky(still ? 0 : t); flock.update(still ? 0 : t); cut(game && game.phase === "traffic" && game.traffic && game.traffic.kind === "kite" ? game.traffic : null, t); },
+		update(t, still, game) { now = t; if (!still) { swingWashing(washing, t, 2.4); } sky(still ? 0 : t); birds.update(still ? 0 : t); cut(game && game.phase === "traffic" && game.traffic && game.traffic.kind === "kite" ? game.traffic : null, t); },
 		hitWashing(t) { washing.forEach(w => { w.userData.hitAt = t; }); },
-		onEvent(e) { if (e.type === "coop") { flock.scare(now); } }
+		onEvent(e) { if (e.type === "coop") { birds.scare(now); } }
 	};
 }
-export const PLACES = { terrace: buildTerrace };
+export { buildTerrace };

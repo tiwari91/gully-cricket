@@ -3,7 +3,7 @@
 import { ALLEYS, END_Z, HALF_W, HOUSES, PROPS, WASHING, WINDOWS, WIRES, buildWorld, inDrain, inPuddle } from "./layout.js";
 
 const never = () => false;
-// Has the ball left the place at the front or at the back?
+// Has the ball left the place at the front or at the back? "line" is an open boundary: 4 along the ground, 6 on the full.
 const farOrNear = b => b.z > 1.2 ? "behind" : b.z < END_Z - 0.6 ? "over" : null;
 const LANE = {
 	id: "lane", half: HALF_W, boxes: buildWorld().boxes, solid: PROPS.filter(o => o.y0 < 1), props: PROPS, wires: WIRES, washing: WASHING, inDrain, inPuddle,
@@ -32,4 +32,19 @@ const TERRACE = {
 	floorAt: (x, z) => TERRACE.inDrain(x, z) ? Math.max(-2.5, (z - STAIRS.z0) * 0.66) : 0
 };
 TERRACE.props = roofThings; TERRACE.solid = solidOf(T, [ ...roofThings, box("stairs", STAIRS.x0, STAIRS.x1, 0, 1, STAIRS.z0, STAIRS.z1) ]);
-export const SITES = { lane: LANE, terrace: TERRACE };
+// ---- a beach at low tide ----
+const B = 6.5;
+// How far up the sand the water comes: x of its edge at this z and this moment. The picture draws the same line.
+// A big wave (reach 0 to 1) runs right over the pitch.
+export const seaEdge = (z, t, reach = 0) => 5.35 + 0.5 * Math.sin(t * 0.62) + 0.22 * Math.sin(z * 0.42 + t * 0.35) + 0.1 * Math.sin(z * 1.15 - t * 0.5) - reach * (7.6 + 0.5 * Math.sin(z * 0.5));
+const beachThings = [ box("bench", 3.75, 4.35, 0, 0.48, -2.6, -4.4), box("castle", 2.75, 3.65, 0, 0.6, -20.2, -21.1, 0.1, 0.4), box("canoe", -6.5, -5.1, 0, 0.85, -15.2, -19.4, 0.4, 0.75), box("crates", -5.7, -4.7, 0, 0.75, -4.6, -5.8, 0.3, 0.7) ];
+const BEACH = {
+	id: "beach", half: B, spread: 1.22, wires: [], washing: { z: -26.4, x0: -5.6, x1: -2.5, y0: 0.35, y1: 2.05, rope: 2.1 }, inPuddle: never, windowAt: () => null, roofAt: () => null,
+	boxes: [ box("dune", -B - 3, -B, 0, 0.9, 6.5, -32, 0.12, 0.35), box("end", -4.4, 4.4, 0, 2.2, -32, -33.4, 0.4, 0.8), ...beachThings ],
+	inDrain: (x, z, t = 0) => x > seaEdge(z, t),
+	exitOf: b => b.x < -B - 0.5 ? "alley" : b.z > 1.2 ? "behind" : b.z < END_Z && b.x < 5.4 ? "line" : null,
+	cow: { left: [ [ -5.3, -9.2 ], [ -5.4, -12.6 ], [ -5.2, -22.4 ] ], right: [ [ 4.7, -10.4 ], [ 4.8, -17.6 ] ] }, dog: true, stops: [ "cow", "wave" ],
+	home: [ -6.1, -10.4 ], leave: [ [ -3, -11.6 ], [ -6.2, -10.6 ] ], far: [ -5.8, -31.4 ], in: [ -4.6, -29 ], bench: 0
+};
+BEACH.props = beachThings; BEACH.solid = solidOf(B, beachThings);
+export const SITES = { lane: LANE, terrace: TERRACE, beach: BEACH };

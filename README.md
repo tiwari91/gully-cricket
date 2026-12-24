@@ -1,6 +1,6 @@
 # Gully Cricket
 
-Cricket in a narrow Indian lane, and up on the roof. You bat, because it is your bat. In a full match you also bowl.
+Cricket in a narrow Indian lane, up on the roof, and on the beach. You bat, because it is your bat. In a full match you also bowl.
 
 Play it: https://tiwari91.github.io/gully-cricket/ (desktop browser, keyboard)
 
@@ -77,6 +77,14 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - A fielder takes the ball in both hands and winds up, and the ball leaves the hand as the arm comes over.
 - Chase 2 needs 17, chase 3 needs 22, chase 4 needs 21 and chase 5 needs 29. The chance to win stays about the same as in version 3.1.
 
+## What is new in version 3.5
+
+- A new place: the beach, at low tide in the evening. The sand is slow. The water comes and goes, and its edge counts.
+- House rules of the beach: in the air into the sea is out. Along the sand into the sea, you run while somebody swims (three at most). Past the old boat is 4 or 6. Over the dune is 4. The sandcastle is 4.
+- A big wave stops play. Crabs, gulls, a fishing net and a coconut seller do not.
+- The grudge match on the terrace is a little easier. The houses near the terrace have more detail.
+- Fielders in the new places walk round things that stand in their way.
+
 ## What is new in version 3.4
 
 - A new place: the terrace. Water tanks, washing lines, pigeons, and a kite fight in the sky. Play a full match or Endless there.
@@ -103,7 +111,7 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 | Folder | What is in it |
 |---|---|
 | `js/sim/` | The game itself: lane, ball flight, bowling, shots, fielding, rules, chases. `bowl.js` is the half in which you bowl, `match.js` puts two halves together. `sites.js` holds the walls, boxes and ways of each place. No drawing. Fixed step of 1/120 s and a seeded random generator, so it also runs in Node |
-| `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `poses.js` has the poses, `people.js` has the simple people. `lane.js` and `places.js` build the places |
+| `js/art/` | Everything you can see. `index.js` is the only door. `figure.js` moves the sculpted people, `models.js` loads files, `poses.js` has the poses, `people.js` has the simple people. `lane.js`, `places.js` and `beach.js` build the places |
 | `models/` | The sculpted models (`.glb`) and the painted walls and ground (`.webp`). Made by the scripts in `tools/blender/` |
 | `js/view/` | Reads the simulation and moves the art. `mover.js` turns and moves the bodies, `life.js` is the bench and what people do while they wait. `swing.js` is the way of the bat, `feet.js` keeps feet in place. `aim.js` is the ring and the dotted line when you bowl. Camera, slow motion, replay, light, dust, ball trail |
 | `js/matchui.js` | The screens of a full match, and the keys and the bar while you bowl |
@@ -115,7 +123,7 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 npm test          # the rules: no browser, about 5 seconds
 npm run check     # everything, at the same time where possible: under 40 seconds
 npm run balance   # how often pretend players win each chase
-node tools/matches.mjs   # the same for the full matches. On the terrace: node tools/matches.mjs 100 terrace
+node tools/matches.mjs   # the same for the full matches. On the terrace: node tools/matches.mjs 100 terrace (or beach)
 ```
 
 The browser tests need Playwright and Chrome. Set `PLAYWRIGHT_FROM` to a package.json that has Playwright. All of them share one Chrome. `tests/frames.mjs` measures how fast the pictures are drawn, so it runs alone first. A test that takes longer than 100 seconds is stopped.
@@ -128,6 +136,7 @@ All models and pictures are our own work. Scripts make them from numbers. No dow
 |---|---|
 | `people.py` | 17 people: `Chiku`, `Bunty`, `Rani`, `Golu`, `Appu` (the batting side), `keeper`, `Pinky`, `Sonu`, `Munni`, `Tinku`, `Montu`, `fast` (Raju), `spin` (Uncle ji), `mystery` (Guddu), `didi` (Meera didi), `aunty`, `rider`. The table `CAST` at the top holds colours, clothes, hair and build |
 | `lane.py` | `lane.glb` and its pictures in `models/tex/`. It reads the sizes from `js/sim/layout.js` |
+| `beach.py` | `beach.glb` and the painted sand. The sea is drawn by `js/art/beach.js` |
 | `terrace.py` | `terrace.glb` and its pictures. It uses the parts of `lane.py` |
 | `things.py` | `things.glb`: cow, dog, scooter, chair, bricks, bat |
 | `sculpt.py`, `glb.py` | Shared code: shapes, painting, writing small files |
@@ -139,6 +148,7 @@ blender -b --factory-startup -P tools/blender/people.py               # everybod
 blender -b --factory-startup -P tools/blender/people.py -- aunty spin # only these two
 blender -b --factory-startup -P tools/blender/lane.py
 blender -b --factory-startup -P tools/blender/terrace.py
+blender -b --factory-startup -P tools/blender/beach.py
 blender -b --factory-startup -P tools/blender/things.py
 ```
 

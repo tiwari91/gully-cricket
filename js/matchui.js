@@ -8,7 +8,7 @@ import { MATCHES } from "./sim/match.js";
 
 const el = (tag, cls, html = "") => { const e = document.createElement(tag); if (cls) { e.className = cls; } e.innerHTML = html; return e; };
 const stars = n => "\u2605".repeat(n) + "\u2606".repeat(3 - n), count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const pick = (list, act, on) => `<div class="pick">${list.map(([ v, name, small, open = true ]) => `<button data-act="${act}" data-v="${v}" class="item ${v === on ? "on" : ""}" aria-pressed="${v === on}" ${open ? "" : "disabled"}><b>${name}</b><span>${small}</span></button>`).join("")}</div>`;
+const pick = (list, act, on) => `<div class="pick n${list.length}">${list.map(([ v, name, small, open = true ]) => `<button data-act="${act}" data-v="${v}" class="item ${v === on ? "on" : ""}" aria-pressed="${v === on}" ${open ? "" : "disabled"}><b>${name}</b><span>${small}</span></button>`).join("")}</div>`;
 
 // Before the match: how hard, where, and what you do first.
 export function matchCard(ui, d, set) {

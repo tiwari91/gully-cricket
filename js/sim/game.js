@@ -29,6 +29,13 @@ export function onPath(path, d) {
 	}
 }
 
+// Does the straight way from a to b go through this box?
+function through(p, q, o) {
+	let a = 0, b = 1;
+	for (const [ s, d, lo, hi ] of [ [ p.x, q.x - p.x, o.x0, o.x1 ], [ p.z, q.z - p.z, o.z0, o.z1 ] ]) { if (Math.abs(d) < 1e-6) { if (s <= lo || s >= hi) { return false; } } else { const u = (lo - s) / d, w = (hi - s) / d; a = Math.max(a, Math.min(u, w)); b = Math.min(b, Math.max(u, w)); } }
+	return b - a > 0.02;
+}
+
 export class Game {
 	// chase: a number on the ladder, or a whole description of the same kind (one half of a match).
 	constructor({ seed = 1, chase = 1, endless = false, lesson = false, today = null, bat = "plank", setting = null, bowlers = undefined } = {}) {
@@ -80,7 +87,7 @@ export class Game {
 		const c = this.chase, name = this.rng.pick(c.fields), F = FIELDS[name];
 		this.fieldName = F.name;
 		for (let i = 0; i < c.fielders; i++) {
-			const [ x, z ] = F.at[i], hx = x + this.rng.range(-0.35, 0.35), hz = z + this.rng.range(-0.6, 0.6);
+			const [ x0, z ] = F.at[i], x = x0 * (this.site.spread || 1), hx = x + this.rng.range(-0.35, 0.35), hz = z + this.rng.range(-0.6, 0.6);
 			if (!this.fielders[i]) { this.fielders[i] = somebody(FIELDER_NAMES[i], "fielder", hx, hz); }
 			Object.assign(this.fielders[i], { hx, hz, job: "home", tx: hx, tz: hz });
 			if (first) { this.fielders[i].x = hx; this.fielders[i].z = hz; }
@@ -172,6 +179,10 @@ export class Game {
 			const s = this.rng.chance(0.5) ? 1 : -1, z = this.rng.range(-17, -8); this.traffic = { kind: "kite", d: 0, t: 0, dur: 3.4, s, z, x: -s * 7, y: 5 };
 			this.bowler.tx = this.bowler.x; this.bowler.tz = this.bowler.z; this.emit("traffic", { kind: "kite" }); return;
 		}
+		if (this.trafficKind === "wave") {
+			// One big wave comes over the pitch. Everybody runs up the sand.
+			this.traffic = { kind: "wave", d: 0, t: 0, dur: 5.2, reach: 0 }; this.bowler.tx = -4.2; this.bowler.tz = this.bowler.z; this.fielders.forEach((f, i) => { f.tx = -4.6 + (i % 3) * 0.7; f.tz = f.z; }); this.emit("traffic", { kind: "wave" }); return;
+		}
 		this.traffic = { kind: "scooter", d: 0, dur: pathLen / 8.2, t: 0 };
 		for (const f of this.fielders) { f.tx = f.x >= 1 ? 3.6 : -3.4; f.tz = Math.abs(f.z + 9.2) < 2.4 && f.x < 1 ? -13.4 : f.z; if (f.z < -25 && f.x > 0) { f.tx = -3; } }
 		this.bowler.tx = -2.2; this.bowler.tz = this.bowler.z;
@@ -238,6 +249,10 @@ export class Game {
 			const u = clamp(s.t / s.dur, 0, 1); s.x = s.s * lerp(-7, 8, u); s.y = 4.4 - 2.3 * Math.sin(u * 2.7); s.zz = s.z + Math.sin(s.t * 2.1) * 1.3;
 			this.fielders.forEach((f, i) => { if (s.t < s.dur * 0.8) { f.tx = clamp(s.x - s.s * (0.4 + i * 0.55), -this.site.half + 0.6, this.site.half - 0.6); f.tz = s.zz + (i - 1.5) * 1.1; } else { f.tx = f.hx; f.tz = f.hz; } });
 		}
+		if (s.kind === "wave") {
+			const u = clamp(s.t / s.dur, 0, 1), e = v => v * v * (3 - 2 * v); s.reach = u < 0.4 ? e(u / 0.4) : u < 0.5 ? 1 : 1 - e((u - 0.5) / 0.5);
+			if (u > 0.72) { for (const f of this.fielders) { f.tx = f.hx; f.tz = f.hz; } }
+		}
 		for (const f of [ ...this.fielders, this.bowler ]) { this.move(f, 4.2); }
 		if (s.t > s.dur + 0.4) {
 			this.traffic = null;
@@ -302,7 +317,7 @@ export class Game {
 	// ---- ball in play ----
 	startLive(res) {
 		const p = res.reach, b = this.ball;
-		Object.assign(b, newBall(p.x, Math.max(BALL_R, p.y), Math.min(p.z, -0.2), res.vel.vx, res.vel.vy, res.vel.vz), { shown: true, ground: this.place.ground, site: this.site });
+		Object.assign(b, newBall(p.x, Math.max(BALL_R, p.y), Math.min(p.z, -0.2), res.vel.vx, res.vel.vy, res.vel.vz), { shown: true, ground: this.place.ground, site: this.site, clock: this.time });
 		this.live = { near: b.z > TWO_LINE + 2, line: false, bounces: 0, high: false, wall: false, plan: null, replanIn: 0, chaser: null, search: null, capped: false, still: 0, roof: null };
 		if (res.label === "Perfect") { this.stats.perfect++; }
 		this.enter("live");
@@ -408,10 +423,11 @@ export class Game {
 			return;
 		}
 		if (kind === "drain" && R.stairs) { this.emit("stairs", { x: b.x, z: b.z }); b.shown = false; this.finish({ runs: R.stairs, boundary: true, why: "stairs" }); return; }
+		if (kind === "drain" && R.sea && L.bounces === 0 && !L.wall) { this.emit("sea", { x: b.x, z: b.z }); b.shown = false; this.finish({ runs: 0, out: "lost", why: "sea" }); return; }
 		if (kind === "drain") {
 			this.emit("drain", { x: b.x, z: b.z });
 			if (R.drainRuns) { this.finish({ runs: Math.max(R.drainRuns, this.run.runs), why: "drain" }); return; }
-			L.search = { t: this.rng.range(2.3, 4.2), x: b.x, z: b.z, there: false };
+			L.search = { t: R.sea ? this.rng.range(1.2, 2.4) : this.rng.range(2.3, 4.2), x: b.x, z: b.z, there: false };
 			L.wasInDrain = true;
 			b.shown = false;
 			this.sendSearcher();
@@ -437,14 +453,15 @@ export class Game {
 		this.emit("knock", { tag: d.tag, v: d.v, x: b.x, y: b.y, z: b.z });
 		if (d.tag === "end") { this.finish({ runs: onFull ? 6 : 4, boundary: true, why: "end" }); return; }
 		if (d.tag === "gate") { this.finish({ runs: R.gate, boundary: true, why: "gate" }); return; }
-		if (d.tag === "coop") { this.emit("coop", { x: b.x, y: b.y, z: b.z }); this.finish({ runs: R.coop, boundary: true, why: "coop" }); return; }
+		if ((d.tag === "coop" || d.tag === "castle") && R[d.tag]) { this.emit(d.tag, { x: b.x, y: b.y, z: b.z }); this.finish({ runs: R[d.tag], boundary: true, why: d.tag }); return; }
 		if (d.tag === "scooter" && R.scooter) { this.finish({ runs: R.scooter, boundary: true, why: "scooter" }); return; }
 		if (d.tag === "balcony" && d.axis === "y" && b.y > 3) { b.shown = false; this.finish({ runs: this.run.runs, why: "aunty" }); return; }
 		L.wall = true; L.replanIn = Math.min(L.replanIn, 0.12);
 	}
 	leftLane(how) {
 		const R = this.rules;
-		if (how === "alley") { this.finish({ runs: this.rules.alley, boundary: true, why: "alley" }); }
+		if (how === "line") { this.emit("knock", { tag: "line", v: 4, x: this.ball.x, y: this.ball.y, z: this.ball.z }); this.finish({ runs: this.live.bounces === 0 && !this.live.wall ? 6 : 4, boundary: true, why: "end" }); }
+		else if (how === "alley") { this.finish({ runs: this.rules.alley, boundary: true, why: "alley" }); }
 		else if (how === "over" && this.roofBall && !this.live.wasOnRoof && Math.abs(this.ball.x) > this.site.half && this.site.roofAt(Math.sign(this.ball.x), this.ball.z)) {
 			// On a flat roof. It rolls about, thinks, and drops back into the lane: play on.
 			const b = this.ball, s = Math.sign(b.x), h = this.site.roofAt(s, b.z);
@@ -660,9 +677,22 @@ export class Game {
 	// ---- everyone on foot ----
 	// Nobody walks or dives through a thing that stands there.
 	round(f) { for (const o of this.site.solid) { if (f.z > o.z0 - 0.2 && f.z < o.z1 + 0.2) { pushOut(f, o.x0 - 0.2, o.x1 + 0.2, o.z0 - 0.2, o.z1 + 0.2); } } }
+	// Something stands between him and where he wants to go: the corner that he walks to first.
+	way(f) {
+		const to = { x: f.tx, z: f.tz }, H = this.site.half - 0.25; if (this.site.id === "lane") { return to; }
+		for (const o of this.cowBox && this.phase === "live" ? [ ...this.site.solid, this.cowBox ] : this.site.solid) {
+			const m = 0.22, B = { x0: o.x0 - m, x1: o.x1 + m, z0: o.z0 - m, z1: o.z1 + m };
+			if ((to.x > B.x0 && to.x < B.x1 && to.z > B.z0 && to.z < B.z1) || !through(f, to, B)) { continue; }
+			let best = null; for (const x of [ B.x0 - 0.12, B.x1 + 0.12 ]) { for (const z of [ B.z0 - 0.12, B.z1 + 0.12 ]) {
+				const c = { x, z }, near = hyp(x - f.x, z - f.z); if (Math.abs(x) > H || near < 0.12) { continue; }
+				c.d = near + hyp(x - to.x, z - to.z) + (through(f, c, B) ? 9 : 0) + (through(c, to, B) ? 2 : 0); if (!best || c.d < best.d) { best = c; } } }
+			if (best) { return best; }
+		}
+		return to;
+	}
 	move(f, speed) {
 		if (f.dive && f.dive.t < 0.9) { return; }
-		const dx = f.tx - f.x, dz = f.tz - f.z, d = hyp(dx, dz), v = Math.min(speed, d * 5);
+		const to = this.way(f), dx = to.x - f.x, dz = to.z - f.z, d = hyp(dx, dz), v = Math.min(speed, (to.d ?? d) * 5);
 		const wx = d > 0.02 ? dx / d * v : 0, wz = d > 0.02 ? dz / d * v : 0, k = Math.min(1, DT * 9);
 		f.vx += (wx - f.vx) * k; f.vz += (wz - f.vz) * k;
 		f.x += f.vx * DT; f.z += f.vz * DT;

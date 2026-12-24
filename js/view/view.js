@@ -132,14 +132,16 @@ export class View {
 			case "powercut": this.everyoneActs("shrug", 1.4, side); break;
 			case "stairs": this.act(game.fielders[0].name, "ouch", 1.8, 0.2); break;
 			case "coop": R.effect(() => this.lane.onEvent(e)); this.act("aunty", "scold", 3); this.everyoneActs("ouch", 1.4, side); break;
-			case "traffic": if (e.kind === "kite") { this.party(this.kids(game), 0.9); } if (e.kind === "cow") { this.act(game.bowler.kind, "shrug", 2.4, 0.3); this.act("keeper", "laugh", 2.2, 0.5); } break;
+			case "traffic": if (e.kind === "kite") { this.party(this.kids(game), 0.9); } if (e.kind === "wave") { this.everyoneActs("ouch", 1, this.kids(game)); this.act("batter", "ouch", 2.6, 1.2); this.act("partner", "ouch", 2.4, 1); this.act("keeper", "ouch", 2.6, 1.3); } if (e.kind === "cow") { this.act(game.bowler.kind, "shrug", 2.4, 0.3); this.act("keeper", "laugh", 2.2, 0.5); } break;
 			case "stop": if (e.dive) { this.feel(e.by, "happy", 1.6); } break;
 			case "pitch": this.bits.burst(e.x, 0.03, e.z, 7, { colour: "#e9d7b3", size: 0.022, speed: 0.6, up: 0.7, life: 0.45, float: true }); break;
 			case "hit": R.mark("hit"); if (e.q > 0.85) { this.feel("batter", "happy", 2.2, 0.1); this.feel(game.bowler.kind, "shocked", 1.6, 0.1); } this.bits.burst(b.x, b.y, b.z, e.label === "Perfect" ? 12 : 5, { colour: [ "#fff6c9", "#f6a821" ], size: e.label === "Perfect" ? 0.03 : 0.02, speed: 1.8, up: 1.4, life: 0.35 }); break;
 			case "bounce": if (e.v > 2) { this.bits.burst(e.x, 0.03, e.z, 6, { colour: "#e9d7b3", size: 0.03, speed: 0.7, up: 0.8, life: 0.5, float: true }); } break;
 			case "knock": this.bits.burst(e.x, e.y, e.z, 6, { colour: e.tag === "end" ? "#e8d9b9" : e.tag === "cow" ? "#f3eadb" : "#d9c39c", size: 0.026, speed: 0.9, up: 0.8, life: 0.5 }); if (e.tag === "cow") { this.cowJolt = this.t; } if (e.tag === "balcony") { this.act("aunty", "scold", 3); } break;
 			case "window": this.lane.breakWindow(e.id); { const id = e.id; R.effect(() => this.lane.breakWindow(id)); } this.bits.burst(e.x - e.side * 0.1, e.y, e.z, 46, { colour: [ "#d7f1f5", "#a9d5de", "#ffffff" ], size: 0.05, speed: 1.3, up: 1.8, life: 1.5, dir: [ -e.side * 1.6, 0 ], g: 8 }); this.act("aunty", "scold", 4); this.everyoneActs("ouch", 2.4, [ ...side, "partner", "batter" ]); break;
-			case "drain": this.bits.burst(e.x, 0.05, e.z, 18, { colour: [ "#5d7a6b", "#3f5348" ], size: 0.035, speed: 0.8, up: 3, life: 0.7, g: 9 }); break;
+			case "sea": this.bits.burst(e.x, 0.1, e.z, 34, { colour: [ "#ffffff", "#cfe9e6", "#7fc0be" ], size: 0.05, speed: 1.3, up: 4.4, life: 0.9, g: 9 }); break;
+			case "castle": R.effect(() => this.lane.onEvent(e)); this.bits.burst(e.x, 0.25, e.z, 40, { colour: [ "#d2aa76", "#b98f5e" ], size: 0.045, speed: 1.6, up: 2.4, life: 0.9, g: 7 }); this.act("Munni", "ouch", 2.4, 0.2); this.act(game.bowler.kind, "shrug", 2, 0.3); break;
+			case "drain": this.bits.burst(e.x, 0.05, e.z, 18, { colour: game.rules.sea ? [ "#ffffff", "#cfe9e6", "#7fc0be" ] : [ "#5d7a6b", "#3f5348" ], size: 0.035, speed: 0.8, up: 3, life: 0.7, g: 9 }); break;
 			case "washing": this.lane.hitWashing(this.t); break;
 			case "stumps": (e.end ? this.sB : this.sA).smash(e.end ? 1 : 1); this.bits.burst(0, 0.3, e.end ? FAR_STUMPS_Z : 0, 14, { colour: [ "#c26d47", "#e9d7b3" ], size: 0.03, speed: 1.4, up: 1.8 }); break;
 			case "drop": this.act(e.by, "ouch", 1.3); this.act(game.bowler.kind, "argue", 1.6, 0.2); break;

@@ -5,6 +5,7 @@ export const SUN = new THREE.Vector3(3.6, 15, 15);
 const LIGHT = {
 	day: { sky: [ [ 1, .70, .40 ], [ .98, .82, .62 ], [ .42, .63, .80 ] ], fog: "#f3cf9c", hemi: [ "#cfe2ee", "#a77c55", 1.35 ], sun: [ "#ffd29a", 3.3 ], fill: 0.5, exposure: 1.12 },
 	terrace: { sky: [ [ .93, .86, .72 ], [ .60, .78, .90 ], [ .20, .47, .80 ] ], fog: "#dcd8c8", hemi: [ "#d6e8f6", "#b98d6c", 1.5 ], sun: [ "#ffe9c8", 3.5 ], fill: 0.55, exposure: 1.02, clouds: 1 },
+	beach: { sky: [ [ 1, .76, .50 ], [ .93, .80, .70 ], [ .40, .56, .74 ] ], fog: "#f2cda0", haze: [ 45, 230 ], hemi: [ "#d9dbe8", "#c79a6c", 1.75 ], sun: [ "#ffc58a", 3.4 ], from: [ 15, 9.5, 3 ], disc: [ .62, .125, -.78 ], fill: 0.75, exposure: 1.04, clouds: 0.8 },
 	evening: { sky: [ [ .60, .26, .20 ], [ .22, .15, .30 ], [ .035, .055, .15 ] ], fog: "#3c2c46", hemi: [ "#7f8fd0", "#5a4350", 1.0 ], sun: [ "#a9b6ff", 0.75 ], fill: 0.25, exposure: 1.2 },
 	rain: { sky: [ [ .80, .84, .84 ], [ .66, .74, .79 ], [ .42, .53, .62 ] ], fog: "#b9c6ca", hemi: [ "#dbe8ef", "#7d7468", 2.0 ], sun: [ "#fff0d8", 1.35 ], fill: 0.7, exposure: 1.06 }
 };
@@ -16,10 +17,10 @@ export function makeScene(canvas, high) {
 	const scene = new THREE.Scene();
 	scene.fog = new THREE.Fog("#f3cf9c", 30, 95);
 	const sky = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 14), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-		uniforms: { lo: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, clouds: { value: 0 } },
+		uniforms: { disc: { value: new THREE.Vector3() }, lo: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, clouds: { value: 0 } },
 		vertexShader: "varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-		fragmentShader: "uniform vec3 lo, mid, hi; uniform float clouds; varying vec3 d; float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); } void main(){ float h = clamp(d.y,0.,1.); vec3 k = mix(lo,mid,smoothstep(0.,.16,h)); k = mix(k,hi,smoothstep(.1,.62,h)); if (clouds > 0. && d.y > .0) { vec2 q = d.xz / (d.y + .12) * 1.1; float c = n2(q) * .5 + n2(q * 2.1 + 3.) * .27 + n2(q * 4.3) * .15 + n2(q * 9.) * .08; k = mix(k, vec3(1., .98, .94), smoothstep(.5, .74, c) * clouds * .75 * smoothstep(.0, .12, d.y)); } gl_FragColor = vec4(k,1.); }" }));
-	scene.add(sky);
+		fragmentShader: "uniform vec3 lo, mid, hi, disc; uniform float clouds; varying vec3 d; float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); } void main(){ float h = clamp(d.y,0.,1.); vec3 k = mix(lo,mid,smoothstep(0.,.16,h)); k = mix(k,hi,smoothstep(.1,.62,h)); if (clouds > 0. && d.y > .0) { vec2 q = d.xz / (d.y + .12) * 1.1; float c = n2(q) * .5 + n2(q * 2.1 + 3.) * .27 + n2(q * 4.3) * .15 + n2(q * 9.) * .08; k = mix(k, vec3(1., .98, .94), smoothstep(.5, .74, c) * clouds * .75 * smoothstep(.0, .12, d.y)); } if (disc.y > 0.) { float g = max(dot(d, normalize(disc)), 0.); k += vec3(1., .62, .30) * (pow(g, 14.) * .22 + pow(g, 90.) * .35); k = mix(k, vec3(1., .96, .82), smoothstep(.99935, .99955, g)); } gl_FragColor = vec4(k,1.); }" }));
+	sky.renderOrder = -1; scene.add(sky);
 	const hemi = new THREE.HemisphereLight("#cfe2ee", "#a77c55", 1.35);
 	const sun = new THREE.DirectionalLight("#ffd29a", 3.3);
 	sun.position.copy(SUN).add(new THREE.Vector3(0, 0, -14)); sun.target.position.set(0, 0, -14);
@@ -35,6 +36,7 @@ export function makeScene(canvas, high) {
 		setPlace(name, dark = 0) {
 			const L = LIGHT[name] || LIGHT.day, k = 1 - dark * 0.45, u = sky.material.uniforms;
 			u.lo.value.setRGB(...L.sky[0]); u.mid.value.setRGB(...L.sky[1]); u.hi.value.setRGB(...L.sky[2]); u.clouds.value = L.clouds || 0;
+			u.disc.value.set(...(L.disc || [ 0, 0, 0 ])); [ scene.fog.near, scene.fog.far ] = L.haze || [ 30, 95 ]; sun.position.set(...(L.from || SUN.toArray())); sun.position.z -= 14; renderer.shadowMap.needsUpdate = true;
 			scene.fog.color.set(L.fog); hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * k;
 			sun.color.set(L.sun[0]); sun.intensity = L.sun[1] * k; fill.intensity = (L.fill + (api.fill || 0)) * k; renderer.toneMappingExposure = L.exposure;
 		},

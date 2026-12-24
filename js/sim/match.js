@@ -17,7 +17,7 @@ export class Match {
 	get target() { return this.half === 1 ? null : (this.batting ? this.them : this.us).runs + 1; }
 	// The half that is next, ready to play.
 	start(seed) {
-		const D = this.def, chase = { ...D, target: this.target, skill: D.skill * (SETTINGS[this.setting].ease ?? 1) }, opts = { seed, setting: this.setting, today: this.today };
+		const D = this.def, P = SETTINGS[this.setting], soft = D.id === "grudge" && P.grudge || 1, chase = { ...D, target: this.target, skill: D.skill * (P.ease ?? 1), nous: D.nous * soft }, opts = { seed, setting: this.setting, today: this.today };
 		return this.batting ? new Game({ ...opts, chase, bat: this.bat }) : new BowlGame({ ...opts, chase: { ...chase, bowlers: Object.keys(OURS), fielders: 4, skill: D.ours ?? 0.92 } });
 	}
 	// Call this when a half is over.

@@ -101,7 +101,7 @@ def things():
 		a, c = v(s * (H + .1), h + .5, Z1 - .2), v(s * (H + .12), 2.0, -22.4); S.rod((s * (H + .12), 0, -22.4), (s * (H + .12), 2.05, -22.4), .03, .025, "#b98d4f", 6); pts = [ a + (c - a) * u - v(0, .55 * np.sin(np.pi * u), 0) for u in np.linspace(0, 1, 15) ]; M_.tube(pts, .006, "#6a5a4a", 3)
 		for i in range(1, 14): p = pts[i]; P = np.array([ p + v(0, 0, .15), p - v(0, 0, .15), p - v(0, .28, 0) ]); G_.add(np.concatenate([ P, P ]), [ [ 1, 0, 0 ] ] * 3 + [ [ -1, 0, 0 ] ] * 3, [ [ 0, 1, 2 ], [ 3, 5, 4 ] ], [ "#e8402f", "#f7c52e", "#2f8f6a", "#e86aa0", "#2f7fc4" ][i % 5]); G_.flip(-1)
 
-def roof(x0, x1, z0, z1, top, col, seed, near=False):
+def roof(x0, x1, z0, z1, top, col, seed, near=False, mid=False):
 	"""One house of the town, seen from above: flat roof, low wall, and what people keep up there."""
 	r = np.random.RandomState(seed); A, B = (S, M_) if near else (FS, FM); tr = "#efe3c8"; low = -11.0; b = .02 if near else .005; za, zb = min(z0, z1), max(z0, z1); C = [ "#d8463c", "#f2c14b", "#3f79b5", "#f3efe6", "#7fae78", "#e86aa0" ]
 	A.box(x0, x1, low, top, za, zb, col, b).box(x0 + .15, x1 - .15, top - .05, top + .02, za + .15, zb - .15, clamp(hexc([ "#b98d72", "#cbb79a", "#a9998a", "#c9a58a" ][seed % 4]) * r.uniform(.9, 1.1)), b); e = r.uniform(.55, 1.0)
@@ -109,7 +109,10 @@ def roof(x0, x1, z0, z1, top, col, seed, near=False):
 	def win(ax, at, c, y, s):
 		f = lambda a, d, y0, y1, o0, o1, cc: A.box(at + s * o0, at + s * o1, y0, y1, c + a, c + d, cc, b) if ax == 0 else A.box(c + a, c + d, y0, y1, at + s * o0, at + s * o1, cc, b)
 		sh = [ "#2f7f78", "#b4502f", "#7b4b8e", "#2f6da0", "#5a4a44" ][r.randint(5)]; f(-.5, .5, y - .07, y + 1.2, 0, .05, tr); f(-.40, .40, y, y + 1.12, .03, .08, sh)
-		if near: f(-.02, .02, y, y + 1.12, .07, .09, tr); f(-.6, .6, y + 1.3, y + 1.37, 0, .34, tr)
+		if near or mid: f(-.02, .02, y, y + 1.12, .07, .09, tr); f(-.6, .6, y + 1.3, y + 1.37, 0, .34, tr)
+		if mid:      # a frame, a sill, bars, and what the rain left under it
+			d = clamp(hexc(col) * r.uniform(.72, .86)); f(-.40, .40, y + .52, y + .56, .07, .09, tr); f(-.56, .56, y - .13, y - .06, 0, .14, tr); [ f(q, q + r.uniform(.05, .16), y - r.uniform(.5, 1.5), y - .13, 0, .012, d) for q in (-.52, r.uniform(-.3, .2), .36) ]
+			if r.rand() < .3: f(-.44, .44, y - .02, y + .42, .28, .32, "#8f6a35"); f(-.5, .5, y - .06, y - .02, 0, .36, tr)
 	# windows on the sides that you can see
 	for ax, at, s, a, d in ((0, x0, -1, za, zb), (0, x1, 1, za, zb), (1, zb, 1, x0, x1), (1, za, -1, x0, x1)):
 		if (ax == 0 and np.sign(at) == s and abs(at) > 8) or (ax == 1 and s < 0 and at < 7) or (ax == 1 and s > 0 and at > 0) or (not near and abs(x0 + x1) > 90 and ax == 1): continue
@@ -117,6 +120,10 @@ def roof(x0, x1, z0, z1, top, col, seed, near=False):
 		for fl in range(3 if near else 2 if za > -60 else 1):
 			y = top - 2.0 - fl * 3.0
 			if y > -9: [ win(ax, at, a + (d - a) * (q + .5) / n, y, s) for q in range(n) ]
+	if mid:      # a pipe, a band between the floors, a door to the roof with steps, old plaster that fell off
+		for q in (x0 - .05, x1 + .05): A.rod((q, low, zb - .5), (q, top + .3, zb - .5), .06, .06, "#8a8578", 5)
+		A.box(x0 - .05, x1 + .05, top - 3.05, top - 2.9, za - .05, zb + .05, tr, b)
+		for i in range(5): q, y, e = r.uniform(za + .6, zb - .6), top - r.uniform(.3, 5), r.uniform(.25, .6); [ A.box(x - .012, x + .012, y - e * .6, y + e * .6, q - e, q + e * r.uniform(.4, .9), "#b5674a", b).box(x - .014, x + .014, y - e * .9, y - e * .5, q - e * .5, q + e * .4, "#a85c42", b) for x in (x0, x1) ]; q = r.uniform(x0 + .6, x1 - .6); A.box(q - e, q + e * .7, y - e * .6, y + e * .6, zb - .012, zb + .012, "#b5674a", b)
 	w, d = x1 - x0, zb - za; at = lambda u, t: (x0 + .9 + (w - 1.8) * u, za + .9 + (d - 1.8) * t)
 	x, z = at(r.rand() * .3, r.rand() * .3); A.box(x - .7, x + .7, top, top + .5, z - .7, z + .7, "#b9a78e", b); tank(B, x, top + .5, z, .62, 1.35, [ "#2a2f35", "#e9e6df", "#3a6f9a" ][r.randint(3)], near)
 	if r.rand() < .6: x, z = at(.85, .15 + r.rand() * .7); A.box(x - 1.0, x + .7, top, top + 2.3, z - .85, z + .85, clamp(hexc(col) * .95), b).box(x - 1.15, x + .85, top + 2.3, top + 2.4, z - 1, z + 1, tr, b).box(x - .45, x + .2, top, top + 1.8, z + .84, z + .88, "#5a3a2a", b)
@@ -137,7 +144,7 @@ def town():
 			x = c * 10.8 + r.uniform(-1.2, 1.2); w, d = r.uniform(7.4, 9.6), r.uniform(8.5, 10.8); top = -1.6 + r.normal() * 1.5 + (abs(c) > 2) * .8 + max(0, (-z - 40) / 40)
 			if (abs(x) < 16.5 and -36 < z < 19) or (0 < z < 20 and abs(x) < 17): continue
 			if abs(x) < 9 and z < -34: top = min(top, .8)
-			roof(x - w / 2, x + w / 2, z + d / 2, z - d / 2, top, TOWN[r.randint(10)], 100 + k); k += 1
+			roof(x - w / 2, x + w / 2, z + d / 2, z - d / 2, top, TOWN[r.randint(10)], 100 + k, mid=abs(x) < 30 and -48 < z < 10); k += 1
 	for i in range(26): x, z = r.uniform(-60, 60), r.uniform(-90, -38); c = 1.8 * r.uniform(.8, 1.5); FS.lathe((x, -1.5 + r.uniform(-1.4, .8), z), [ (0, -c), (c * .8, -c * .5), (c, 0), (c * .75, c * .55), (c * .3, c * .85), (0, c * .9) ], clamp(hexc("#5f8f42") * r.uniform(.75, 1.2)), 8, 1, (0, 0, .2))
 	# the clock tower of the market, and a water tower
 	x, z = -13, -66; FS.box(x - 1.6, x + 1.6, -11, 9, z - 1.6, z + 1.6, "#d9a07a", .02).box(x - 1.9, x + 1.9, 9, 9.4, z - 1.9, z + 1.9, "#efe3c8", .02).box(x - 1.9, x + 1.9, 4.4, 4.7, z - 1.9, z + 1.9, "#efe3c8", .02).box(x - 1.3, x + 1.3, 9.4, 11.4, z - 1.3, z + 1.3, "#c98482", .02); FS.lathe((x, 11.4, z), [ (1.7, 0), (1.5, .5), (.9, 1.5), (.2, 2.4), (.06, 3.4), (0, 3.5) ], "#b5503a", 12); FS.lathe((x, 7, z + 1.62), [ (1.2, 0), (1.1, .05), (1.1, .05), (0, .05) ], "#f8f0dc", 20, 2); FS.box(x - .05, x + .05, 7, 7.8, z + 1.66, z + 1.72, "#3a2a20").box(x - .5, x, 6.95, 7.05, z + 1.66, z + 1.72, "#3a2a20")
