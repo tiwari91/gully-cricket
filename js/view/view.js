@@ -4,19 +4,21 @@ import { art, CAST, POSES, SWEET, clueOver, mirror, stride } from "../art/index.
 import { FAR_STUMPS_Z, PROPS } from "../sim/layout.js";
 import { SCOOTER_PATH, onPath } from "../sim/game.js";
 import { SHOTS, SWING } from "../sim/batting.js";
-import { flightAtZ, lengthName } from "../sim/bowling.js";
+import { BOWLERS, RELEASE_Z, flightAtZ, lengthName } from "../sim/bowling.js";
 import { Bits, Trail } from "./scene.js";
 import { Director } from "./director.js";
 import { Replay } from "./replay.js";
 import { plant } from "./feet.js";
+import { mover, moveBody, onTheMove, runIn, wrap, yawTo } from "./mover.js";
 import { FOLLOW, backswing, contact, swingAt } from "./swing.js";
 
 const V3 = THREE.Vector3, lerp = (a, b, u) => a + (b - a) * u, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = u => u * u * (3 - 2 * u);
-const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 function turn(o, want, k) { let d = want - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * k; }
 
 // Seconds from the last stride to the ball leaving the hand, for each action.
 const ACTION = { fast: 0.62, left: 0.6, spin: 0.55, chuck: 0.5, lob: 0.6 };
+// Where a bowler starts: no further back than a person can run in the time.
+const markOf = k => Math.max(BOWLERS[k].from - 0.2, RELEASE_Z - 4.3 * BOWLERS[k].runup);
 const LENGTH = { SHORT: "#ff9d5c", GOOD: "#fff6d8", FULL: "#7fe3ff" };
 const PARTY = { fast: "plane", spin: "fist", mystery: "dance", didi: "fist", Pinky: "dance", Sonu: "plane", Munni: "cheer", Tinku: "dance", Montu: "fist", keeper: "cheer" };
 const GLAD = [ "cheer", "plane", "dance", "fist", "batUp" ];
@@ -26,7 +28,7 @@ const KEEP = new Set([ "elbow", "floor", "toeR", "toeL", "palm", "hold", "free",
 function blend(a, b, u) {
 	const o = { ...b };
 	for (const k of Object.keys(b)) {
-		if (KEEP.has(k)) { continue; }
+		if (KEEP.has(k) || b[k] === undefined) { continue; }
 		if (Array.isArray(b[k])) { const f = a[k] || b[k]; o[k] = b[k].map((v, i) => lerp(f[i] ?? 0, v, u)); } else { o[k] = lerp(a[k] ?? 0, b[k], u); }
 	}
 	for (const k of [ "roll", "pitch", "jump", "lean", "twist", "side", "nod", "look", "tilt" ]) { if (a[k] && o[k] === undefined) { o[k] = a[k] * (1 - u); } }
@@ -42,7 +44,7 @@ export class View {
 		this.people = {};
 		for (const k of [ "batter", "partner", "fast", "spin", "mystery", "didi", "keeper", "Pinky", "Sonu", "Munni", "Tinku", "Montu", "aunty", "rider" ]) {
 			const p = this.people[k] = art.person(k);
-			p.root.visible = false; p.phase = Math.random() * 6; p.act = null; p.off = Math.random() * 10; this.scene.add(p.root);
+			p.root.visible = false; p.phase = Math.random() * 6; p.pace = p.gaze = 0; p.act = null; p.off = Math.random() * 10; this.scene.add(p.root);
 		}
 		const a = this.people.aunty; a.root.visible = true; a.root.position.copy(this.lane.anchors.aunty).x += 0.28; a.root.rotation.y = yawTo(1, 0.45);
 		this.cow = art.cow(); this.dog = art.dog(); this.dog.root.visible = false; this.scene.add(this.cow.root, this.dog.root);
@@ -67,7 +69,8 @@ export class View {
 		for (const k of [ "sA", "sB" ]) { if (this[k]) { this.scene.remove(this[k].root); } }
 		this.scene.remove(this.bat); this.bat = art.bat(game.bat); this.scene.add(this.bat);
 		this.sA = art.stumps(game.chase.stumps); this.sB = art.stumps(game.chase.stumps); this.sB.root.position.z = FAR_STUMPS_Z; this.sB.root.rotation.y = Math.PI; this.scene.add(this.sA.root, this.sB.root);
-		for (const p of Object.values(this.people)) { p.act = null; p.placed = false; p.feeling = null; p.last = p.from = p.src = null; p.ox = 0; }
+		for (const p of Object.values(this.people)) { p.act = null; p.m = null; p.feeling = null; p.last = p.from = p.src = null; p.gaze = 0; }
+		this.leaving = this.left = this.from = this.bowling = null; this.away = false; this.partnerZ = undefined;
 		this.bx = { x: -0.5, z: -0.85 }; this.swingFrom = null; this.game = game; this.dark = 0; this.place = game.setting; this.setLight(0); this.replay.clear(); this.replay.nodes();
 		this.director.reset(); this.graded = null;
 	}
@@ -160,22 +163,19 @@ export class View {
 		if (game.phase === "flight" || game.phase === "live" || (game.phase === "dead" && game.t < 1)) { R.record(dt); }
 	}
 
-	placePerson(p, f, dt, face) {
+	// Takes a body one picture further towards its place, and turns the legs by exactly the ground it covered.
+	placePerson(p, to, dt, face, cap) {
 		p.root.visible = true;
-		// Real speed over the ground, so that nobody who has arrived stays in a running pose.
-		const o = p.root.position, gone = Math.min(9, Math.hypot(f.x - o.x, f.z - o.z) / Math.max(dt, 0.004)); p.real = p.placed ? lerp(p.real || 0, gone, 1 - Math.exp(-dt * 14)) : 0;
-		const sp = Math.min(Math.hypot(f.vx || 0, f.vz || 0), p.real * 1.3);
-		this.walk(p, f.x, f.z, f.vz === 4.2 ? 1 : f.vz === 2.6 && !f.vx ? 0.6 : sp / 3.4);
-		const want = sp > 0.8 && !p.act ? yawTo(f.vx, f.vz) : yawTo(face.x - f.x, face.z - f.z);
-		if (!p.placed) { p.root.rotation.y = want; p.placed = true; }
-		turn(p.root, want, 1 - Math.exp(-dt * 11));
-		return sp;
+		if (!p.m) { p.m = mover(to.x, to.z, yawTo(face.x - to.x, face.z - to.z)); }
+		const m = p.m; moveBody(m, to, yawTo(face.x - m.x, face.z - m.z), dt, cap);
+		p.root.position.set(m.x, 0, m.z); p.root.rotation.y = m.yaw;
+		p.pace = lerp(p.pace, cl(m.speed / 3.4), 1 - Math.exp(-dt * 12)); p.phase += m.gone * 2 * Math.PI / (p.height * stride(p.pace));
+		// The head follows the ball as far as a neck can turn.
+		const g = wrap(yawTo(face.x - m.x, face.z - m.z) - m.yaw); p.gaze += ((Math.abs(g) > 2.3 ? 0 : cl(g, -1, 1)) - p.gaze) * (1 - Math.exp(-dt * 8));
+		return Math.abs(m.along) > 0.35 ? m.speed : 0;
 	}
-	// Moves someone, and turns their legs by exactly the ground they covered.
-	walk(p, x, z, speed) {
-		const o = p.root.position, d = Math.hypot(x - o.x, z - o.z); o.set(x, 0, z); p.pace = speed;
-		if (d < 0.6) { p.phase += d * 2 * Math.PI / (p.height * stride(speed)); }
-	}
+	// Running legs, with the eyes on the ball and with whatever the arms are busy with.
+	running(p, act) { const r = POSES.run(p.phase, p.pace), q = act ? onTheMove(r, act) : r; q.look = cl((q.look || 0) * 0.4 + p.gaze, -1.1, 1.1); return q; }
 	plant(p, pose, dt) { const o = p.root.position; return plant(p, pose, { x: o.x, z: o.z, yaw: p.root.rotation.y }, dt); }
 	actPose(p) {
 		const a = p.act; if (!a) { return null; }
@@ -190,30 +190,32 @@ export class View {
 		const t = this.t, b = game.ball, ballAt = new V3(b.x, b.y, b.z), live = game.phase === "live", waiting = game.phase === "flight" || game.phase === "runup";
 		const home = { x: 0, z: 0 };
 		for (const k of [ "fast", "spin", "mystery", "didi", "Pinky", "Sonu", "Munni", "Tinku", "Montu" ]) { this.people[k].root.visible = false; }
+		this.changeOver(game, dt);
 		for (const f of game.everyone) {
 			const kind = f.role === "bowler" ? game.bowler.kind : f.role === "keeper" ? "keeper" : f.name, p = this.people[kind], H = p.height;
 			const runup = f.role === "bowler" && game.phase === "runup";
-			// The arm, not the body, is in line with the ball.
-			// He also runs beside the wicket, not through it.
-			const past = runup ? (game.plan.x < 0 ? -0.62 : 0.62) * Math.exp(-(((f.z - FAR_STUMPS_Z) / 0.95) ** 2)) : 0, off = runup ? (game.plan.style === "left" ? -0.17 : 0.17) + past : 0; p.ox = runup ? off : (p.ox || 0) * Math.exp(-dt * 3);
-			const v = runup ? { x: f.x + off, z: f.z, vx: 0, vz: (game.plan.speed > 14 ? 4.2 : 2.6) } : { x: f.x + p.ox, z: f.z, vx: f.vx, vz: f.vz };
-			if (f.role === "bowler" && game.phase === "ready" && Math.hypot(f.vx, f.vz) < 0.8) { this.face(p, f, home, dt); }
-			const sp = this.placePerson(p, v, dt, live || game.phase === "dead" ? ballAt : home);
+			const way = f.role === "bowler" && this.leaving !== kind && this.left !== kind && this.bowlerWay(game, p, dt);
+			if (f.role === "bowler" && (this.leaving === kind || this.left === kind)) { continue; }
+			const sp = this.placePerson(p, way || f, dt, (live || game.phase === "dead" || game.phase === "flight") && (!way || game.phase === "flight") ? ballAt : home, way ? way.cap : f.dive ? 9 : 7);
 			if (!f.dive && f !== game.holder) { p.lead = null; }
 			let pose = this.actPose(p), src = p.act && pose ? p.act.pose : null;
-			if (src && GLAD.includes(src) && sp > 1.2) { pose = { ...POSES.run(p.phase, p.pace), handR: [ 0.2, 1.05, -0.05 ], handL: [ -0.2, 1.05, -0.05 ], elbow: [ 1, 0, 0 ] }; src = "runup"; }
+			if (src === "after") {
+				// The arm swings through while the legs run it out.
+				const u = cl((t - p.act.t0) / 0.22), run = this.running(p, pose);
+				if (sp > 0.6) { pose = { ...run, hip: blend(pose, run, u).hip, footR: blend(pose, run, u).footR, footL: blend(pose, run, u).footL, lean: pose.lean, twist: pose.twist }; }
+			}
+			else if (src && sp > 0.6) { pose = this.running(p, GLAD.includes(src) ? { handR: [ 0.2, 1.05, -0.05 ], handL: [ -0.2, 1.05, -0.05 ], elbow: [ 1, 0, 0 ] } : pose); src = "run " + src; }
 			if (f.dive) {
 				// Turn so that the stretch goes the way of the dive, chest towards the batter if possible.
 				const D = f.dive; let y = Math.atan2(-D.dz, D.dx), left = false; const fx = -Math.sin(y), fz = -Math.cos(y); if (fx * (0 - f.x) + fz * (0 - f.z) < 0) { y += Math.PI; left = true; }
-				p.root.rotation.y = y; pose = POSES.dive(cl(D.t / 0.95), cl(D.y / H)); if (left) { pose = mirror(pose); } p.lead = left ? "L" : "R"; src = "dive";
+				p.m.yaw += wrap(y - p.m.yaw) * (1 - Math.exp(-dt * 22)); p.m.spin = 0; p.root.rotation.y = p.m.yaw; pose = POSES.dive(cl(D.t / 0.95), cl(D.y / H)); if (left) { pose = mirror(pose); } p.lead = left ? "L" : "R"; src = "dive";
 			} else if (runup) {
 				p.lead = null;
 				const P = game.plan, dur = ACTION[P.style] * (P.clue === "jog" ? 1.25 : 1), left = P.runup - game.t, u = 1 - left / dur;
 				p.bowl = { style: P.style, low: P.clue === "low" ? 1 : 0, high: P.clue === "long" ? 1 : 0, dip: P.clue === "shoes" ? 1 : 0 }; src = u > 0 ? "bowl" : "run";
-				p.root.rotation.y = Math.PI;
 				if (u > 0) { pose = { ...POSES.bowl(u, p.bowl), reach: 0.42 }; }
 				else {
-					pose = clueOver(POSES.run(p.phase, p.pace), left > dur ? P.clue : null, t);
+					pose = clueOver(sp > 0.6 ? this.running(p) : POSES.stand(t), left > dur ? P.clue : null, t);
 					// Uncle ji turns the ball from hand to hand while he walks in.
 					if (P.style === "spin" && !P.clue) { const k = Math.sin(t * 9); pose.handR = [ 0.07, 0.6 + Math.max(0, k) * 0.07, -0.2 ]; pose.handL = [ -0.07, 0.6 + Math.max(0, -k) * 0.07, -0.2 ]; }
 				}
@@ -223,7 +225,7 @@ export class View {
 			else {
 				const d = Math.hypot(b.x - f.x, b.z - f.z);
 				if (live && b.shown && d < 1.7 && b.y < 2.2 && game.live.chaser === f) { pose = b.y / H > 0.35 && game.live.bounces === 1 && game.rules.oneBounce ? POSES.oneHand(cl(b.y / H, 0.05, 1.12)) : POSES.take(cl(b.y / H, 0.02, 1.12)); }
-				else if (sp > 0.6) { pose = POSES.run(p.phase, p.pace); }
+				else if (sp > 0.6) { pose = this.running(p); }
 				else if (f.role === "keeper" && waiting) { pose = POSES.squat(t); }
 				else if (waiting || live) { pose = POSES.ready(t + p.off); }
 				else { pose = p.off % 2 < 1 ? POSES.hips(t + p.off) : POSES.stand(t + p.off); }
@@ -232,13 +234,56 @@ export class View {
 		}
 		const au = this.people.aunty; au.setPose(this.actPose(au) || POSES.lean(t));
 	}
+	// Where the bowler's body goes. Between balls he turns and jogs back to his mark; then he runs in from
+	// wherever he got to, faster and faster, and lets go at exactly the time and place of the simulation.
+	bowlerWay(game, p, dt) {
+		const f = game.bowler, P = game.plan, m = p.m, T = game.phase === "runup" && P.runup;
+		if (game.phase === "runup") {
+			// The arm, not the body, is in line with the ball. He also runs beside the wicket, not through it.
+			const arm = P.style === "left" ? -0.17 : 0.17, end = RELEASE_Z - 0.12, v = 1.12 * (end - P.from) / T;
+			if (!this.from) {
+				// A few steps further back for a long run-up: that is the clue.
+				if (P.clue === "long" && game.t < 0.3) { return { x: 0.05, z: m.z - 3, vx: 0, vz: 0, cap: 4.2 }; }
+				if (Math.abs(wrap(m.yaw - Math.PI)) > 0.5 && game.t < T * 0.45) { return { x: m.x, z: m.z, vx: 0, vz: 0, cap: 1 }; }
+				this.from = { x: m.x, z: Math.min(m.z, end - 1), t: game.t };
+			}
+			const S = T - this.from.t, u = cl((game.t - this.from.t) / S), [ z, vz ] = runIn(u, S, this.from.z, end, v), past = z0 => (P.x < 0 ? -0.62 : 0.62) * Math.exp(-(((z0 - FAR_STUMPS_Z) / 1.4) ** 2));
+			const x = lerp(this.from.x, P.x + arm, ease(cl(u * 1.25))) + past(z), late = cl((u - 0.55) / 0.45);
+			// Over the last strides he is exactly on his line.
+			if (m && late > 0) { m.x += (x - m.x) * late * late; m.z += (z - m.z) * late * late; }
+			return { x, z, vx: 0, vz, cap: 9 };
+		}
+		this.from = null;
+		// He cannot stop at once: the run-up carries him a few steps down the lane.
+		if (game.phase === "flight") { return { x: -1.55, z: -11.7, vx: 0, vz: 0, cap: 1.6 + 4.6 * Math.exp(-game.t * 3) }; }
+		const out = game.last && [ "bowled", "caught", "oneBounce", "runout" ].includes(game.last.out);
+		if (game.phase === "ready" || (game.phase === "dead" && !game.result && f !== game.holder && !f.dive && game.t > (out ? 1.25 : 0.3))) {
+			if (m && m.z > -14.9) { const right = m.x > 1.9; return { x: right ? 2.4 : -0.95, z: -16.4, vx: 0, vz: 0, cap: 4.2 }; }      // round the stumps
+			return { x: 0.05, z: markOf(f.kind), vx: 0, vz: 0, cap: 4.2 };
+		}
+		return null;
+	}
+	// Another bowler: the new one jogs out of the side lane by the end wall, the old one leaves by the chai lane.
+	changeOver(game, dt) {
+		const now = game.bowler.kind, next = game.phase === "dead" && !game.result && game.t > 0.3 ? game.nextKind : now;
+		const fresh = this.bowling && this.bowling !== now; if (fresh && this.people[this.bowling].m) { this.leaving ||= this.bowling; }
+		this.bowling = now; if (game.phase !== "dead") { this.left = null; }
+		if (next !== now) {
+			const q = this.people[next]; q.m ||= mover(5.3, -28.4, 0.9); if (game.holder !== game.bowler && this.left !== now) { this.leaving = now; }
+			const sp = this.placePerson(q, q.m.x > 4 ? { x: 3.4, z: -27.6 } : { x: 0.05, z: markOf(next) }, dt, { x: 0, z: 0 }, 4.2); this.pose(q, sp > 0.6 ? this.running(q) : POSES.stand(this.t), sp > 0.6 ? "run" : "idle", dt);
+		}
+		else if (fresh && !this.people[now].m) { this.people[now].m = mover(3.4, -27.6, 0.9); }
+		const k = this.leaving; if (!k) { return; }
+		const p = this.people[k]; if (k === game.bowler.kind && next === now) { this.leaving = null; return; }
+		const sp = this.placePerson(p, p.m.z < -13 ? { x: -2, z: -12.2 } : { x: -6, z: -10.6 }, dt, { x: -6, z: -10.6 }, 4), act = this.actPose(p); this.pose(p, sp > 0.6 ? this.running(p, act) : act || POSES.stand(this.t), sp > 0.6 ? "run" : "idle", dt);
+		if (p.m.x < -5.6) { this.leaving = null; this.left = k; p.m = null; p.root.visible = false; }
+	}
 	// Sets a pose, easing out of the last one when the kind of movement changes.
 	pose(p, pose, src, dt) {
-		if (p.src !== src && p.last && src !== "bowl" && src !== "after") { p.from = p.last; p.mix = 0; } p.src = src;
+		if (p.src !== src && p.last && src !== "after") { p.from = p.last; p.mix = 0; } p.src = src;
 		if (p.from) { p.mix += dt / 0.14; if (p.mix >= 1) { p.from = null; } else { pose = blend(p.from, pose, ease(p.mix)); } }
 		p.last = pose; p.setPose(this.plant(p, pose, dt));
 	}
-	face(p, f, to, dt) { turn(p.root, yawTo(to.x - f.x, to.z - f.z), 1 - Math.exp(-dt * 6)); }
 
 	updateBatters(game, dt) {
 		const p = this.people.batter, q = this.people.partner, R = game.run, H = p.height, t = this.t;
@@ -246,22 +291,23 @@ export class View {
 		const run = game.phase === "live" && (R.dir !== 0 || R.runs > 0 || R.atFar) || R.p > 0 || (game.phase === "dead" && R.p > 0);
 		// Partner waits at the bowler's end, on the off side.
 		const pz = lerp(-14.25, -1.2, R.p), px = lerp(1.7, 1.15, Math.min(1, R.p * 3));
-		this.walk(q, px, pz, R.dir ? 1 : 0.4);
-		if (R.dir) { turn(q.root, R.dir > 0 ? Math.PI : 0, 1 - Math.exp(-dt * 16)); } else { turn(q.root, R.p > 0.5 ? 0 : Math.PI, 1 - Math.exp(-dt * 8)); }
-		const qa = this.actPose(q); this.pose(q, qa || (R.dir ? POSES.run(q.phase, 1) : game.phase === "runup" || game.phase === "flight" ? { ...POSES.stand(t), lean: 0.3, footL: [ -0.08, 0, -0.2 ] } : POSES.stand(t + 3)), qa && q.act ? q.act.pose : R.dir ? "run" : "idle", dt);
+		const pace = dt > 0 && R.dir ? { vx: 0, vz: (pz - (this.partnerZ ?? pz)) / dt } : {}; this.partnerZ = pz;
+		const qs = this.placePerson(q, { x: px, z: pz, ...pace }, dt, { x: px, z: R.p > 0.5 ? -30 : 0 }, 8.5);
+		const qa = this.actPose(q); this.pose(q, qs > 0.6 ? this.running(q, qa) : qa || (game.phase === "runup" || game.phase === "flight" ? { ...POSES.stand(t), lean: 0.3, footL: [ -0.08, 0, -0.2 ] } : POSES.stand(t + 3)), qs > 0.6 ? "run" : qa && q.act ? q.act.pose : "idle", dt);
 
 		if (run) {
 			const x = lerp(this.bx.x, -0.75, Math.min(1, R.p * 4)), z = lerp(this.bx.z, -14.2, R.p);
-			this.walk(p, x, z, 1);
-			if (R.dir) { turn(p.root, R.dir > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 16)); } else { turn(p.root, R.p > 0.5 ? Math.PI : 0, 1 - Math.exp(-dt * 8)); }
+			if (!this.away) { this.away = true; p.m = mover(p.root.position.x, p.root.position.z, p.root.rotation.y); this.batZ = z; }
+			const sp = this.placePerson(p, { x, z, vx: 0, vz: dt > 0 && R.dir ? (z - this.batZ) / dt : 0 }, dt, { x, z: R.p > 0.5 ? 0 : -15 }, 8.5); this.batZ = z;
 			const act = this.actPose(p);
 			const yaw = p.root.rotation.y, hold = { dir: [ 0.12, -0.5, -0.85 ], face: [ 0, 0, -1 ] };
-			this.pose(p, act || (R.dir ? { ...POSES.run(p.phase, 1), hold: { R: hold } } : { ...POSES.stand(t), hold: { R: hold } }), act && p.act ? p.act.pose : R.dir ? "run" : "idle", dt);
+			this.pose(p, sp <= 0.6 && act || (sp > 0.6 ? { ...this.running(p, act), hold: { R: hold } } : { ...POSES.stand(t), hold: { R: hold } }), sp > 0.6 ? "run" : act && p.act ? p.act.pose : "idle", dt);
 			p.root.updateMatrixWorld(true);
-			this.batInHand(p, act ? [ 0.2, -0.75, -0.5 ] : hold.dir, yaw);
+			this.batInHand(p, act && sp <= 0.6 ? [ 0.2, -0.75, -0.5 ] : hold.dir, yaw);
 			this.batIdle = null;
 			return;
 		}
+		if (this.away) { this.away = false; this.bx = { x: p.m.x, z: p.m.z }; }
 		// At the crease. Work in lane coordinates; the body stands side-on.
 		turn(p.root, 0, 1 - Math.exp(-dt * 14));
 		const sw = game.swing, fl = game.phase === "flight" || (sw && (game.phase === "live" || game.phase === "dead"));

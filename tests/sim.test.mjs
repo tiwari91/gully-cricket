@@ -10,6 +10,7 @@ import { CHASES, LESSON } from "../js/sim/chases.js";
 import { BATS, UNLOCKS, isOpen } from "../js/sim/settings.js";
 import { TODAY, rulesFor } from "../js/sim/rules.js";
 import { makeBot } from "../js/sim/bot.js";
+import { mover, moveBody, runIn, wrap, yawTo } from "../js/view/mover.js";
 import { fresh, load, record, save, unlocked } from "../js/store.js";
 import { LINES, pickLine } from "../js/lines.js";
 import { makeRng } from "../js/sim/rng.js";
@@ -326,6 +327,19 @@ test("models: every file the game asks for is there, and all of them together st
 });
 test("lines: every moment has at least three, and none comes back before all were used", () => {
 	for (const [ k, l ] of Object.entries(LINES)) { assert.ok(l.length >= 3, k); for (let r = 0; r < 4; r++) { let last = null; const set = new Set(); for (let i = 0; i < l.length; i++) { const t = pickLine(k).text; assert.notEqual(t, last, k); last = t; set.add(t); } assert.equal(set.size, new Set(l.map(x => x[1])).size, k); } }
+});
+test("bodies: somebody sent the other way stops, turns and then runs, and never runs backwards", () => {
+	for (const fps of [ 60, 144 ]) {
+		const m = mover(0, 0, 0); let worst = 0, far = 0, step = 0;
+		for (let i = 0; i < fps * 6; i++) {
+			const t = i / fps, to = { x: t < 3 ? 0 : 1.5, z: t < 1.5 ? -6 : t < 3 ? 4 : -8, vx: 0, vz: 0 }; const x = m.x, z = m.z;
+			moveBody(m, to, 0, 1 / fps); step = Math.max(step, Math.hypot(m.x - x, m.z - z) * fps);
+			if (m.speed > 1.05) { worst = Math.max(worst, Math.abs(wrap(yawTo(m.vx, m.vz) - m.yaw))); } far = Math.hypot(to.x - m.x, to.z - m.z);
+		}
+		assert.ok(worst < Math.PI / 2, `turned ${worst}`); assert.ok(far < 0.05, `stopped ${far} m short`); assert.ok(step < 7.2);
+	}
+	const [ z0, v0 ] = runIn(0, 1.5, -21, -13.7, 6), [ z1, v1 ] = runIn(1, 1.5, -21, -13.7, 6); assert.deepEqual([ z0, v0, z1 ], [ -21, 0, -13.7 ]); assert.ok(Math.abs(v1 - 6) < 1e-9);
+	let last = -21; for (let u = 0; u <= 1; u += 0.05) { const z = runIn(u, 1.5, -21, -13.7, 6)[0]; assert.ok(z >= last - 1e-9, "the run-up never goes backwards"); last = z; }
 });
 test("endless keeps a best score for each lane, and old saves still load", () => {
 	const d = fresh(); assert.ok(record(d, { chase: 0, runs: 20, balls: 15, setting: "day" })); assert.ok(record(d, { chase: 0, runs: 9, balls: 8, setting: "rain" })); assert.ok(!record(d, { chase: 0, runs: 8, balls: 8, setting: "rain" }));

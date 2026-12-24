@@ -80,12 +80,17 @@ export class Game {
 			if (first) { this.fielders[i].x = hx; this.fielders[i].z = hz; }
 		}
 	}
+	// Who bowls the next ball.
+	get nextKind() {
+		if (this.endless) { return endlessAt(this.balls, this.bowlers).bowlers[0]; }
+		const list = this.chase.bowlers; return this.lesson ? list[0] : list[Math.floor(this.bowled / Math.ceil((this.chase.balls + 1) / list.length)) % list.length];
+	}
 	nextBall() {
 		if (this.endless) {
 			const c = endlessAt(this.balls, this.bowlers);
 			this.chase = c;
 		}
-		const list = this.chase.bowlers, kind = this.endless || this.lesson ? list[0] : list[Math.floor(this.bowled / Math.ceil((this.chase.balls + 1) / list.length)) % list.length];
+		const kind = this.nextKind;
 		if (kind !== this.bowler.kind) { this.bowler.kind = kind; this.emit("newBowler", { kind }); }
 		this.setField(false);
 		if (this.dark) { this.dark = false; this.emit("lightsBack"); }

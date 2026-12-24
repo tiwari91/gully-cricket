@@ -76,7 +76,7 @@ For a quick look, add one of these to the address: `?lesson`, `?chase=4&go`, `?e
 ```bash
 npm test          # rules, every way of getting out, same seed = same game, 2,000 balls
 npm run balance   # how often pretend players win each chase
-npm run smoke     # two short Chrome runs, one of them without models (needs Playwright; set PLAYWRIGHT_FROM to a package.json that has it)
+npm run smoke     # three short Chrome runs: the game, the game without models, and who faces which way (needs Playwright; set PLAYWRIGHT_FROM to a package.json that has it)
 ```
 
 ## The models

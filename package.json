@@ -10,6 +10,6 @@
 		"start": "node tools/serve.mjs",
 		"test": "node tests/sim.test.mjs",
 		"balance": "node tools/balance.mjs",
-		"smoke": "node tests/smoke.mjs && node tests/oldart.mjs"
+		"smoke": "node tests/smoke.mjs && node tests/oldart.mjs && node tests/facing.mjs"
 	}
 }
