@@ -7,7 +7,7 @@ import { BowlHud, bowlHelp, bowlNotes, bowlSlate } from "./matchui.js";
 import { BATS, SETTINGS, UNLOCKS, isOpen, placesOf, starCount } from "./sim/settings.js";
 import { PLACE_RULES, RULE_CARD, TODAY } from "./sim/rules.js";
 import { TITLES, WHY } from "./lines.js";
-import { unlocked } from "./store.js";
+import { BADGES, dailyStreak, unlocked } from "./store.js";
 import { seasonNote } from "./seasonui.js";
 
 const ARROW = { drive: "SPACE", cut: "\u2192 + SPACE", pull: "\u2190 + SPACE", flick: "\u2193 + SPACE", loft: "\u2191 + SPACE" };
@@ -37,19 +37,25 @@ export class UI {
 	toggles(d) { return `<div class="toggles"><button class="chip" data-act="sound">Sound: ${d.sound ? "on" : "off"}</button><button class="chip" data-act="quality">Graphics: ${d.high ? "high" : "low"}</button><button class="chip" data-act="hints">Shot hints: ${d.hints ? "on" : "off"}</button><button class="chip" data-act="replays">Replays: ${d.replays ? "on" : "off"}</button></div>`; }
 	title(d) {
 		const next = CHASES.find(c => !d.stars[c.id]) || CHASES[7], n = starCount(d.stars), first = !d.taught && !n;
-		const dk = todayKey(), done = d.daily && d.daily[dk];
-		const dailyNote = done ? `${done.won ? "Won" : "Played"} · ${done.runs}/${done.wickets}${done.stars ? " " + "\u2605".repeat(done.stars) : ""}` : `${dk} · 12 balls`;
+		const dk = todayKey(), done = d.daily && d.daily[dk], streak = dailyStreak(d.daily, dk);
+		const dailyNote = done ? `${done.won ? "Won" : "Played"} · ${done.runs}/${done.wickets}${streak > 1 ? ` · 🔥${streak}d` : ""}` : `${dk}${streak ? ` · 🔥${streak}d` : " · 12 balls"}`;
+		const badgeCount = Object.keys(d.badges || {}).length;
 		this.hud.hidden = true;
 		this.show(`<h1 class="logo">Gully<span>Cricket</span></h1><p class="tag">My bat, so I bat first.</p>
 			<div class="menu">${first ? `<button class="btn main" data-first data-act="lesson">First over <small>learn in 2 minutes</small></button>` : ""}
 			<button class="btn ${first ? "" : "main"}" ${first ? "" : "data-first"} data-act="season">The season <small>${seasonNote(d.season)}</small></button>
 			<button class="btn daily-btn" data-act="daily">Daily challenge <small>${dailyNote}</small></button>
+			<button class="btn" data-act="p2Card">2-Player <small>pass &amp; play</small></button>
 			<button class="btn" data-act="card" data-v="${next.id}">${n ? "Next chase" : "First chase"} <small>${next.id}. ${next.title}</small></button>
 			<button class="btn" data-act="matchCard">Full match <small>bat and bowl</small></button>
 			<button class="btn" data-act="ladder">All chases <small>${n} / 24 \u2605</small></button>
 			<button class="btn" data-act="card" data-v="0">Endless <small>${d.endless.runs ? "best " + d.endless.runs : "3 wickets"}</small></button>
-			<button class="btn" data-act="kit">Kit bag <small>${BATS[d.bat].name}</small></button>
+			<button class="btn" data-act="kit">Kit bag &amp; Badges <small>${BATS[d.bat].name}${badgeCount ? ` · ${badgeCount}/${Object.keys(BADGES).length} 🏅` : ""}</small></button>
 			<button class="btn" data-act="help">How to play</button></div>${this.toggles(d)}`, "title");
+	}
+	gullyToggles(d) {
+		const r = d.gullyRules || {};
+		return `<div class="gully-rules"><span class="gr-lbl">Gully rules:</span><button class="chip ${r.trialBall ? "on" : ""}" data-act="gullyRule" data-v="trialBall">Trial ball: ${r.trialBall ? "on" : "off"}</button><button class="chip ${r.oneTipHand ? "on" : ""}" data-act="gullyRule" data-v="oneTipHand">One-tip out: ${r.oneTipHand ? "on" : "off"}</button><button class="chip ${r.windowFine ? "on" : ""}" data-act="gullyRule" data-v="windowFine">Window fine: ${r.windowFine ? "on" : "off"}</button></div>`;
 	}
 	// Bats, lanes and the bowler that stars open.
 	kit(d) {
@@ -58,8 +64,31 @@ export class UI {
 		this.show(`<div class="board"><h2>Kit bag</h2><p class="sub">${have} \u2605 in the bag.${next ? ` ${next.at - have} more ${next.at - have === 1 ? "opens" : "open"} ${nm(next)}.` : " Everything is open. Now go and do your homework."}</p>
 			<h3>Bat</h3><div class="kit">${Object.entries(BATS).map(([ k, b ]) => { const open = isOpen(d.stars, "bat", k); return `<button data-act="bat" data-v="${k}" class="item ${d.bat === k ? "on" : ""}" aria-pressed="${d.bat === k}" ${open ? "" : "disabled"}><svg viewBox="0 0 24 74" aria-hidden="true"><rect x="10" y="2" width="4" height="26" rx="2" fill="${b.grip}"/><rect x="5" y="24" width="14" height="48" rx="3.5" fill="${b.blade}"/><rect x="5" y="30" width="14" height="6" fill="${b.mark}"/></svg><b>${b.name}</b><span>${open ? b.text : at("bat", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
 			<h3>Place for Endless</h3><div class="kit lanes n${Object.keys(placesOf(d)).length}">${Object.entries(placesOf(d)).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
+			<h3>Gully Trophy Shelf</h3><div class="badge-grid">${Object.entries(BADGES).map(([ k, b ]) => { const got = !!(d.badges && d.badges[k]); return `<div class="badge-item ${got ? "got" : ""}"><span>${got ? b.icon : "🔒"}</span><b>${b.name}</b><small>${b.text}</small></div>`; }).join("")}</div>
 			<p class="note">${isOpen(d.stars, "bowler", "didi") ? "Meera didi now bowls in Endless." : `At ${at("bowler", "didi")} \u2605 Meera didi comes to bowl in Endless.`} A bat never changes your timing.</p>
 			<div class="row"><button class="btn main" data-first data-act="title">Done</button><button class="btn" data-act="card" data-v="0">Endless</button></div></div>`);
+	}
+	p2Card(d, p2) {
+		const places = Object.entries(placesOf(d)).filter(([ k ]) => isOpen(d.stars, "lane", k));
+		this.show(`<div class="board"><h2>2-Player Pass &amp; Play</h2><p class="sub">Player 1 bats and sets a target. Hand over the phone or laptop for Player 2 to chase it!</p>
+			<div class="p2-names"><label>Player 1 <input id="p2n1" value="${p2.p1}" maxlength="16"></label><label>Player 2 <input id="p2n2" value="${p2.p2}" maxlength="16"></label></div>
+			<h3>Overs</h3><div class="pick n2"><button data-act="p2Balls" data-v="6" class="item ${p2.balls === 6 ? "on" : ""}"><b>1 Over</b><span>6 balls · fast clash</span></button><button data-act="p2Balls" data-v="12" class="item ${p2.balls === 12 ? "on" : ""}"><b>2 Overs</b><span>12 balls · full drama</span></button></div>
+			<h3>Venue</h3><div class="pick n${Math.min(4, places.length)}">${places.map(([ k, l ]) => `<button data-act="p2Place" data-v="${k}" class="item ${p2.place === k ? "on" : ""}"><b>${l.name}</b><span>${l.text}</span></button>`).join("")}</div>
+			${this.gullyToggles(d)}
+			<div class="row"><button class="btn main" data-first data-act="p2Start">Start Match <kbd>SPACE</kbd></button><button class="btn" data-act="title">Back</button></div></div>`);
+	}
+	p2Handoff(p2) {
+		this.show(`<div class="board" style="width:min(580px,92vw)"><h2>Pass the device!</h2><p class="need">${p2.p1} scored <b>${p2.s1.runs}/${p2.s1.wickets}</b> in ${p2.s1.balls} balls.</p>
+			<p class="sub"><b>${p2.p2}</b> needs <b>${p2.s1.runs + 1} runs</b> in ${p2.balls} balls to win!</p>
+			<div class="row"><button class="btn main" data-first data-act="p2Second">${p2.p2} is ready <kbd>SPACE</kbd></button><button class="btn" data-act="title">Quit</button></div></div>`);
+	}
+	p2Result(p2) {
+		const r1 = p2.s1.runs, r2 = p2.s2.runs, tie = r1 === r2, winner = r2 > r1 ? p2.p2 : p2.p1;
+		const head = tie ? "It's a Tie!" : `${winner} wins!`;
+		const detail = tie ? `Both scored ${r1} runs!` : r2 > r1 ? `${p2.p2} chased ${r1 + 1} with ${p2.balls - p2.s2.balls} ball(s) left.` : `${p2.p1} defended ${r1} by ${r1 - r2} run${r1 - r2 === 1 ? "" : "s"}.`;
+		this.show(`<div class="board" style="width:min(620px,92vw)"><h2>${head}</h2><p class="sub">${detail}</p>
+			<table class="score"><tr><th>Player</th><th>Runs</th><th>Wickets</th><th>Balls</th></tr><tr><td>${p2.p1}</td><td>${r1}</td><td>${p2.s1.wickets}</td><td>${p2.s1.balls}</td></tr><tr><td>${p2.p2}</td><td>${r2}</td><td>${p2.s2.wickets}</td><td>${p2.s2.balls}</td></tr></table>
+			<div class="row"><button class="btn main" data-first data-act="p2Start">Rematch <kbd>R</kbd></button><button class="btn" data-act="p2Card">Change setup</button><button class="btn" data-act="title">Title</button></div></div>`);
 	}
 	ladder(d) {
 		this.show(`<div class="board"><h2>The ladder</h2><p class="sub">Win a chase to open the next one.</p><div class="list">${CHASES.map(c => { const open = unlocked(d, c.id); return `<button class="chase" data-act="card" data-v="${c.id}" ${open ? "" : "disabled"}><i>${c.id}</i><b>${c.title}</b><em class="stars" style="font-style:normal">${open ? stars(d.stars[c.id] || 0) : ""}</em><span>${c.target} runs in ${c.balls} balls${open ? "" : ". Win chase " + (c.id - 1) + " first"}</span></button>`; }).join("")}</div>
@@ -86,6 +115,7 @@ export class UI {
 			<p class="sub">Everybody bats: ${Object.keys(TEAM).join(", ")}. ${c.target ? Math.max(2, Math.ceil(c.balls / 5)) : 6} balls each, then the next one.</p>
 			<p class="today">${TODAY[today].text}</p>
 			${prevDaily ? `<p class="opened">Today's best: <b>${prevDaily.runs}/${prevDaily.wickets}</b> in ${prevDaily.balls} balls ${prevDaily.won ? "\u2605".repeat(prevDaily.stars || 1) : "(short)"}</p>` : ""}
+			${!isDaily ? this.gullyToggles(d) : ""}
 			<div class="who">${(c.target ? c.bowlers : Object.keys(BOWLERS).filter(k => isOpen(d.stars, "bowler", k))).map(k => `<p><b>${BOWLERS[k].name}</b> &nbsp;${BOWLERS[k].role}</p>`).join("")}</div>
 			<div class="row"><button class="btn main" data-first data-act="play">Play <kbd>SPACE</kbd></button>${prevDaily && prevDaily.shareText ? `<button class="btn" data-act="share">Share result</button>` : ""}<button class="btn" data-act="rules" data-v="again">House rules</button><button class="btn" data-act="kit">Kit bag</button><button class="btn" data-act="title">Back</button></div></div>`);
 	}
@@ -97,17 +127,20 @@ export class UI {
 			<p style="margin-top:14px">Now for a real chase. The shot keys stay at the bottom of the screen, and the first two chases light up the best one.</p>
 			<div class="row"><button class="btn main" data-first data-act="card" data-v="1">First chase <kbd>SPACE</kbd></button><button class="btn" data-act="lesson">Again</button><button class="btn" data-act="title">Title</button></div></div>`);
 	}
-	result(s, c, best, d, opened = [], shareText = "") {
+	result(s, c, best, d, opened = [], shareText = "", newBadges = [], beatTarget = 0) {
 		const won = s.result === "won", end = !c.id, isDaily = c.id === "daily", left = c.balls - s.balls, next = won && typeof c.id === "number" && c.id > 0 && c.id < 8;
-		const h = end ? `${s.runs} runs` : isDaily ? (won ? "Daily chase done!" : "Daily chase: so close!") : won ? "Chase done!" : "So close, yaar.";
-		const sub = end ? `From ${s.balls} balls. ${SETTINGS[s.setting].name}, best: ${(d.lanes[s.setting] || s).runs}.` : won ? `${s.runs} runs, ${left} ball${left === 1 ? "" : "s"} left, ${c.wickets - s.wickets} wicket${c.wickets - s.wickets === 1 ? "" : "s"} standing.` : `${s.runs} of ${c.target}. ${s.wickets >= c.wickets ? "No wickets left." : "No balls left."}`;
+		const beatWon = end && beatTarget > 0 && s.runs > beatTarget;
+		const h = end ? (beatWon ? `Challenge beaten! ${s.runs} runs` : `${s.runs} runs`) : isDaily ? (won ? "Daily chase done!" : "Daily chase: so close!") : won ? "Chase done!" : "So close, yaar.";
+		const sub = end ? `From ${s.balls} balls. ${SETTINGS[s.setting].name}, best: ${(d.lanes[s.setting] || s).runs}.${beatTarget ? (beatWon ? ` Beat the ${beatTarget}-run target!` : ` Target to beat was ${beatTarget}.`) : ""}` : won ? `${s.runs} runs, ${left} ball${left === 1 ? "" : "s"} left, ${c.wickets - s.wickets} wicket${c.wickets - s.wickets === 1 ? "" : "s"} standing.` : `${s.runs} of ${c.target}. ${s.wickets >= c.wickets ? "No wickets left." : "No balls left."}`;
 		const shareBox = shareText ? `<pre class="share-card">${shareText}</pre>` : "";
+		const badgeLines = newBadges.map(id => `<p class="opened">🏅 New badge: <b>${BADGES[id].icon} ${BADGES[id].name}</b> — ${BADGES[id].text}</p>`).join("");
 		this.show(`<div class="board" style="width:min(620px,92vw)"><h2>${h}</h2>${won ? `<p class="stars big">${stars(s.stars)}</p>` : ""}<p class="sub">${sub}</p>
 			<p style="margin-top:12px">Fours ${s.fours} &nbsp;&nbsp; Sixes ${s.sixes} &nbsp;&nbsp; Perfect hits ${s.perfect}${best ? " &nbsp;&nbsp; <b style='color:var(--gold)'>New best!</b>" : ""}</p>
 			${won && !isDaily ? `<p style="margin-top:8px;font-size:15px">Stars: win, win with 2 balls left, win without losing a wicket.</p>` : ""}
+			${badgeLines}
 			${shareBox}
 			${opened.map(u => `<p class="opened">New: ${u.type === "bat" ? BATS[u.id].name + ". " + BATS[u.id].text : u.type === "lane" ? SETTINGS[u.id].name + ", for Endless." : BOWLERS[u.id].name + " will bowl in Endless."}</p>`).join("")}
-			<div class="row">${shareText ? `<button class="btn main" data-first data-act="share" id="shareBtn">Share result</button>` : ""}${next ? `<button class="btn ${shareText ? "" : "main"}" ${shareText ? "" : "data-first"} data-act="card" data-v="${c.id + 1}">Next chase <kbd>SPACE</kbd></button>` : ""}<button class="btn ${next || shareText ? "" : "main"}" ${next || shareText ? "" : "data-first"} data-act="restart">Play again <kbd>R</kbd></button>${opened.length ? `<button class="btn" data-act="kit">Kit bag</button>` : ""}<button class="btn" data-act="title">Title</button></div></div>`);
+			<div class="row">${shareText ? `<button class="btn main" data-first data-act="share" id="shareBtn">Share result</button>` : ""}${end ? `<button class="btn" data-act="challengeLink" id="challengeBtn">Challenge a friend</button>` : ""}${next ? `<button class="btn ${shareText ? "" : "main"}" ${shareText ? "" : "data-first"} data-act="card" data-v="${c.id + 1}">Next chase <kbd>SPACE</kbd></button>` : ""}<button class="btn ${next || shareText ? "" : "main"}" ${next || shareText ? "" : "data-first"} data-act="restart">Play again <kbd>R</kbd></button>${opened.length ? `<button class="btn" data-act="kit">Kit bag</button>` : ""}<button class="btn" data-act="title">Title</button></div></div>`);
 	}
 
 	// ---- while playing ----
@@ -147,14 +180,14 @@ export class UI {
 		if (r.lesson) { this.say(r.good ? "Shabash!" : r.wrongShot ? "Other shot, beta" : r.shot ? (r.swing.res.miss ? "Missed it" : r.swing.res.e < 0 ? "Too early" : "Too late") : "Swing the bat!", r.good ? "" : r.wrongShot ? "Look at the green key." : r.shot ? "Press when the ball is almost on you." : "Press SPACE as the ball reaches you.", { small: true, time: 1.6 }); return; }
 		if (r.out) { this.say(TITLES[r.out], WHY[r.why === "sea" ? "sea" : r.out], { out: true, time: 2.6, small: r.out === "oneBounce" }); return; }
 		const d = r.doubled ? " Counts double!" : "";
-		if (r.replay) { this.say("WIRE!", "Ball does not count. Bowl it again.", { small: true }); return; }
+		if (r.replay) { this.say(r.why === "trialBall" ? "TRIAL BALL!" : "WIRE!", r.why === "trialBall" ? "First ball doesn't count — safe!" : "Ball does not count. Bowl it again.", { small: true }); return; }
 		if (r.wide) { this.say("WIDE, +1", "Ball does not count.", { small: true, time: 1.6 }); return; }
 		if (r.why === "dog") { this.say("THE DOG HAS IT!", "Two extra runs. Nobody argues with Moti.", { small: true, time: 2.4 }); return; }
 		if (r.why === "windowFree") { this.say("MINUS FOUR", "Window repair fund.", { out: true, small: true }); return; }
 		if (r.why === "cap") { this.say(`${r.runs} RUNS`, said.cap || "That is the limit in the drain.", { small: true }); return; }
 		if (r.why === "drain") { this.say(`DRAIN: ${r.runs}`, `Today's rule.${d}`, { small: true }); return; }
 		if (r.why === "aunty") { this.say("AUNTY HAS THE BALL", "The ball is hers for one minute.", { small: true }); return; }
-		if (r.boundary) { const w = said[r.why === "end" && r.runs % 6 === 0 ? "six" : r.why] || { stairs: "Down the stairs. Listen to it go.", coop: "Into the pigeon house!", gate: "Off the iron gate.", alley: "Into the side lane.", scooter: "Off the scooter! Today's rule.", washing: "Off the washing! Today's rule.", end: r.runs % 6 === 0 ? "On the full to the end wall." : "All the way to the end wall." }[r.why] || ""; this.say(r.runs >= 6 ? (r.runs === 6 ? "SIX!" : r.runs + "!") : r.runs === 4 ? "FOUR!" : r.runs + "!", w + d, { time: 1.9 }); return; }
+		if (r.boundary) { const w = said[r.why === "end" && r.runs % 6 === 0 ? "six" : r.why] || { stairs: "Down the stairs. Listen to it go.", coop: "Into the pigeon house!", gate: "Off the iron gate.", alley: "Into the side lane.", scooter: "Off the scooter! Today's rule.", car: "CAR ALARM! Watchman is coming!", washing: "Off the washing! Today's rule.", end: r.runs % 6 === 0 ? "On the full to the end wall." : "All the way to the end wall." }[r.why] || ""; this.say(r.why === "car" ? "CAR ALARM! +4" : r.runs >= 6 ? (r.runs === 6 ? "SIX!" : r.runs + "!") : r.runs === 4 ? "FOUR!" : r.runs + "!", w + d, { time: 2.0 }); return; }
 		if (r.why === "behind") { this.say("No run", "Nothing counts behind the wicket.", { small: true, time: 1.1 }); return; }
 		if (r.line) { this.say("2 RUNS", "Past the chalk line." + d, { small: true, time: 1.3 }); return; }
 		if (r.runs > 0) { this.say(r.runs === 1 ? "1 run" : `${r.runs} runs`, d, { small: true, time: 1.1 }); }

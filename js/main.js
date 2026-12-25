@@ -19,7 +19,7 @@ import { halfTime, matchCard, matchResult } from "./matchui.js";
 import { ask, cupTable, missionResult, seasonCard, seasonOver, seasonResult, talk } from "./seasonui.js";
 import { STEPS, bringFirst, buyKulfi, endMatch, endMission, endScene, goOn, linesOf, matchOf, missionOf, newSeason, photoOf, stepOf } from "./sim/season.js";
 import { Stage } from "./view/stage.js";
-import { load, record, recordDaily, recordMatch, save } from "./store.js";
+import { awardBadge, dailyStreak, load, record, recordDaily, recordMatch, save } from "./store.js";
 
 const params = new URLSearchParams(location.search);
 const data = load(), sound = new Sound(data.sound), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("reduced");
@@ -30,7 +30,7 @@ const failed = await loadArt(k => {
 	document.getElementById("loadText").textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * LOADING.length))];
 }, !params.has("simple"));
 const view = new View(sc, { reduced });
-const app = { state: "title", game: null, chase: 1, endless: false, daily: null, shareText: "", lesson: false, match: null, season: null, scene: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1, failed };
+const app = { state: "title", game: null, chase: 1, endless: false, daily: null, p2: null, p2Cfg: { p1: "Player 1", p2: "Player 2", balls: 6, place: "parking" }, beat: Number(params.get("beat")) || 0, beatAnnounced: false, runBadges: [], shareText: "", lesson: false, match: null, season: null, scene: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1, failed };
 // Whose rules the card shows: the place that you are about to play in.
 const placeOf = back => back === "again" ? SETTINGS[app.daily ? app.daily.setting : app.endless ? data.lane : (CHASES[app.chase - 1] || {}).setting || "day"] : {};
 const keys = { left: false, right: false, up: false, down: false, hit: false };
@@ -57,6 +57,13 @@ const ui = new UI(document.getElementById("ui"), (what, v) => {
 	else if (what === "card") { openCard(Number(v)); }
 	else if (what === "daily") { openDaily(); }
 	else if (what === "share") { shareResult(); }
+	else if (what === "challengeLink") { copyChallengeLink(); }
+	else if (what === "gullyRule") { data.gullyRules ||= {}; data.gullyRules[v] = !data.gullyRules[v]; save(data); if (app.state === "card" && app.p2 === "setup") { ui.p2Card(data, app.p2Cfg); } else if (app.state === "card") { openCard(app.endless ? 0 : app.chase); } }
+	else if (what === "p2Card") { readP2Inputs(); app.state = "card"; app.p2 = "setup"; ui.p2Card(data, app.p2Cfg); }
+	else if (what === "p2Balls") { readP2Inputs(); app.p2Cfg.balls = Number(v); ui.p2Card(data, app.p2Cfg); }
+	else if (what === "p2Place") { readP2Inputs(); app.p2Cfg.place = v; ui.p2Card(data, app.p2Cfg); }
+	else if (what === "p2Start") { readP2Inputs(); startP2(); }
+	else if (what === "p2Second") { startP2Second(); }
 	else if (what === "pause") { pause(); }
 	else if (what === "play") { play(); }
 	else if (what === "again") { if (app.daily) { openDaily(); } else { openCard(app.endless ? 0 : app.chase); } }
@@ -82,13 +89,40 @@ const toggleSound = () => { data.sound = !data.sound; sound.set(data.sound); sav
 view.hints = data.hints;
 function setGame(g) { endReplay(false); app.game = g; view.reset(g); acc = 0; }
 function title() {
-	app.state = "title"; app.lesson = false; app.daily = null; app.match = app.season = app.scene = null; view.stage = null; view.director.title = true;
+	app.state = "title"; app.lesson = false; app.daily = null; app.p2 = null; app.match = app.season = app.scene = null; view.stage = null; view.director.title = true;
 	setGame(new Game({ seed: 11 + (Math.random() * 500 | 0), chase: 4, setting: data.taught && Math.random() < 0.4 ? "evening" : "day" })); app.bot = makeBot({ seed: 3, sigma: 0.03 });
 	ui.title(data);
 }
+const readP2Inputs = () => {
+	const a = document.getElementById("p2n1"), b = document.getElementById("p2n2");
+	if (a && a.value.trim()) { app.p2Cfg.p1 = a.value.trim(); }
+	if (b && b.value.trim()) { app.p2Cfg.p2 = b.value.trim(); }
+};
+function startP2() {
+	app.lesson = app.endless = false; app.daily = app.match = app.season = null;
+	app.p2 = { ...app.p2Cfg, half: 1, s1: null, s2: null, seed: seed() };
+	const c = { id: "p2", setting: app.p2.place, title: `${app.p2.p1} bats`, intro: "Set a target!", target: null, balls: app.p2.balls, wickets: 3, bowlers: [ "spin", "fast" ], fielders: 4, fields: [ "ring", "off", "leg" ], skill: 0.9, pace: 1.0, wild: 0.9, today: "none", stumps: "bricks", glow: false };
+	const g = new Game({ seed: app.p2.seed, chase: c, bat: batNow(), setting: app.p2.place, gullyRules: data.gullyRules });
+	fetchPlace(g, () => begin(g, false));
+}
+function startP2Second() {
+	app.p2.half = 2;
+	const target = app.p2.s1.runs + 1;
+	const c = { id: "p2", setting: app.p2.place, title: `${app.p2.p2} chases`, intro: `Need ${target}`, target, balls: app.p2.balls, wickets: 3, bowlers: [ "spin", "fast" ], fielders: 4, fields: [ "ring", "off", "leg" ], skill: 0.9, pace: 1.0, wild: 0.9, today: "none", stumps: "bricks", glow: false };
+	const g = new Game({ seed: app.p2.seed + 7, chase: c, bat: batNow(), setting: app.p2.place, gullyRules: data.gullyRules });
+	fetchPlace(g, () => begin(g, false));
+}
+async function copyChallengeLink() {
+	if (!app.game) { return; }
+	const u = `https://tiwari91.github.io/gully-cricket/?endless&go&seed=${app.game.seed}&place=${app.game.setting}&beat=${app.game.runs}`;
+	const msg = `🏏 Can you beat my ${app.game.runs} runs in Gully Cricket on the exact same balls?\n${u}`;
+	const btn = document.getElementById("challengeBtn");
+	try { if (navigator.share) { await navigator.share({ title: "Gully Cricket Challenge", text: msg }); return; } } catch {}
+	try { await navigator.clipboard.writeText(msg); if (btn) { btn.textContent = "Link copied!"; setTimeout(() => { btn.textContent = "Challenge a friend"; }, 2200); } } catch {}
+}
 const batNow = () => isOpen(data.stars, "bat", data.bat) || params.has("bat") ? params.get("bat") || data.bat : "plank";
-function startMatch(first) { if (app.season) { seasonGo(first); return; } app.daily = null; app.match = new Match(MATCHES[app.set.level], { first, bat: batNow(), setting: app.set.place, today: params.get("today") }); app.lesson = app.endless = false; play(); }
-function openCard(id) { app.lesson = false; app.daily = null; app.match = app.season = null; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
+function startMatch(first) { if (app.season) { seasonGo(first); return; } app.daily = null; app.p2 = null; app.match = new Match(MATCHES[app.set.level], { first, bat: batNow(), setting: app.set.place, today: params.get("today") }); app.lesson = app.endless = false; play(); }
+function openCard(id) { app.lesson = false; app.daily = null; app.p2 = null; app.match = app.season = null; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
 function openDaily(dateStr = params.get("date") || todayKey()) {
 	app.lesson = false; app.endless = false; app.match = app.season = null;
 	app.daily = dailyChase(dateStr);
@@ -114,7 +148,7 @@ function play(lesson = false) {
 	const g = app.match && !lesson ? app.match.start(seed())
 		: app.season && !lesson ? missionOf(app.season, { seed: seed(), bat: batNow() })
 		: app.daily && !lesson ? new Game({ seed: app.daily.seed, chase: app.daily, bat: batNow(), setting: app.daily.setting, today: app.daily.today })
-		: new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
+		: new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), gullyRules: lesson ? null : data.gullyRules, setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
 			bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "Pinky", "mystery", "didi" ] : undefined });
 	// The first visit to a place: fetch it, draw it once behind the note, then play.
 	fetchPlace(g, () => begin(g, lesson));
@@ -130,11 +164,12 @@ function begin(g, lesson) {
 	view.director.title = false; goTo(g);
 	ball = null;
 	app.bot = params.has("auto") && !app.game.side ? makeBot({ seed: Number(params.get("auto")) || 5, sigma: 0.035, wrong: 0.05 }) : null;
-	app.state = "play"; press = null; app.hint = app.row = null;
+	app.state = "play"; press = null; app.hint = app.row = null; app.runBadges = []; app.beatAnnounced = false;
 	if (app.game.side) { tell(app.game); } ui.beginHud(app.game); speak(lesson ? "teach" : app.game.side ? "bowlStart" : "start"); if (app.game.side) { bowlTips(); }
+	if (app.endless && app.beat > 0) { ui.showTip(`Friend's challenge: <b>beat ${app.beat} runs</b> on these exact balls!`, 4.5); }
 }
 // Start again. A match starts from the first ball of the first half: nobody repeats only a bad half.
-const again = () => { if (app.match && !app.lesson) { startMatch(app.match.first); } else { play(app.lesson); } };
+const again = () => { if (app.p2 && typeof app.p2 === "object") { startP2(); } else if (app.match && !app.lesson) { startMatch(app.match.first); } else { play(app.lesson); } };
 function pause() { if (app.state === "play") { app.state = "pause"; ui.pause(data); } }
 function resume() { if (app.state === "pause") { app.state = "play"; ui.close(); last = performance.now(); } }
 
@@ -189,6 +224,8 @@ function handle(e) {
 		case "lightsBack": speak("lightsBack", false); break;
 		case "washing": speak("washing"); break;
 		case "knock": if (e.tag === "cow") { speak("cow"); } else if (e.tag === "scooter") { speak("scooterHit"); } else if (e.tag.startsWith("balcony")) { speak("balcony"); } break;
+		case "carAlarm": if (view.place && view.place.triggerAlarm) { view.place.triggerAlarm(); } ui.showTip("<b>BEEP-BEEP!</b> Watchman: Oye! Who hit Sharma ji's car?!", 3.2); if (awardBadge(data, "car_alarm")) { app.runBadges.push("car_alarm"); sound.play("badge"); } break;
+		case "window": if (awardBadge(data, "window_breaker")) { app.runBadges.push("window_breaker"); } break;
 		case "overthrow": ui.showTip("Wild throw! Is there one more run?", 2); break;
 		case "result": result(e, g); break;
 		case "end": finish(g); break;
@@ -197,6 +234,8 @@ function handle(e) {
 }
 function result(e, g) {
 	app.hint = null; ui.outcome(e, g.site.id); ui.score(g);
+	if (g.dark && e.runs > 0 && awardBadge(data, "power_cut")) { app.runBadges.push("power_cut"); sound.play("badge"); }
+	if (app.endless && app.beat > 0 && !app.beatAnnounced && g.runs > app.beat) { app.beatAnnounced = true; ui.say("CHALLENGE BEATEN!", `You passed ${app.beat} runs!`, { time: 2.2 }); sound.play("bigcheer"); }
 	if (g.lesson) { ui.tip.hidden = true; speak(e.good ? "teachGood" : "teachMiss"); return; }
 	if (g.result) { return; }
 	if (g.side) { bowlTips(e); }
@@ -208,18 +247,29 @@ function finish(g) {
 	if (g.lesson) { data.taught = true; save(data); ui.taught(); return; }
 	if (app.season && !app.match) { const S = app.season, T = stepOf(S), e = endMission(S, g.result === "won"); if (g.side) { data.bowled = true; } save(data); speak(e.won ? "matchWon" : "matchLost"); missionResult(ui, S, g, e, T); return; }
 	if (app.match) { matchOver(g); return; }
+	if (app.p2 && typeof app.p2 === "object") {
+		if (app.p2.half === 1) { app.p2.s1 = g.summary(); app.state = "card"; ui.p2Handoff(app.p2); return; }
+		app.p2.s2 = g.summary(); ui.p2Result(app.p2); sound.play(app.p2.s2.runs >= app.p2.s1.runs ? "win" : "cheer"); return;
+	}
+	if (g.stats.sixes >= 3 && awardBadge(data, "six_machine")) { app.runBadges.push("six_machine"); }
+	if (g.result === "won" && g.ballsLeft === 0 && awardBadge(data, "last_ball_hero")) { app.runBadges.push("last_ball_hero"); }
 	if (app.daily) {
-		const s = g.summary(), shareText = buildShareCard(s, app.daily, g.log, SETTINGS[s.setting].name);
+		const s = g.summary();
+		if (s.result === "won" && awardBadge(data, "daily_winner")) { app.runBadges.push("daily_winner"); }
+		const best = recordDaily(data, app.daily.date, s, "");
+		const streak = dailyStreak(data.daily, app.daily.date);
+		const shareText = buildShareCard(s, app.daily, g.log, SETTINGS[s.setting].name, streak);
+		if (data.daily[app.daily.date]) { data.daily[app.daily.date].shareText = shareText; }
 		app.shareText = shareText;
-		const best = recordDaily(data, app.daily.date, s, shareText); save(data);
+		save(data);
 		speak(g.result);
-		ui.result(s, app.daily, best, data, [], shareText);
+		ui.result(s, app.daily, best, data, [], shareText, app.runBadges);
 		return;
 	}
 	const before = starCount(data.stars), s = g.summary(), best = record(data, s), after = starCount(data.stars); save(data);
 	app.shareText = buildShareCard(s, g.chase, g.log, SETTINGS[s.setting].name);
 	speak(g.endless ? "lost" : g.result);
-	ui.result(s, g.chase, best, data, UNLOCKS.filter(u => u.at > before && u.at <= after), app.shareText);
+	ui.result(s, g.chase, best, data, UNLOCKS.filter(u => u.at > before && u.at <= after), app.shareText, app.runBadges, app.beat);
 }
 
 // ---- full match ----

@@ -48,7 +48,7 @@ export function todayKey(now = new Date()) {
 	return `${y}-${m}-${d}`;
 }
 
-const DAILY_PLACES = [ "day", "evening", "rain", "terrace", "beach", "maidan" ];
+const DAILY_PLACES = [ "day", "evening", "rain", "terrace", "beach", "maidan", "parking" ];
 const DAILY_RULES = [ "scooter", "drainTwo", "oneBounceOff", "gateSix", "wallCatch", "washing", "lastDouble" ];
 const DAILY_BOWLERS = [ [ "spin", "fast" ], [ "fast", "mystery" ], [ "spin", "Pinky", "fast" ], [ "mystery", "Pinky" ], [ "fast", "spin", "didi" ] ];
 
@@ -58,7 +58,7 @@ export function dailyChase(dateStr = todayKey()) {
 	for (let i = 0; i < dateStr.length; i++) { h ^= dateStr.charCodeAt(i); h = Math.imul(h, 16777619); }
 	const u = (h >>> 0);
 	const setting = DAILY_PLACES[u % DAILY_PLACES.length];
-	const today = setting === "terrace" || setting === "beach" || setting === "maidan" ? "none" : DAILY_RULES[(u >>> 4) % DAILY_RULES.length];
+	const today = setting === "terrace" || setting === "beach" || setting === "maidan" || setting === "parking" ? "none" : DAILY_RULES[(u >>> 4) % DAILY_RULES.length];
 	const bowlers = DAILY_BOWLERS[(u >>> 8) % DAILY_BOWLERS.length];
 	const target = 21 + ((u >>> 12) % 8);
 	return {
@@ -84,13 +84,14 @@ export function dailyChase(dateStr = todayKey()) {
 }
 
 // Wordle-style emoji scorecard for Daily Challenge, Chases, or Endless runs.
-export function buildShareCard(s, c, log = [], placeName = "Afternoon lane") {
+export function buildShareCard(s, c, log = [], placeName = "Afternoon lane", streak = 0) {
 	const cell = l => l.out ? "🟥" : l.wide ? "⬜" : l.replay ? "🔄" : l.runs >= 6 ? "6️⃣" : l.runs >= 4 ? "4️⃣" : l.runs === 3 ? "3️⃣" : l.runs === 2 ? "2️⃣" : l.runs === 1 ? "1️⃣" : "⚪";
 	const cells = log.map(cell);
 	const strip = cells.length > 6 ? `${cells.slice(0, 6).join("")} | ${cells.slice(6).join("")}` : cells.join("");
 	const isDaily = c && c.id === "daily";
 	const won = s.result === "won";
-	const header = isDaily ? `🏏 Gully Cricket · Daily ${c.date}` : c && c.id ? `🏏 Gully Cricket · Chase ${c.id}` : "🏏 Gully Cricket · Endless";
+	const streakTag = isDaily && streak > 1 ? ` · 🔥 ${streak}-day streak` : "";
+	const header = isDaily ? `🏏 Gully Cricket · Daily ${c.date}${streakTag}` : c && c.id ? `🏏 Gully Cricket · Chase ${c.id}` : "🏏 Gully Cricket · Endless";
 	const status = !c || !c.id ? `${s.runs} runs (${s.balls} balls)` : won ? `Won! ${"⭐".repeat(s.stars || 1)}` : `Short (${s.runs}/${c.target})`;
 	const line2 = `📍 ${placeName} · ${status}`;
 	const line3 = `Score: ${s.runs}/${s.wickets} (${s.balls} balls) · 4s: ${s.fours} · 6s: ${s.sixes}`;

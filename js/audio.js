@@ -41,8 +41,8 @@ export class Sound {
 	play(k, v = 1) {
 		if (!this.ctx || !this.on) { return; }
 		switch (k) {
-			case "bat": this.noise(0, 0.045, 1700, 1.6, 0.55 * v); this.tone(0, 620, 210, 0.09, 0.4 * v, "triangle"); this.tone(0, 1450, 900, 0.03, 0.14 * v, "square"); break;
-			case "sweet": this.noise(0, 0.016, 5200, 0.8, 0.7, "highpass"); this.noise(0, 0.05, 2100, 1.3, 0.8); this.tone(0, 760, 230, 0.13, 0.55, "triangle"); this.tone(0, 185, 70, 0.2, 0.55); this.tone(0.004, 1180, 1120, 0.22, 0.07); break;
+			case "bat": this.noise(0, 0.042, 2200, 1.5, 0.65 * v); this.tone(0, 680, 210, 0.095, 0.48 * v, "triangle"); this.tone(0, 1650, 920, 0.032, 0.18 * v, "square"); break;
+			case "sweet": this.noise(0, 0.018, 5600, 0.8, 0.78, "highpass"); this.noise(0, 0.055, 2400, 1.3, 0.88); this.tone(0, 820, 230, 0.14, 0.62, "triangle"); this.tone(0, 195, 68, 0.22, 0.62); this.tone(0.004, 1240, 1140, 0.24, 0.09); break;
 			case "dull": this.noise(0, 0.05, 620, 1.2, 0.4 * v); this.tone(0, 240, 120, 0.08, 0.34 * v, "triangle"); this.tone(0.01, 95, 60, 0.12, 0.14 * v, "sawtooth"); break;
 			case "nick": this.noise(0, 0.02, 4200, 3, 0.4); this.tone(0, 1900, 1500, 0.025, 0.14, "square"); break;
 			case "scuff": this.noise(0, 0.28, 900, 0.7, 0.3, "lowpass", 260); this.tone(0.04, 120, 70, 0.1, 0.25); break;
@@ -57,7 +57,10 @@ export class Sound {
 			case "wall": this.tone(0, 190, 85, 0.09, 0.3 * v, "triangle"); this.noise(0, 0.05, 600, 0.9, 0.24 * v); break;
 			case "gate": for (const f of [ 412, 633, 987, 1510 ]) { this.tone(0, f, f * 0.985, 0.7, 0.1, "square"); } this.noise(0, 0.08, 3000, 1, 0.35); this.tone(0.09, 520, 510, 0.35, 0.05, "square"); break;
 			case "tin": this.tone(0, 330, 290, 0.25, 0.2, "square"); this.noise(0, 0.12, 1600, 2, 0.25); break;
-			case "glass": this.noise(0, 0.12, 5200, 0.7, 0.8, "highpass"); for (let i = 0; i < 12; i++) { const f = 2400 + Math.random() * 4200; this.tone(0.02 + Math.random() * 0.55, f, f * 0.96, 0.12 + Math.random() * 0.2, 0.085); } break;
+			case "glass": this.noise(0, 0.14, 5600, 0.7, 0.88, "highpass"); for (let i = 0; i < 16; i++) { const f = 2600 + Math.random() * 4800; this.tone(0.015 + Math.random() * 0.6, f, f * 0.96, 0.12 + Math.random() * 0.22, 0.095); } break;
+			case "carAlarm": for (let i = 0; i < 5; i++) { const a = i * 0.38; this.tone(a, 520, 515, 0.18, 0.17, "sawtooth", 0.14); this.tone(a, 655, 650, 0.18, 0.14, "square", 0.14); } break;
+			case "cycleBell": for (const a of [ 0, 0.14 ]) { this.tone(a, 2450, 2420, 0.16, 0.11, "sine"); this.tone(a, 4920, 4880, 0.12, 0.06, "sine"); } break;
+			case "badge": [ 587, 784, 988, 1175 ].forEach((f, i) => this.tone(i * 0.09, f, f, 0.18, 0.15, "triangle")); break;
 			case "wicket": for (let i = 0; i < 4; i++) { this.noise(i * 0.055, 0.07, 900 - i * 110, 2.2, 0.45); this.tone(i * 0.055, 330 - i * 40, 150, 0.08, 0.22, "triangle"); } break;
 			case "horn": for (const [ a, d ] of [ [ 0, 0.16 ], [ 0.24, 0.16 ], [ 0.55, 0.55 ] ]) { this.tone(a, 452, 448, d + 0.05, 0.13, "square", d); this.tone(a, 571, 566, d + 0.05, 0.1, "square", d); } break;
 			case "engine": for (let i = 0; i < 50; i++) { this.tone(i * 0.078, 92 + 26 * Math.sin(i / 50 * 3.14), 58, 0.065, 0.12 * Math.sin((i + 1) / 51 * 3.14), "sawtooth"); } break;
@@ -111,6 +114,8 @@ export class Sound {
 			case "bounce": this.play("bounce", Math.min(1, e.v / 6)); break;
 			case "knock": this.play(e.tag === "gate" ? "gate" : e.tag === "scooter" || e.tag === "drum" ? "tin" : "wall", Math.min(1, e.v / 9)); if (e.tag === "cow") { this.play("moo"); } break;
 			case "window": this.play("glass"); this.play("gasp"); this.play("scold"); break;
+			case "carAlarm": this.play("carAlarm"); this.play("scold"); break;
+			case "traffic": if (e.kind === "scooter") { this.play("cycleBell"); } break;
 			case "drain": this.play("plop"); break;
 			case "wire": this.play("twang"); break;
 			case "washing": this.play("flap"); break;

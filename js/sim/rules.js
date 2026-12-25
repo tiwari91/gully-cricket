@@ -12,7 +12,7 @@ export const HOUSE_RULES = {
 	washing: 0,
 	lastDouble: false,
 	lost: false,         // over the edge is out without runs
-	stairs: 0, coop: 0, castle: 0,
+	stairs: 0, coop: 0, castle: 0, car: 0,
 	tree: false,         // a catch that comes off the tree is out
 	sea: false           // on the full into the water is out; along the sand you run while they swim
 };
@@ -44,7 +44,14 @@ export const PLACE_RULES = {
 		[ "The old roller", "Nobody can move it. Play on." ],
 		[ "Behind the wicket", "No runs. The next match is there, and they are angry already." ]
 	], skip: [ "End wall", "Gate or side lane", "Over any roof or wall", "Window broken", "Off the wall, then caught", "Drain", "Overhead wire", "Behind the wicket" ],
-	said: { six: "On the full over the chalk line.", end: "Over the chalk line." } }
+	said: { six: "On the full over the chalk line.", end: "Over the chalk line." } },
+	parking: { flags: { car: 4, drainRuns: 1 }, card: [
+		[ "Hit a parked car", "4 runs — and the car alarm goes off! The watchman is coming." ],
+		[ "Under a parked car", "Automatic 1 run while everybody crawls under to fish it out." ],
+		[ "Society gate", "4 along the concrete, 6 on the full." ],
+		[ "One-tip one-hand", "One bounce, one hand is out — classic society rules." ]
+	], skip: [ "Gate or side lane", "Window broken", "Drain", "Overhead wire" ],
+	said: { cap: "Ball under Sharma ji's car — 1 run.", tip: "Ball rolled under a parked car! Automatic 1 run.", six: "On the full over the society gate!", end: "All the way to the society gate!" } }
 };
 
 // The card that everybody can read.

@@ -58,4 +58,23 @@ const MAIDAN = {
 	home: [ -8.6, -10.6 ], leave: [ [ -4, -11.6 ], [ -8.7, -10.8 ] ], far: [ 8.4, -30.8 ], in: [ 6, -28.6 ], bench: 0
 };
 MAIDAN.props = fieldThings; MAIDAN.solid = solidOf(M, fieldThings);
-export const SITES = { lane: LANE, terrace: TERRACE, beach: BEACH, maidan: MAIDAN };
+// ---- society parking compound: pastel apartment walls, 4 parked cars, angry watchman ----
+const P = 6.2;
+const parkingThings = [
+	box("bench", 3.75, 4.35, 0, 0.48, -2.6, -4.4),
+	box("car", -5.9, -4.2, 0, 1.35, -6.2, -9.8, 0.42, 0.76),
+	box("car", 4.2, 5.9, 0, 1.35, -10.8, -14.4, 0.42, 0.76),
+	box("car", -5.9, -4.2, 0, 1.35, -15.8, -19.4, 0.42, 0.76),
+	box("car", 4.2, 5.9, 0, 1.35, -20.6, -24.2, 0.42, 0.76),
+	box("cabin", -5.9, -3.9, 0, 2.35, -28.2, -30.2, 0.35, 0.75)
+];
+const PARKING = {
+	id: "parking", half: P, spread: 1.15, wires: [], washing: null, inPuddle: never, windowAt: () => null, roofAt: () => null,
+	boxes: [ box("wall", -P - 0.6, -P, 0, 7.6, 6.5, -32, 0.48, 0.85), box("wall", P, P + 0.6, 0, 7.6, 6.5, -32, 0.48, 0.85), box("end", -9, 9, 0, 3.2, -32, -32.6, 0.5, 0.85), ...parkingThings ],
+	inDrain: (x, z) => (x < -4.05 && ((z < -6.4 && z > -9.6) || (z < -16.0 && z > -19.2))) || (x > 4.05 && ((z < -11.0 && z > -14.2) || (z < -20.8 && z > -24.0))),
+	exitOf: b => Math.abs(b.x) > P + 0.45 ? "over" : farOrNear(b),
+	cow: null, dog: true, stops: [ "scooter" ],
+	home: [ -5.8, -10.6 ], leave: [ [ -2.5, -11.6 ], [ -5.8, -10.6 ] ], far: [ 5.4, -30.8 ], in: [ 3.6, -29.2 ], bench: 0
+};
+PARKING.props = parkingThings; PARKING.solid = solidOf(P, parkingThings);
+export const SITES = { lane: LANE, terrace: TERRACE, beach: BEACH, maidan: MAIDAN, parking: PARKING };

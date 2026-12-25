@@ -176,6 +176,18 @@ kbd { font: 700 13px/1 var(--body); background: var(--cream); color: var(--ink);
 /* ---- Daily Challenge share card & Mobile touch controls ---- */
 #scene, #ui { touch-action: none; user-select: none; -webkit-user-select: none; }
 .daily-btn { border-color: rgba(255, 208, 113, 0.55); }
+.gully-rules { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 12px 0 8px; }
+.gully-rules .gr-lbl { font-size: 13px; color: var(--gold); font-weight: 700; margin-right: 4px; }
+.gully-rules .chip.on { background: rgba(245, 158, 11, 0.28); border-color: var(--gold); color: #fff6e0; }
+.p2-names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.p2-names label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #cbd5e1; }
+.p2-names input { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.22); background: rgba(10,18,28,0.75); color: #fff; font: 600 15px sans-serif; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.badge-item { padding: 9px 10px; border-radius: 10px; background: rgba(10,18,28,0.5); border: 1px solid rgba(255,255,255,0.12); opacity: 0.55; display: flex; flex-direction: column; gap: 2px; }
+.badge-item.got { opacity: 1; border-color: rgba(255, 208, 113, 0.6); background: rgba(245, 158, 11, 0.14); }
+.badge-item span { font-size: 20px; }
+.badge-item b { font-size: 13px; color: #fff6e0; }
+.badge-item small { font-size: 11.5px; color: #cbd5e1; line-height: 1.3; }
 .share-card {
 	margin: 14px 0 4px; padding: 12px 14px; border-radius: 10px;
 	background: rgba(12, 22, 32, 0.72); border: 1px solid rgba(255, 208, 113, 0.35);

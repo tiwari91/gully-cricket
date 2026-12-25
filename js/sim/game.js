@@ -38,7 +38,7 @@ function through(p, q, o) {
 
 export class Game {
 	// chase: a number on the ladder, or a whole description of the same kind (one half of a match).
-	constructor({ seed = 1, chase = 1, endless = false, lesson = false, today = null, bat = "plank", setting = null, bowlers = undefined, crew = null } = {}) {
+	constructor({ seed = 1, chase = 1, endless = false, lesson = false, today = null, bat = "plank", setting = null, bowlers = undefined, crew = null, gullyRules = null } = {}) {
 		this.crew = crew;                      // another batting side than the usual five (the season)
 		this.seed = seed;
 		this.rng = makeRng(seed);
@@ -47,6 +47,11 @@ export class Game {
 		this.bat = BATS[bat] || BATS.plank; this.setting = setting || this.chase.setting || "day"; this.place = SETTINGS[this.setting]; this.site = SITES[this.place.site || "lane"];
 		this.today = today || this.chase.today;
 		this.rules = rulesFor(this.today, this.site.id);
+		if (gullyRules) {
+			if (gullyRules.oneTipHand) { this.rules.oneBounce = true; }
+			if (gullyRules.trialBall) { this.rules.trialBall = true; }
+			if (gullyRules.windowFine) { this.rules.windowOut = true; this.rules.windowFine = true; }
+		}
 		this.stumps = STUMPS[this.chase.stumps];
 		this.runs = 0; this.balls = 0; this.wickets = 0; this.bowled = 0;
 		this.log = [];
@@ -461,7 +466,7 @@ export class Game {
 			this.broken.push(w.id);
 			this.emit("window", { id: w.id, x: b.x, y: b.y, z: b.z, side: w.side });
 			b.gone = true; b.shown = false;
-			this.finish(R.windowOut ? { out: "window" } : { runs: -4, why: "windowFree" });
+			this.finish(R.windowFine ? { out: "window", runs: -4 } : R.windowOut ? { out: "window" } : { runs: -4, why: "windowFree" });
 			return;
 		}
 		const onFull = L.bounces === 0 && !L.wall;
@@ -470,6 +475,7 @@ export class Game {
 		if (d.tag === "gate") { this.finish({ runs: R.gate, boundary: true, why: "gate" }); return; }
 		if ((d.tag === "coop" || d.tag === "castle") && R[d.tag]) { this.emit(d.tag, { x: b.x, y: b.y, z: b.z }); this.finish({ runs: R[d.tag], boundary: true, why: d.tag }); return; }
 		if (d.tag === "scooter" && R.scooter) { this.finish({ runs: R.scooter, boundary: true, why: "scooter" }); return; }
+		if (d.tag === "car" && R.car) { this.emit("carAlarm", { x: b.x, y: b.y, z: b.z }); this.finish({ runs: R.car, boundary: true, why: "car" }); return; }
 		if (d.tag === "balcony" && d.axis === "y" && b.y > 3) { b.shown = false; this.finish({ runs: this.run.runs, why: "aunty" }); return; }
 		if (R.tree && (d.tag === "crown" || d.tag === "trunk")) { this.emit("tree", { x: b.x, y: b.y, z: b.z }); L.high = true; L.replanIn = 0; return; }
 		L.wall = true; L.replanIn = Math.min(L.replanIn, 0.12);
@@ -762,6 +768,10 @@ export class Game {
 		const last = !this.endless && this.ballsLeft === 1 && !r.wide && !r.replay;
 		let runs = r.runs || 0;
 		if (r.boundary) { runs = Math.max(runs, this.run.runs); }
+		if (this.rules.trialBall && this.balls === 0 && !this.lesson && r.out) {
+			r = { replay: true, why: "trialBall", runs: 0 };
+			runs = 0;
+		}
 		if (this.live && this.live.line && !r.out && !r.replay && runs >= 0 && runs < 2) { runs = 2; r.line = true; }
 		if (last && this.rules.lastDouble && runs > 0) { runs *= 2; r.doubled = true; }
 		const had = this.runs; this.runs = Math.max(0, this.runs + runs); const gain = this.runs - had;
