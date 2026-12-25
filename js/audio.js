@@ -118,10 +118,12 @@ export class Sound {
 			case "drop": this.play("aww"); break;
 			case "keeper": this.play("catch"); break;
 			case "castle": this.play("scuff"); this.play("aww"); break;
+			case "tree": this.play("flap"); break;
+			case "wrongBall": this.play("catch"); this.play("aww"); break;
 			case "sea": this.play("plop"); this.play("splash"); break;
 			case "coop": this.play("tin"); this.play("wings"); break;
 			case "stairs": this.play("steps"); break;
-			case "traffic": if (e.kind === "kite") { this.play("cheer"); break; } if (e.kind === "wave") { this.play("wave"); this.play("cheer"); break; } if (e.kind === "cow") { this.play("moo"); setTimeout(() => this.play("moo"), 2100); break; } this.play("horn"); this.play("engine"); setTimeout(() => this.play("horn"), 1900); break;
+			case "traffic": if (e.kind === "kite") { this.play("cheer"); break; } if (e.kind === "wave") { this.play("wave"); this.play("cheer"); break; } if (e.kind === "balls") { this.play("gasp"); this.play("row"); break; } if (e.kind === "cow") { this.play("moo"); setTimeout(() => this.play("moo"), 2100); break; } this.play("horn"); this.play("engine"); setTimeout(() => this.play("horn"), 1900); break;
 			case "dogComes": this.play("bark"); break;
 			case "ran": this.play("point"); break;
 			case "result": if (e.out && e.out !== "window") { if (e.out === "lost" && e.why !== "sea") { this.play("fall"); } this.play(e.out === "over" || e.out === "lost" ? "gasp" : "cheer"); } else if (e.boundary) { this.play(e.runs >= 6 ? "bigcheer" : "cheer"); } else if (e.wide || e.runs >= 2) { this.play("claps"); } break;

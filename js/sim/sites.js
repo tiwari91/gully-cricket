@@ -47,4 +47,15 @@ const BEACH = {
 	home: [ -6.1, -10.4 ], leave: [ [ -3, -11.6 ], [ -6.2, -10.6 ] ], far: [ -5.8, -31.4 ], in: [ -4.6, -29 ], bench: 0
 };
 BEACH.props = beachThings; BEACH.solid = solidOf(B, beachThings);
-export const SITES = { lane: LANE, terrace: TERRACE, beach: BEACH };
+// ---- the big open field: no walls at all, a chalk line and small flags ----
+const M = 9;
+const fieldThings = [ box("bench", 3.75, 4.35, 0, 0.48, -2.6, -4.4), box("trunk", 6.75, 7.35, 0, 3.4, -21.1, -21.7, 0.35, 0.6), box("roller", -7.6, -6.3, 0, 0.95, -17.6, -18.9, 0.4, 0.75), box("bags", 6.6, 7.8, 0, 0.6, -10.8, -11.9, 0.15, 0.4) ];
+const MAIDAN = {
+	id: "maidan", half: M, spread: 1.5, wires: [], washing: null, inPuddle: never, inDrain: never, windowAt: () => null, roofAt: () => null,
+	boxes: [ box("crown", 5.4, 8.8, 3.3, 6.3, -19.8, -23.1, 0.08, 0.14), ...fieldThings ],
+	exitOf: b => b.z > 1.2 ? (Math.abs(b.x) > M ? "line" : "behind") : b.z < END_Z || Math.abs(b.x) > M ? "line" : null,
+	cow: { left: [ [ -7.6, -8.6 ], [ -7.4, -13.2 ], [ -7.8, -25.5 ] ], right: [ [ 7.4, -7.2 ], [ 7.7, -16.6 ] ] }, dog: true, stops: [ "balls", "cow" ], stray: 0.24,
+	home: [ -8.6, -10.6 ], leave: [ [ -4, -11.6 ], [ -8.7, -10.8 ] ], far: [ 8.4, -30.8 ], in: [ 6, -28.6 ], bench: 0
+};
+MAIDAN.props = fieldThings; MAIDAN.solid = solidOf(M, fieldThings);
+export const SITES = { lane: LANE, terrace: TERRACE, beach: BEACH, maidan: MAIDAN };

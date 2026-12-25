@@ -6,12 +6,12 @@ import { model, picture } from "./models.js";
 import { Builder, HAND, canvas, matte, noise, satin } from "./kit.js";
 import { painted, pitchChalk, sign, swingWashing, washingOf, wicketArt } from "./lane.js";
 
-export const PLACE_FILES = { terrace: [ "terrace", "tex/terrace-ground", "tex/terrace-end", "tex/terrace-edge" ], beach: [ "beach", "tex/beach-ground" ] };
+export const PLACE_FILES = { terrace: [ "terrace", "tex/terrace-ground", "tex/terrace-end", "tex/terrace-edge" ], beach: [ "beach", "tex/beach-ground" ], maidan: [ "maidan", "tex/maidan-ground" ] };
 const Z0 = 6.5, Z1 = -32, LONG = Z0 - Z1, V3 = THREE.Vector3;
 export const have = id => !!model(id) && PLACE_FILES[id].every(n => !n.startsWith("tex/") || picture(n.slice(4)));
 export const leafy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
 export function sculpted(root, id, far, own = []) {
-	const kinds = { solid: matte, metal: satin, leaves: leafy, trim: matte, town: matte, townmetal: satin, townleaves: leafy };
+	const kinds = { solid: matte, metal: satin, leaves: leafy, trim: matte, town: matte, townmetal: satin, townleaves: leafy, townwall: matte };
 	for (const [ n, p ] of Object.entries(model(id).parts)) { const k = n.replace(/\d+$/, ""); if (k === "wash" || own.includes(k)) { continue; } const m = new THREE.Mesh(p.geo, kinds[k]); m.castShadow = m.receiveShadow = !far.includes(k); m.name = id + ":" + n; root.add(m); }
 }
 // A flat floor made of pieces, so that it can have a hole. The picture runs over the whole of it.
@@ -22,7 +22,7 @@ export function floor(root, map, half, pieces, y = 0) {
 		const m = new THREE.Mesh(g, mat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; root.add(m);
 	}
 }
-export function plain(root, S) { const b = new Builder(); for (const o of S.boxes) { b.span(o.x0, o.x1, o.y0, o.y1, o.z0, o.z1, { edge: "#e2c795", end: "#9fd0c8", tank: "#2a2f35", coop: "#3f9a94", bench: "#7f8f4a", pots: "#5b9440", dune: "#dcb988", canoe: "#2f8f7a", crates: "#b08050", castle: "#c9a06c" }[o.tag] || "#b9a78e"); } root.add(b.mesh(matte)); }
+export function plain(root, S) { const b = new Builder(); for (const o of S.boxes) { b.span(o.x0, o.x1, o.y0, o.y1, o.z0, o.z1, { edge: "#e2c795", end: "#9fd0c8", tank: "#2a2f35", coop: "#3f9a94", bench: "#7f8f4a", pots: "#5b9440", dune: "#dcb988", canoe: "#2f8f7a", crates: "#b08050", castle: "#c9a06c", trunk: "#7a5236", crown: "#5f8a3c", roller: "#a59c8e", bags: "#2f6da0" }[o.tag] || "#b9a78e"); } root.add(b.mesh(matte)); }
 
 // ---- kites: many small ones far away in the sky, and one that is cut and sails over the game ----
 function kiteShape(a, b) {

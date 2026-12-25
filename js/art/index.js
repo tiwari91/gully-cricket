@@ -6,6 +6,7 @@ import { figure, setNight } from "./figure.js";
 import { loadModels, model } from "./models.js";
 import { PLACE_FILES, buildTerrace } from "./places.js";
 import { buildBeach } from "./beach.js";
+import { buildMaidan } from "./maidan.js";
 import { SWEET, ball, bat, cow, dog, scooter, stumps, word } from "./things.js";
 
 const FILES = [ ...Object.keys(CAST), "lane", "things", ...PICTURES.map(n => "tex/" + n) ];
@@ -16,7 +17,7 @@ export const loadArt = (step, on = true) => (asked = on) ? loadModels(FILES, ste
 const here = new Set([ "lane" ]);
 export const placeReady = id => here.has(id) || !asked;
 export const loadPlace = async (id, step) => { const failed = placeReady(id) ? [] : await loadModels(PLACE_FILES[id], step); here.add(id); return failed; };
-const PLACES = { terrace: buildTerrace, beach: buildBeach };
+const PLACES = { terrace: buildTerrace, beach: buildBeach, maidan: buildMaidan };
 const place = id => (PLACES[id] || buildLane)();
 // The sculpted person if the model is there, the simple one if not.
 const anyone = kind => { const m = model(kind); if (m) { try { return figure(kind, m); } catch { /* use the simple one */ } } return person(kind); };

@@ -13,6 +13,7 @@ export const HOUSE_RULES = {
 	lastDouble: false,
 	lost: false,         // over the edge is out without runs
 	stairs: 0, coop: 0, castle: 0,
+	tree: false,         // a catch that comes off the tree is out
 	sea: false           // on the full into the water is out; along the sand you run while they swim
 };
 // Each place has its own law on top.
@@ -34,7 +35,16 @@ export const PLACE_RULES = {
 		[ "Fishing net", "It holds the ball better than Tinku. Play on, but no catch." ],
 		[ "A big wave", "Play stops. Lift your shoes." ]
 	], skip: [ "End wall", "Gate or side lane", "Over any roof or wall", "Window broken", "Off the wall, then caught", "Drain", "Overhead wire" ],
-	said: { cap: "That is the limit in the sea.", alley: "Over the dune!", castle: "Sorry, Munni.", six: "On the full past the old boat.", end: "All the way to the old boat.", tip: "In the water! Keep running. Three is the limit." } }
+	said: { cap: "That is the limit in the sea.", alley: "Over the dune!", castle: "Sorry, Munni.", six: "On the full past the old boat.", end: "All the way to the old boat.", tip: "In the water! Keep running. Three is the limit." } },
+	maidan: { flags: { tree: true }, card: [
+		[ "The chalk line", "All round the field: 4 along the ground, 6 on the full." ],
+		[ "The tree", "It is nobody's friend. Caught off the tree is out." ],
+		[ "Wrong ball", "Ten matches, ten balls. If they pick up the wrong one, run!" ],
+		[ "Three balls on the pitch", "Play stops until everybody has their own." ],
+		[ "The old roller", "Nobody can move it. Play on." ],
+		[ "Behind the wicket", "No runs. The next match is there, and they are angry already." ]
+	], skip: [ "End wall", "Gate or side lane", "Over any roof or wall", "Window broken", "Off the wall, then caught", "Drain", "Overhead wire", "Behind the wicket" ],
+	said: { six: "On the full over the chalk line.", end: "Over the chalk line." } }
 };
 
 // The card that everybody can read.

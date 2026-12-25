@@ -130,8 +130,10 @@ function handle(e) {
 		case "stairs": speak("stairs"); break;
 		case "coop": speak("coop"); break;
 		case "castle": speak("castle"); break;
-		case "traffic": if (e.kind === "kite") { ui.say("KITE! KITE!", "Play stops. Everybody runs.", { small: true, time: 3 }); speak("kite"); break; } if (e.kind === "wave") { ui.say("BIG WAVE!", "Play stops. Lift your shoes.", { small: true, time: 3 }); speak("wave"); break; } if (e.kind === "cow") { ui.say("COW CROSSING", "Play stops. She is in no hurry.", { small: true, time: 3.6 }); speak("cowWalk"); break; } ui.say("GAADI! GAADI!", "Play stops for the scooter.", { small: true, time: 3.6 }); speak("traffic"); break;
-		case "trafficEnd": speak(e.kind === "kite" ? "kiteEnd" : e.kind === "wave" ? "waveEnd" : "trafficEnd"); break;
+		case "tree": if (e.y > 3) { speak("tree"); } break;
+		case "wrongBall": if (!g.side) { ui.say("WRONG BALL!", "That one is from the next match. Run!", { small: true, time: 1.5 }); } speak("wrongBall", true, e.by); break;
+		case "traffic": if (e.kind === "kite") { ui.say("KITE! KITE!", "Play stops. Everybody runs.", { small: true, time: 3 }); speak("kite"); break; } if (e.kind === "wave") { ui.say("BIG WAVE!", "Play stops. Lift your shoes.", { small: true, time: 3 }); speak("wave"); break; } if (e.kind === "balls") { ui.say("THREE BALLS!", "Three other matches want them back. Play stops.", { small: true, time: 3.4 }); speak("balls"); break; } if (e.kind === "cow") { ui.say("COW CROSSING", "Play stops. She is in no hurry.", { small: true, time: 3.6 }); speak("cowWalk"); break; } ui.say("GAADI! GAADI!", "Play stops for the scooter.", { small: true, time: 3.6 }); speak("traffic"); break;
+		case "trafficEnd": speak(e.kind === "kite" ? "kiteEnd" : e.kind === "wave" ? "waveEnd" : e.kind === "balls" ? "ballsEnd" : "trafficEnd"); break;
 		case "drain": speak("drain"); if (!g.rules.drainRuns) { ui.showTip(((PLACE_RULES[g.site.id] || {}).said || {}).tip || "Ball in the drain! Keep running. Three is the limit.", 3.4); } break;
 		case "found": speak("found"); break;
 		case "drop": speak("drop", true, e.by); break;
@@ -170,7 +172,7 @@ function finish(g) {
 // ---- full match ----
 function matchOver(g) {
 	const m = app.match; m.take(g); if (g.side) { data.bowled = true; }
-	if (!m.done) { app.state = "card"; save(data); speak(g.side ? "halfBowled" : "halfBatted"); halfTime(ui, m); return; }
+	if (!m.done) { app.state = "card"; save(data); speak(m.half === 3 ? "superOver" : g.side ? "halfBowled" : "halfBatted"); halfTime(ui, m); return; }
 	const first = recordMatch(data, m.def.id, m.won, m.stars); save(data); speak(m.won ? "matchWon" : "matchLost"); matchResult(ui, m, first);
 }
 // Which ball suits which batter: told for the first two that you ever meet. After that you see the habit, and think.

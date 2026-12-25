@@ -51,7 +51,7 @@ export class BowlGame extends Game {
 	setField(first) {
 		this.fieldName = FIELD.name;
 		FIELD.at.forEach(([ x, z ], i) => {
-			const hx = x + this.rng.range(-0.3, 0.3), hz = z + this.rng.range(-0.5, 0.5), f = this.fielders[i] ||= this.somebody("", "fielder", hx, hz);
+			const hx = x * (this.site.spread || 1) + this.rng.range(-0.3, 0.3), hz = z + this.rng.range(-0.5, 0.5), f = this.fielders[i] ||= this.somebody("", "fielder", hx, hz);
 			Object.assign(f, { hx, hz, job: "home", tx: hx, tz: hz }); if (first) { f.x = hx; f.z = hz; }
 		});
 	}

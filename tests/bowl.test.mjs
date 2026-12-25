@@ -48,9 +48,11 @@ test("1,500 balls of every kind: it always goes on, and nobody is nowhere", () =
 	for (let i = 0; i < 8; i++) { for (const D of Object.values(MATCHES)) { playMatch(D, "average", 50 + i); } }
 });
 test("the same seed gives the same half", () => { const run = () => { const g = new Match(MATCHES.serious, { first: "bowl" }).start(77), b = makeBowler({ rng: makeRng(3) }); while (g.phase !== "over") { g.step(b(g)); } return JSON.stringify([ g.log, g.runs, g.wickets ]); }; assert.equal(run(), run()); });
-test("a full match: two halves, the target is the other score and one more, a tie is ours", () => {
+test("a full match: two halves, the target is the other score and one more, level scores bring a super over", () => {
 	const m = new Match(MATCHES.friendly, { first: "bowl" }); const a = m.start(1); assert.ok(a instanceof BowlGame); assert.equal(a.chase.target, null); assert.ok(a.need === null);
-	Object.assign(a, { runs: 12, wickets: 1 }); m.take(a); assert.equal(m.target, 13); const b = m.start(2); assert.ok(b instanceof Game && !(b instanceof BowlGame)); assert.equal(b.chase.target, 13); Object.assign(b, { runs: 12 }); m.take(b); assert.ok(m.done && m.tie && m.won && m.stars >= 1);
+	Object.assign(a, { runs: 12, wickets: 1 }); m.take(a); assert.equal(m.target, 13); const b = m.start(2); assert.ok(b instanceof Game && !(b instanceof BowlGame)); assert.equal(b.chase.target, 13); Object.assign(b, { runs: 12 }); m.take(b); assert.ok(!m.done && m.level && m.half === 3 && m.batting && !m.won); assert.equal(m.target, null);
+	const c = m.start(3); assert.equal(c.chase.balls, 3); assert.equal(c.chase.target, null); Object.assign(c, { runs: 5 }); m.take(c); assert.ok(!m.batting && m.target === 6); const d = m.start(4); assert.ok(d instanceof BowlGame); Object.assign(d, { runs: 5 }); m.take(d); assert.ok(m.done && m.tie && m.won && m.stars >= 1); assert.equal(m.us.runs, 12);
+	const n = new Match(MATCHES.friendly, { first: "bat" }), half = runs => n.take({ ...a, runs, team: a.team, stats: {} }); half(7); half(7); assert.ok(n.half === 3 && !n.batting); half(9); assert.ok(n.batting && n.target === 10); half(8); assert.ok(n.done && !n.won && !n.tie && n.stars === 0);
 	const l = new Match(MATCHES.friendly, { first: "bat" }); l.take({ ...a, runs: 4, team: a.team, stats: {} }); l.take({ ...a, runs: 5, team: a.team, stats: {} }); assert.ok(l.done && !l.won && l.stars === 0);
 });
 test("a save from before the matches loses nothing, and matches are kept", () => {

@@ -152,8 +152,9 @@ export class Game {
 		this.live = null;
 		this.holder = null; this.thrown = null;
 		this.dogBall = !this.lesson && this.site.dog && this.rng.chance(0.045);
+		this.strayBall = !!this.site.stray && !this.lesson && this.rng.chance(this.site.stray);
 		this.roofBall = this.rng.chance(0.35);      // a ball on a roof may roll back down
-		for (const f of this.everyone) { f.dive = null; }
+		for (const f of this.everyone) { f.dive = null; f.wrong = 0; }
 		this.bowler.x = this.plan.x; this.bowler.z = this.plan.from;
 		const due = !this.lesson && this.bowled > 0 && this.time - (this.lastTraffic ?? -14) > 30;
 		this.trafficAt = due && this.rng.chance(0.3) ? this.plan.runup * this.rng.range(0.35, 0.6) : null;
@@ -178,6 +179,11 @@ export class Game {
 			// Somebody's kite is cut. It sails across, and everybody runs after it. Nobody ever gets it.
 			const s = this.rng.chance(0.5) ? 1 : -1, z = this.rng.range(-17, -8); this.traffic = { kind: "kite", d: 0, t: 0, dur: 3.4, s, z, x: -s * 7, y: 5 };
 			this.bowler.tx = this.bowler.x; this.bowler.tz = this.bowler.z; this.emit("traffic", { kind: "kite" }); return;
+		}
+		if (this.trafficKind === "balls") {
+			// Three other matches, three balls, one pitch.
+			const H = this.site.half, balls = [ 0, 1, 2 ].map(i => { const s = i % 2 ? -1 : 1, z = -5 - i * 4.4 + this.rng.range(-1, 1); return { x: s * (H + 1.5), z, vx: -s * this.rng.range(5.6, 7), vz: this.rng.range(-0.8, 0.8), late: i * 0.35 }; });
+			this.traffic = { kind: "balls", d: 0, t: 0, dur: 4.6, balls }; this.bowler.tx = this.bowler.x; this.bowler.tz = this.bowler.z; this.emit("traffic", { kind: "balls" }); return;
 		}
 		if (this.trafficKind === "wave") {
 			// One big wave comes over the pitch. Everybody runs up the sand.
@@ -248,6 +254,10 @@ export class Game {
 		if (s.kind === "kite") {
 			const u = clamp(s.t / s.dur, 0, 1); s.x = s.s * lerp(-7, 8, u); s.y = 4.4 - 2.3 * Math.sin(u * 2.7); s.zz = s.z + Math.sin(s.t * 2.1) * 1.3;
 			this.fielders.forEach((f, i) => { if (s.t < s.dur * 0.8) { f.tx = clamp(s.x - s.s * (0.4 + i * 0.55), -this.site.half + 0.6, this.site.half - 0.6); f.tz = s.zz + (i - 1.5) * 1.1; } else { f.tx = f.hx; f.tz = f.hz; } });
+		}
+		if (s.kind === "balls") {
+			s.balls.forEach((q, i) => { if (s.t < q.late) { return; } q.x += q.vx * DT; q.z += q.vz * DT; const f = this.fielders[i]; if (f && s.t < s.dur * 0.72) { f.tx = clamp(q.x - Math.sign(q.vx) * 0.5, -this.site.half + 0.4, this.site.half - 0.4); f.tz = q.z; } });
+			if (s.t > s.dur * 0.72) { for (const f of this.fielders) { f.tx = f.hx; f.tz = f.hz; } }
 		}
 		if (s.kind === "wave") {
 			const u = clamp(s.t / s.dur, 0, 1), e = v => v * v * (3 - 2 * v); s.reach = u < 0.4 ? e(u / 0.4) : u < 0.5 ? 1 : 1 - e((u - 0.5) / 0.5);
@@ -335,6 +345,7 @@ export class Game {
 		let best = null;
 		const react = Math.max(0, 0.38 / this.chase.skill - this.t);
 		for (const f of this.everyone) {
+			if (f.wrong > 0) { continue; }
 			if (f.role === "keeper" && !path.some(p => p.z > -4 && p.t > 0.3)) { continue; }
 			const speed = this.speedOf(f);
 			let first = null;
@@ -356,7 +367,7 @@ export class Game {
 			const p = path[path.length - 1];
 			let near = null;
 			for (const f of this.fielders.concat(this.bowler)) {
-				const d = hyp(p.x - f.x, p.z - f.z);
+				if (f.wrong > 0) { continue; } const d = hyp(p.x - f.x, p.z - f.z);
 				if (!near || d < near.d) { near = { f, d }; }
 			}
 			best = { f: near.f, p: { ...p, t: Math.max(p.t, near.d / this.speedOf(near.f)) } };
@@ -399,9 +410,10 @@ export class Game {
 		for (const f of this.everyone) {
 			if (f === this.holder) { continue; }
 			f.cool = Math.max(0, f.cool - DT);
+			if (f.wrong > 0) { f.wrong -= DT; f.vx = f.vz = 0; continue; }
 			if (awake) { this.move(f, this.speedOf(f)); }
 		}
-		this.stepDog();
+		this.stepDog(); if (this.strayBall) { this.stepStray(); }
 		if (this.phase !== "live") { return; }
 		if (L.search) { this.stepSearch(); }
 		if (L.roof) { this.stepRoof(); }
@@ -456,7 +468,25 @@ export class Game {
 		if ((d.tag === "coop" || d.tag === "castle") && R[d.tag]) { this.emit(d.tag, { x: b.x, y: b.y, z: b.z }); this.finish({ runs: R[d.tag], boundary: true, why: d.tag }); return; }
 		if (d.tag === "scooter" && R.scooter) { this.finish({ runs: R.scooter, boundary: true, why: "scooter" }); return; }
 		if (d.tag === "balcony" && d.axis === "y" && b.y > 3) { b.shown = false; this.finish({ runs: this.run.runs, why: "aunty" }); return; }
+		if (R.tree && (d.tag === "crown" || d.tag === "trunk")) { this.emit("tree", { x: b.x, y: b.y, z: b.z }); L.high = true; L.replanIn = 0; return; }
 		L.wall = true; L.replanIn = Math.min(L.replanIn, 0.12);
+	}
+	// A ball from the next match rolls to the same place at the same moment. The fielder may take the wrong one.
+	stepStray() {
+		const L = this.live, b = this.ball; let s = L.stray;
+		if (!s) {
+			const f = L.chaser; if (this.t < 0.45 || !f || f.role !== "fielder" || !L.meet || L.eta < 0.9 || this.holder) { return; }
+			const x = lerp(f.x, L.meet.x, 0.72), z = lerp(f.z, L.meet.z, 0.72), side = x >= 0 ? 1 : -1, T = Math.max(0.7, L.eta * 0.7), from = { x: side * (this.site.half + 0.8), z: z + this.rng.range(-3, 1.5) };
+			s = L.stray = { ...from, vx: (x - from.x) / T, vz: (z - from.z) / T, on: true, by: null }; this.emit("stray", { x: from.x, z: from.z }); return;
+		}
+		if (!s.on) { return; }
+		if (s.by) { if (s.by.wrong > 0) { s.x = s.by.x; s.z = s.by.z; } else { s.on = false; } return; }
+		s.x += s.vx * DT; s.z += s.vz * DT; const slow = 1 - 0.25 * DT; s.vx *= slow; s.vz *= slow;
+		if (hyp(s.vx, s.vz) < 0.5 || Math.abs(s.x) > this.site.half + 2) { s.on = false; return; }
+		for (const f of this.fielders) {
+			if (f.wrong > 0 || f.dive || f === this.holder || hyp(f.x - s.x, f.z - s.z) > 0.85 || (b.shown && hyp(f.x - b.x, f.z - b.z) < 1.1) || L.bounces === 0) { continue; }
+			s.by = f; f.wrong = 1.5; f.vx = f.vz = 0; L.replanIn = 0; this.emit("wrongBall", { by: f.name }); break;
+		}
 	}
 	leftLane(how) {
 		const R = this.rules;
@@ -518,7 +548,7 @@ export class Game {
 		for (const f of this.everyone) {
 			if (f.cool > 0) { continue; }
 			const d = hyp(b.x - f.x, b.z - f.z);
-			if (f.dive) { continue; }
+			if (f.dive || f.wrong > 0) { continue; }
 			if (d > (speed < 1.5 ? 1 : REACH) || b.y > REACH_Y) { this.tryDive(f, d); continue; }
 			const skill = this.chase.skill * (this.dark ? 0.8 : 1), stretch = Math.min(1, d / REACH);
 			const air = L.bounces === 0 && (!L.wall || this.rules.wallCatch);

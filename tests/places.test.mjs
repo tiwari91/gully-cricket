@@ -53,6 +53,19 @@ test("beach: over the dune is 4, the castle is 4, past the old boat is 4 or 6 an
 test("beach: a big wave stops play, everybody goes up the sand, and the same ball is bowled again", () => {
 	let seen = 0; for (let s = 1; s < 60 && !seen; s++) { const g = new Game({ seed: s, endless: true, setting: "beach" }), bot = makeBot({ seed: s }); for (let i = 0; i < 120 * 100 && g.phase !== "over" && !seen; i++) { g.step(bot(g)); if (g.phase === "traffic" && g.traffic.kind === "wave") { seen++; const n = g.balls; for (let q = 0; q < 260; q++) { g.step({}); } assert.ok(g.traffic.reach > 0.9); assert.ok(g.fielders.every(f => f.x < -1)); until(g, y => y.phase === "flight"); assert.equal(g.balls, n); } } } assert.ok(seen);
 });
+test("maidan: over the chalk line is 4 along the ground and 6 on the full, on every side, and never out", () => {
+	for (const v of [ [ 0, 2, -40 ], [ -5, 2, -38 ], [ 22, 1, -9 ], [ -22, 1, -7 ] ]) { const l = hit("maidan", v).last; assert.equal(l.runs, 4, String(v)); assert.ok(!l.out); }
+	for (const v of [ [ 0, 11, -27 ], [ 18, 9, -9 ], [ -18, 9, -9 ] ]) { const l = hit("maidan", v).last; assert.equal(l.runs, 6, String(v)); assert.ok(!l.out); }
+});
+test("maidan: off the tree and into the hands is out", () => {
+	let seen = 0; for (let s = 1; s < 40 && !seen; s++) { const g = hit("maidan", [ 7.6, 9.4, -22.6 + s * 0.05 ], { seed: s, field: [ [ 7.6, -19.4 ], [ 6.4, -19.2 ], [ 5, -20.6 ], [ 7.9, -18.4 ] ] }); if (g.events.some(e => e.type === "tree") && g.last.out === "caught") { seen++; } } assert.ok(seen);
+});
+test("maidan: a fielder with the wrong ball stands still for a moment", () => {
+	let seen = 0; for (let s = 1; s < 60 && !seen; s++) { const g = new Game({ seed: s, endless: true, setting: "maidan" }), bot = makeBot({ seed: s }); for (let i = 0; i < 120 * 100 && g.phase !== "over" && !seen; i++) { g.step(bot(g)); const w = g.live && g.live.stray && g.live.stray.by; if (w && w.wrong > 1.4) { seen++; const x = w.x, z = w.z; for (let q = 0; q < 60; q++) { g.step(bot(g)); } if (w.wrong > 0) { assert.ok(Math.hypot(w.x - x, w.z - z) < 0.01); } assert.ok(g.holder !== w); } } } assert.ok(seen);
+});
+test("maidan: three balls on the pitch stop play, and the same ball is bowled again", () => {
+	let seen = 0; for (let s = 1; s < 60 && !seen; s++) { const g = new Game({ seed: s, endless: true, setting: "maidan" }), bot = makeBot({ seed: s }); for (let i = 0; i < 120 * 100 && g.phase !== "over" && !seen; i++) { g.step(bot(g)); if (g.phase === "traffic" && g.traffic.kind === "balls") { seen++; const n = g.balls; until(g, y => y.phase === "flight"); assert.equal(g.balls, n); } } } assert.ok(seen);
+});
 test("terrace: a cut kite stops play, everybody runs, and the same ball is bowled again", () => {
 	let seen = 0; for (let s = 1; s < 40 && !seen; s++) { const g = new Game({ seed: s, endless: true, setting: "terrace" }), bot = makeBot({ seed: s }); for (let i = 0; i < 120 * 100 && g.phase !== "over" && !seen; i++) { g.step(bot(g)); if (g.phase === "traffic") { seen++; const n = g.balls, x = g.fielders.map(f => f.x); assert.equal(g.traffic.kind, "kite"); for (let q = 0; q < 200; q++) { g.step({}); } assert.ok(g.fielders.some((f, j) => Math.abs(f.x - x[j]) > 0.5)); until(g, y => y.phase === "flight"); assert.equal(g.balls, n); } } } assert.ok(seen);
 });

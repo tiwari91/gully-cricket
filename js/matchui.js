@@ -4,7 +4,7 @@ import { armOf } from "./sim/bowling.js";
 import { SETTINGS, isOpen } from "./sim/settings.js";
 import { TODAY } from "./sim/rules.js";
 import { AIM, BALLS, PRESS, RIVALS } from "./sim/bowl.js";
-import { MATCHES } from "./sim/match.js";
+import { MATCHES, SUPER } from "./sim/match.js";
 
 const el = (tag, cls, html = "") => { const e = document.createElement(tag); if (cls) { e.className = cls; } e.innerHTML = html; return e; };
 const stars = n => "\u2605".repeat(n) + "\u2606".repeat(3 - n), count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -20,19 +20,27 @@ export function matchCard(ui, d, set) {
 		<div class="row"><button class="btn main" data-first data-act="match" data-v="bat">We bat first</button><button class="btn main" data-act="match" data-v="bowl">We bowl first</button><button class="btn" data-act="title">Back</button></div></div>`);
 }
 export function halfTime(ui, m) {
+	if (m.half > 2) { superOver(ui, m); return; }
 	const bowlNext = !m.batting, s = bowlNext ? m.us : m.them, best = Object.entries(s.by).sort((a, b) => b[1] - a[1])[0];
 	ui.show(`<div class="board" style="width:min(640px,92vw)"><h2>Half time</h2><p class="need">${bowlNext ? `You made ${s.runs}. They need ${s.runs + 1}.` : `They made ${s.runs}. You need ${s.runs + 1}.`}</p>
 		<p class="sub">${best[1] ? `Best with the bat: <b>${nameOf(best[0])}</b>, ${count(best[1], "run")}.` : "Nobody made a single run. A quiet evening."} ${m.def.balls} balls to come.</p>
 		${bowlNext ? how() : "<p style='margin-top:12px'>Now you bat. Everybody drinks water first. Everybody.</p>"}
 		<div class="row"><button class="btn main" data-first data-act="play">${bowlNext ? "Now we bowl" : "Now we bat"} <kbd>SPACE</kbd></button><button class="btn" data-act="title">Title</button></div></div>`);
 }
+// Level scores: three balls for each side.
+function superOver(ui, m) {
+	const start = m.half === 3, S = m.super, n = SUPER.balls, line = start ? `Both sides made ${m.us.runs}. ${n} balls each now. More runs win.` : m.batting ? `They made ${S.them.runs}. You need ${S.them.runs + 1} from ${n} balls.` : `You made ${S.us.runs}. They need ${S.us.runs + 1} from ${n} balls.`;
+	ui.show(`<div class="board" style="width:min(640px,92vw)"><h2>${start ? "Super over!" : "Three balls to go"}</h2><p class="need">${line}</p>
+		<p class="sub">${start ? `${m.batting ? "You bat first, because you batted last." : "They bat first, because they batted last."} Two wickets and it is over.` : "Nobody sits. Nobody drinks water."}</p>
+		<div class="row"><button class="btn main" data-first data-act="play">${m.batting ? "Now we bat" : "Now we bowl"} <kbd>SPACE</kbd></button><button class="btn" data-act="title">Title</button></div></div>`);
+}
 const how = () => `<div class="keys three"><div><kbd>\u2190 \u2191 \u2193 \u2192</kbd><b>Aim</b>Move the ring on the ground</div><div><kbd>1</kbd> <b>Choose a ball</b>Keys 1 to 4. The bowler starts to run</div><div><kbd>SPACE</kbd><b>Let go</b>When the marker is in the yellow part</div></div>`;
 export const bowlHelp = how;
 const rest = n => n > 0 ? `with ${count(n, "ball")} left` : "on the last ball";
 export function matchResult(ui, m, first) {
-	const { us, them } = m, by = us.runs - them.runs, text = m.tie ? "Same runs. Your bat, so you win. That is the law." : m.won ? (m.first === "bat" ? `You win by ${count(by, "run")}.` : `You win ${rest(m.def.balls - us.balls)}.`) : m.first === "bat" ? `They win ${rest(m.def.balls - them.balls)}.` : `They win by ${count(-by, "run")}.`;
+	const { us, them } = m, by = us.runs - them.runs, S = m.super, text = m.tie ? `Level again: ${S.us.runs} and ${S.them.runs} in the super over. Your bat, so you win. That is the law.` : S ? `Level after both halves. Super over: you made ${S.us.runs}, they made ${S.them.runs}.` : m.won ? (m.first === "bat" ? `You win by ${count(by, "run")}.` : `You win ${rest(m.def.balls - us.balls)}.`) : m.first === "bat" ? `They win ${rest(m.def.balls - them.balls)}.` : `They win by ${count(-by, "run")}.`;
 	const top = s => { const [ k, r ] = Object.entries(s.by).sort((a, b) => b[1] - a[1])[0]; return r ? `${nameOf(k)} ${r}` : "nobody"; };
-	ui.show(`<div class="board" style="width:min(660px,92vw)"><h2>${m.tie ? "A tie! We win." : m.won ? "We win!" : "They win. Today."}</h2>${m.won ? `<p class="stars big">${stars(m.stars)}</p>` : ""}<p class="sub">${text}</p>
+	ui.show(`<div class="board" style="width:min(660px,92vw)"><h2>${m.tie ? "A tie! We win." : m.won && S ? "We win the super over!" : m.won ? "We win!" : "They win. Today."}</h2>${m.won ? `<p class="stars big">${stars(m.stars)}</p>` : ""}<p class="sub">${text}</p>
 		<table class="score"><tr><th></th><th>Runs</th><th>Wickets</th><th>Best batter</th></tr><tr><td>Your team</td><td>${us.runs}</td><td>${us.wickets}</td><td>${top(us)}</td></tr><tr><td>The others</td><td>${them.runs}</td><td>${them.wickets}</td><td>${top(them)}</td></tr></table>
 		${first ? "<p class='opened'>Your first full match is won. Tell everybody. They were there, but tell them.</p>" : ""}
 		<div class="row"><button class="btn main" data-first data-act="rematch">Play again <kbd>R</kbd></button><button class="btn" data-act="matchCard">Change the match</button><button class="btn" data-act="title">Title</button></div></div>`);
