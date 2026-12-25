@@ -114,6 +114,22 @@ export const POSES = {
 	oath: t => ({ curlR: 0.1, curlL: 0.1, palm: [ -0.3, 0, 1 ], hip: [ 0, 0.478, 0 ], lean: -0.03, nod: -0.12 + s(t * 4) * 0.06, handR: [ -0.03, 0.72, -0.12 ], handL: [ -0.17, 1.0, -0.12 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0 ], elbow: [ 0.9, -0.6, 0.1 ] }),
 	// Flicks a coin and looks up after it.
 	toss: t => { const u = (t % 1.6) / 1.6; return { curlR: 0.7, hip: [ 0, 0.476, 0 ], lean: 0, nod: u < 0.6 ? -0.45 : 0.3, handR: [ 0.08, 0.68 + Math.max(0, 0.12 - u) * 1.2, -0.25 ], handL: [ -0.14, 0.45, -0.04 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0 ], elbow: [ 0.7, -0.7, 0.3 ] }; },
+	// ---- in the scenes of the season ----
+	// Holds something out for you to take.
+	give: t => ({ curl: 0.5, palm: [ 0, 0.6, -0.6 ], hip: [ 0, 0.477, 0 ], lean: 0.12, nod: 0.06 + s(t * 3) * 0.04, handR: [ 0.2, 0.72 + s(t * 2.6) * 0.012, -0.29 ], handL: [ -0.14, 0.5, -0.03 ], footR: [ 0.07, 0, -0.05 ], footL: [ -0.08, 0, 0.05 ], elbow: [ 0.5, -0.9, 0.2 ] }),
+	// Reads a sheet of paper, held in both hands.
+	read: t => ({ curl: 0.6, palm: [ -0.8, 0.2, -0.2 ], hip: [ 0, 0.477, 0 ], lean: 0.02, nod: 0.3 + s(t * 1.1) * 0.03, look: s(t * 2.4) * 0.12, handR: [ 0.115, 0.64, -0.25 ], handL: [ -0.115, 0.64, -0.25 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0.02 ], elbow: [ 0.8, -0.7, 0.2 ] }),
+	// Counts what lies in the open left hand.
+	count: t => ({ palm: [ 0, 1, 0 ], curlL: 0.15, curlR: 0.5, hip: [ 0, 0.476, 0 ], lean: 0.1, nod: 0.42, look: -0.1, handL: [ -0.03, 0.62, -0.25 ], handR: [ 0.05, 0.68 + Math.max(0, s(t * 5)) * 0.07, -0.24 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0 ], elbow: [ 0.8, -0.7, 0.2 ] }),
+	// Cannot stand still.
+	hop: t => { const j = Math.max(0, s(t * 6.5)); return { curl: 0.9, hip: [ 0, 0.45 + j * 0.02, 0 ], jump: j * 0.09, lean: 0.02, nod: -0.1, tilt: s(t * 3.25) * 0.1, handR: [ 0.12, 0.66 + j * 0.05, -0.17 ], handL: [ -0.12, 0.66 + j * 0.05, -0.17 ], footR: [ 0.07, 0, 0 ], footL: [ -0.07, 0, 0 ], elbow: [ 0.9, -0.5, 0.2 ] }; },
+	// One hand on the chin.
+	think: t => ({ curlR: 0.6, hip: [ -0.012, 0.476, 0 ], lean: 0.05, nod: 0.02, tilt: -0.12 + s(t * 0.9) * 0.05, handR: [ 0.03, 0.785, -0.15 ], handL: [ 0.07, 0.6, -0.15 ], footR: [ 0.09, 0, -0.02 ], footL: [ -0.08, 0, 0.01 ], elbow: [ 0.7, -0.8, 0.1 ] }),
+	// Looks at his shoes and pushes a small stone about.
+	kick: t => { const k = s(t * 2.3); return { hip: [ -0.014, 0.474, 0 ], lean: 0.08, nod: 0.42, handR: [ 0.12, 0.42, 0.05 ], handL: [ -0.12, 0.42, 0.05 ], footR: [ 0.08, 0.02 + Math.max(0, k) * 0.03, -0.05 - k * 0.09 ], footL: [ -0.07, 0, 0 ] }; },
+	wave: t => ({ curlR: 0.05, palm: [ 0, 0, -1 ], hip: [ 0, 0.477, 0 ], lean: 0, tilt: 0.08, handR: [ 0.22 + s(t * 9) * 0.06, 1.08, -0.06 ], handL: [ -0.135, 0.46, -0.03 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0.02 ], elbow: [ 1, -0.2, 0.1 ] }),
+	// Holds something dear with both arms.
+	hug: t => ({ curl: 0.5, hip: [ 0, 0.476, 0 ], lean: 0.03, tilt: 0.12, nod: 0.08 + s(t * 1.4) * 0.02, handR: [ -0.035, 0.68, -0.15 ], handL: [ 0.035, 0.6, -0.16 ], footR: [ 0.06, 0, 0 ], footL: [ -0.06, 0, 0 ], elbow: [ 0.8, -0.7, 0.1 ] }),
 	// Straps on a pad that is really a folded newspaper.
 	padUp: t => ({ hip: [ 0, 0.36, 0.09 ], lean: 0.95, nod: 0.25, handR: [ 0.12, 0.2 + s(t * 6) * 0.02, -0.2 ], handL: [ 0.02, 0.17 - s(t * 6) * 0.02, -0.21 ], footR: [ 0.08, 0, -0.14 ], footL: [ -0.09, 0, 0.08 ], knees: 0.3, elbow: [ 0.9, 0, 0.3 ] }),
 	ride: () => ({ curl: 0.95, palm: [ 0, -1, 0 ], hip: [ 0, 0.47, 0.06 ], lean: 0.1, handR: [ 0.17, 0.62, -0.26 ], handL: [ -0.17, 0.62, -0.26 ], footR: [ 0.08, 0.15, -0.22 ], footL: [ -0.08, 0.15, -0.22 ], knees: 0.3 })

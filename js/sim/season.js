@@ -19,7 +19,7 @@ const EXTRA = { fast: { power: 1.05, reach: 1, calm: 1.08, legs: 0.96, says: "hi
 const plus = (o, each, n) => { const q = { ...o }; for (const [ k, v ] of Object.entries(each)) { q[k] = (q[k] ?? 1) + v * n; } return q; };
 export const batters = S => Object.fromEntries(S.crew.map(k => {
 	let m = { ...(TEAM[k] || EXTRA[k]) }; const G = GROW[k], n = S.grow[k] || 0; if (!G.ball) { m = plus(m, G.each, n); }
-	m.power *= S.flags.bat ? 1.02 : 0.97; if (S.flags.angles) { m.calm *= 0.75; } if (S.flags.kulfi) { m.legs = (m.legs || 1) * 1.05; } return [ k, m ];
+	m.power *= S.flags.bat ? 1.02 : S.flags.gift ? 0.95 : 0.97; if (S.flags.angles) { m.calm *= 0.75; } if (S.flags.kulfi) { m.legs = (m.legs || 1) * 1.05; } return [ k, m ];
 }));
 export const arms = S => Object.fromEntries(S.crew.map(k => { let a = { ...(OURS[k] || GUESTS[k]) }; const G = GROW[k]; if (G.ball) { a = plus(a, G.each, S.grow[k] || 0); } if (S.flags.ball) { a.turn *= 1.15; a.spray *= 0.85; } return [ k, a ]; }));
 
@@ -29,58 +29,62 @@ export const grow = (S, k) => { if (!S.crew.includes(k) || (S.grow[k] || 0) >= T
 const join = k => S => { S.crew = [ ...S.crew.filter(n => n !== "Golu" && n !== k), k ]; S.flags.joined = k; };
 
 // ---- the story ----
-// scene: cast [ who, x, z ] around the middle of the stage. lines [ who, text, pose ]. A line or a list can be a function of the season.
+// A line whose text is null is left out.
+// scene: cast [ who, x, z, what he does while others talk ] around the middle of the stage. lines [ who, text, pose, letter, others ]. A text can be a function of the season.
+// others: what somebody else does during this line, and who holds the letter or the bat from now on.
 // ask: the choice. do: what it changes. note: what the player is told about it.
 const M = (id, more) => ({ ...MATCHES[id], today: "none", ...more });
 export const STEPS = [
-	{ id: "letter", type: "scene", title: "The letter", place: "day", cast: [ [ "aunty", 1.1, 0.1 ], [ "Chiku", 0.1, 0.3 ], [ "Bunty", -0.7, 0 ], [ "Rani", -1.35, 0.35 ], [ "keeper", -0.35, -0.8 ] ], lines: [
-		[ "aunty", "A letter! For the captain of this lane. Who is the captain?", "scold" ], [ "Bunty", "Me!", "cheer" ], [ "Chiku", "My bat. So me.", "fist" ],
-		[ "Chiku", "\u201CYou are invited to the Neighbourhood Cup. Three matches. Then the semi-final. The final is at night, under real lamps.\u201D", "chat", { to: "The captain, Our lane", head: "The Neighbourhood Cup", text: "You are invited.<br>Three matches, then the semi-final.<br>The final is at night, under real lamps.", from: "The Cup Committee (my uncle)" } ], [ "Rani", "LAMPS? Real ones? Not a bulb on a stick?", "appeal" ],
-		[ "keeper", "Our bat has a crack. Our ball has a bite. We have ten rupees.", "shrug" ], [ "Bunty", "The bite was the dog. Mostly.", "laugh" ] ],
+	{ id: "letter", type: "scene", title: "The letter", place: "day", cast: [ [ "aunty", 1.1, 0.1, "hips" ], [ "Chiku", 0.1, 0.3, "stand" ], [ "Bunty", -0.7, 0, "rub" ], [ "Rani", -1.35, 0.35, "think" ], [ "keeper", -0.35, -0.8, "folded" ] ], lines: [
+		[ "aunty", "A letter! For the captain of this lane. Who is the captain?", "give", null, { letter: "aunty", Chiku: "rub", Bunty: "hop" } ], [ "Bunty", "Me!", "cheer", null, { aunty: "give" } ], [ "Chiku", "My bat. So me.", "fist", null, { aunty: "give", Bunty: "shrug" } ],
+		[ "Chiku", "\u201CYou are invited to the Neighbourhood Cup. Three matches. Then the semi-final. The final is at night, under real lamps.\u201D", "read", { to: "The captain, Our lane", head: "The Neighbourhood Cup", text: "You are invited.<br>Three matches, then the semi-final.<br>The final is at night, under real lamps.", from: "The Cup Committee (my uncle)" }, { letter: "Chiku", Bunty: "hop" } ], [ "Rani", "LAMPS? Real ones? Not a bulb on a stick?", "appeal", null, { Chiku: "read" } ],
+		[ "keeper", "Our bat has a crack. Our ball has a bite. We have ten rupees.", "shrug", null, { letter: "", Rani: "count" } ], [ "Bunty", "The bite was the dog. Mostly.", "laugh", null, { Rani: "count" } ] ],
 		ask: { text: "Ten rupees. What do we do with them?", options: [
-			{ label: "Repair the bat", note: "Everybody hits a little harder.", do: [ pay(10), flag("bat") ], then: [ [ "Chiku", "Glue, tape, and one big promise. It is a new bat!", "fist" ] ] },
-			{ label: "Buy a new ball", note: "Your bowlers spin it more and miss less.", do: [ pay(10), flag("ball") ], then: [ [ "Rani", "It is so round. I did not know they come so round.", "clap" ] ] } ] } },
+			{ label: "Repair the bat", note: "Everybody hits a little harder.", do: [ pay(10), flag("bat") ], then: [ [ "Chiku", "Glue, tape, and one big promise. It is a new bat!", "hug", null, { Bunty: "clap", Rani: "stand" } ] ] },
+			{ label: "Buy a new ball", note: "Your bowlers spin it more and miss less.", do: [ pay(10), flag("ball") ], then: [ [ "Rani", "It is so round. I did not know they come so round.", "hug", null, { Bunty: "hop", Chiku: "clap" } ] ] } ] } },
 	{ id: "home", type: "match", title: "First match: at home", place: "day", against: "Blue Gate Lane", say: "Raju's team. They have matching caps. Two of them, for five heads.",
 		def: M("friendly", { balls: 8, bowlers: [ "fast", "Pinky" ], batters: [ "fast", "Tinku", "Sonu", "Montu", "Pinky" ], skill: 0.8, nous: 0.8 }), dare: "wickets2" },
-	{ id: "homework", type: "scene", title: "Homework", place: "day", cast: [ [ "aunty", 1.2, 0.1 ], [ "Appu", 0.3, 0.4 ], [ "Chiku", -0.5, 0.1 ], [ "Golu", -1.25, 0.3 ] ], lines: [
+	{ id: "homework", type: "scene", title: "Homework", place: "day", cast: [ [ "aunty", 1.2, 0.1, "folded" ], [ "Appu", 0.3, 0.4, "hop" ], [ "Chiku", -0.5, 0.1, "stand" ], [ "Golu", -1.25, 0.3, "rub" ] ], lines: [
 		[ "Appu", S => S.last === "home" ? "We won! We are number one in the WORLD!" : "We are still in. That is what matters. And lunch.", "cheer" ], [ "Golu", S => S.last === "home" ? "In our group. Since yesterday." : "Lunch matters more.", "laugh" ],
-		[ "aunty", "Very nice. And who will do the maths? Page forty. All of you.", "scold" ], [ "Chiku", "Aunty, Uncle ji is giving us bowling practice today. Free!", "appeal" ], [ "aunty", "Free is also a number. Write it down.", "point" ] ],
+		[ "aunty", "Very nice. And who will do the maths? Page forty. All of you.", "scold", null, { Appu: "kick", Chiku: "ouch", Golu: "kick" } ], [ "Chiku", "Aunty, Uncle ji is giving us bowling practice today. Free!", "appeal", null, { Golu: "clap" } ], [ "aunty", "Free is also a number. Write it down.", "point", null, { Appu: "count", Chiku: "shrug" } ] ],
 		ask: { text: "The sun goes down in one hour.", options: [
-			{ label: "Homework first", note: "Page 40 is about angles. In the next match, bad hits stay low.", do: [ flag("angles") ], then: [ [ "Appu", "If the bat is at forty degrees, the ball is a catch. So... not forty!", "point" ] ] },
-			{ label: "Practice first", note: "A small mission. If you do it, two players get better.", do: [ flag("practice") ], then: [ [ "Chiku", "We will do the maths tomorrow. That is also a kind of promise.", "shrug" ] ] } ] } },
+			{ label: "Homework first", note: "Page 40 is about angles. In the next match, bad hits stay low.", do: [ flag("angles") ], then: [ [ "Appu", "If the bat is at forty degrees, the ball is a catch. So... not forty!", "point", null, { Chiku: "think", Golu: "ouch" } ] ] },
+			{ label: "Practice first", note: "A small mission. If you do it, two players get better.", do: [ flag("practice") ], then: [ [ "Chiku", "We will do the maths tomorrow. That is also a kind of promise.", "shrug", null, { aunty: "hips" } ] ] } ] } },
 	{ id: "practice", type: "bat", title: "Mission: Uncle ji's practice", place: "day", when: S => S.flags.practice, say: "Uncle ji bowls. If you reach the number, he pays for the samosas. He has never paid.",
 		chase: { target: 14, balls: 7, wickets: 2, bowlers: [ "spin" ], fielders: 3, fields: [ "ring", "off" ], skill: 0.84, pace: 1, wild: 0.9, today: "scooter", stumps: "bricks", glow: true }, prize: "Rani and Golu get better.", do: [ up("Rani", "Golu") ] },
 	{ id: "terrace", type: "match", title: "Second match: the terrace", place: "terrace", against: "Water Tank Eleven", say: "Meera didi's team. There are five of them. \u201CEleven\u201D is the door number.",
 		def: M("friendly", { balls: 8, bowlers: [ "didi", "Pinky" ], batters: [ "didi", "Tinku", "Pinky", "Sonu", "Montu" ], skill: 0.82, nous: 0.8 }), dare: "noLost" },
-	{ id: "golu", type: "scene", title: "The truck", place: "evening", cast: [ [ "Golu", 0.75, 0.2 ], [ "Chiku", -0.2, 0.2 ], [ "Bunty", -1.0, 0 ], [ "Rani", -0.45, -0.75 ], [ "Appu", -1.6, 0.4 ] ], lines: [
-		[ "Golu", "There is a truck at my gate. It is our truck. We are moving.", "rub" ], [ "Bunty", "Moving what?", "shrug" ], [ "Golu", "Everything. The fridge. Me. To the New Colony. On Sunday.", "shrug" ],
-		[ "Rani", "But who will stand at the drain? Nobody stands at the drain like you.", "ouch" ], [ "Chiku", "Is it far?", "stand" ], [ "Golu", "Two buses.", "shrug" ], [ "Appu", "Two!", "ouch" ] ],
+	{ id: "golu", type: "scene", title: "The truck", place: "evening", cast: [ [ "Golu", 0.75, 0.2, "kick" ], [ "Chiku", -0.2, 0.2, "stand" ], [ "Bunty", -1.0, 0, "think" ], [ "Rani", -0.45, -0.75, "rub" ], [ "Appu", -1.6, 0.4, "stand" ] ], lines: [
+		[ "Golu", "There is a truck at my gate. It is our truck. We are moving.", "chat", null, { bat: "Chiku" } ], [ "Bunty", "Moving what?", "shrug" ], [ "Golu", "Everything. The fridge. Me. To the New Colony. On Sunday.", "shrug" ],
+		[ "Rani", "But who will stand at the drain? Nobody stands at the drain like you.", "ouch", null, { Appu: "kick" } ], [ "Chiku", "Is it far?", "stand", null, { Appu: "hug" } ], [ "Golu", "Two buses.", "shrug", null, { Appu: "hug" } ], [ "Appu", "Two!", "ouch", null, { Bunty: "count", Rani: "kick" } ] ],
 		ask: { text: "What do you give a friend who moves two buses away?", options: [
-			{ label: "The bat", note: "Your own bat. You will hit a little softer. He will not forget it.", do: [ flag("bat", false), flag("gift") ], then: [ [ "Golu", "Your BAT? But then you do not bat first.", "appeal" ], [ "Chiku", "I will bat first with a plank. Take it before I think.", "folded" ] ] },
-			{ label: "One last match, tonight", note: "Rani and Appu learn something from him.", do: [ up("Rani", "Appu") ], then: [ [ "Golu", "Then I bat first. I am the guest now.", "fist" ] ] } ] } },
+			{ label: "The bat", note: "Everybody hits a little softer. He leaves you his money box: 20 rupees.", do: [ flag("bat", false), flag("gift"), pay(-20) ], then: [ [ "Golu", "Your BAT? But then you do not bat first.", "batUp", null, { bat: "Golu", Appu: "clap" } ], [ "Chiku", "I will bat first with a plank. Take it before I think.", "folded", null, { Golu: "hug", Appu: "wave" } ] ] },
+			{ label: "One last match, tonight", note: "Rani and Appu learn something from him.", do: [ up("Rani", "Appu") ], then: [ [ "Golu", "Then I bat first. I am the guest now.", "fist", null, { bat: "Golu", Appu: "hop", Bunty: "clap" } ] ] } ] } },
 	{ id: "lastball", type: "bat", title: "Mission: Golu's last over", place: "evening", say: "The street against Golu and Chiku. One wicket. The truck is waiting, and the driver is keeping the score.",
 		first: [ "Golu", "Chiku" ], chase: { target: 11, balls: 6, wickets: 1, bowlers: [ "mystery" ], fielders: 4, fields: [ "ring", "leg" ], skill: 0.84, pace: 0.96, wild: 1, today: "none", stumps: "bricks" }, prize: "10 rupees from the truck driver.", do: [ S => { S.money += 10; } ] },
-	{ id: "rival", type: "scene", title: "One place is free", place: "day", cast: [ [ "fast", 1.25, 0 ], [ "Munni", 0.55, 0.55 ], [ "Chiku", -0.3, 0.1 ], [ "Rani", -1.05, 0.3 ], [ "Bunty", -0.7, -0.75 ] ], lines: [
-		[ "fast", "Blue Gate Lane does not need me any more. They found somebody with a real cap.", "folded" ], [ "Bunty", "You called us \u201Cthe potato team\u201D.", "argue" ], [ "fast", "I like potatoes.", "shrug" ],
-		[ "Munni", "I also want to play! I am small, but I am small very FAST.", "cheer" ], [ "Rani", "We have one place. And two people. And one of them is Raju.", "chat" ] ],
+	{ id: "rival", type: "scene", title: "One place is free", place: "day", cast: [ [ "fast", 1.25, 0, "folded" ], [ "Munni", 0.55, 0.55, "hop" ], [ "Chiku", -0.3, 0.1, "think" ], [ "Rani", -1.05, 0.3, "stand" ], [ "Bunty", -0.7, -0.75, "hips" ] ], lines: [
+		[ "fast", "Blue Gate Lane does not need me any more. They found somebody with a real cap.", "kick", null, { Munni: "stand" } ], [ "Bunty", "You called us \u201Cthe potato team\u201D.", "argue" ], [ "fast", "I like potatoes.", "shrug" ],
+		[ "Munni", "I also want to play! I am small, but I am small very FAST.", "cheer", null, { fast: "laugh", Rani: "clap" } ], [ "Rani", "We have one place. And two people. And one of them is Raju.", "count", null, { fast: "wave" } ] ],
 		ask: { text: "Who takes Golu's place?", options: [
-			{ label: "Raju, the old rival", note: "Hits hard, bowls very fast. Runs slowly, talks a lot.", do: [ join("fast") ], then: [ [ "fast", "You will not be sorry. You will be a little sorry. But you will win.", "fist" ] ] },
-			{ label: "Munni, the smallest", note: "Quick legs, big spin. She learns two times as fast.", do: [ join("Munni") ], then: [ [ "Munni", "YES! I brought my own water bottle!", "dance" ], [ "fast", "Fine. I will watch. And shout good ideas.", "folded" ] ] } ] } },
+			{ label: "Raju, the old rival", note: "Hits hard, bowls very fast. Runs slowly, talks a lot.", do: [ join("fast") ], then: [ [ "fast", "You will not be sorry. You will be a little sorry. But you will win.", "fist", null, { Munni: "kick", Rani: "shrug" } ] ] },
+			{ label: "Munni, the smallest", note: "Quick legs, big spin. She learns two times as fast.", do: [ join("Munni") ], then: [ [ "Munni", "YES! I brought my own water bottle!", "dance", null, { Rani: "clap", Bunty: "clap" } ], [ "fast", "Fine. I will watch. And shout good ideas.", "folded", null, { Chiku: "laugh" } ] ] } ] } },
 	{ id: "beach", type: "match", title: "Third match: the beach", place: "beach", against: "Fish Market Friends", say: "They bat like people who carry fish all morning. Because they do.",
 		def: M("serious", { balls: 10, bowlers: [ "mystery", "Pinky" ], batters: [ "Montu", "mystery", "Sonu", "Pinky", "Tinku" ], skill: 0.82, nous: 0.76 }), dare: "runs4" },
-	{ id: "corner", type: "scene", title: "The corner", place: "maidan", cast: [ [ "spin", 1.2, 0 ], [ "Appu", 0.3, 0.45 ], [ "Chiku", -0.45, 0.1 ], [ "Rani", -1.2, 0.35 ] ], lines: [
-		[ "spin", "This is the corner of the Seven A.M. Club. We are here since before your parents.", "folded" ], [ "Appu", "Uncle ji! You play for THEM?", "ouch" ], [ "spin", "I have a morning life. You have a school.", "shrug" ],
-		[ "Chiku", "But our match is here. Today. It is on the letter.", "argue" ], [ "spin", "Six balls, then. If we make twelve, the corner is ours, and you play near the goats.", "point" ], [ "Rani", "And if you do not?", "hips" ], [ "spin", "Then I bring kulfi. For all of you. My poor purse.", "ouch" ] ] },
+	{ id: "corner", type: "scene", title: "The corner", place: "maidan", cast: [ [ "spin", 1.2, 0, "hips" ], [ "Appu", 0.3, 0.45, "stand" ], [ "Chiku", -0.45, 0.1, "stand" ], [ "Rani", -1.2, 0.35, "think" ] ], lines: [
+		[ "spin", "This is the corner of the Seven A.M. Club. We are here since before your parents.", "point", null, { Appu: "wave" } ], [ "Appu", "Uncle ji! You play for THEM?", "ouch" ], [ "spin", "I have a morning life. You have a school.", "shrug", null, { Appu: "kick" } ],
+		[ "Chiku", "But our match is here. Today. It is on the letter.", "give", null, { letter: "Chiku" } ],
+		[ "Rani", S => tableOf(S).findIndex(t => t.us) > 1 ? "The Fish Market Friends caught a very big fish. They cannot come. We play for them!" : null, "clap", null, { letter: "", Appu: "hop" } ], [ "spin", "Six balls, then. If we make twelve, the corner is ours, and you play near the goats.", "point", null, { letter: "", Appu: "ouch" } ], [ "Rani", "And if you do not?", "hips" ], [ "spin", "Then I bring kulfi. For all of you. My poor purse.", "count", null, { Appu: "hop", Chiku: "clap" } ] ] },
 	{ id: "hold", type: "bowl", title: "Mission: hold the corner", place: "maidan", say: "You bowl six balls. They need twelve. Uncle ji has cleaned his glasses for this.",
 		chase: { target: 12, balls: 6, wickets: 3, batters: [ "spin", "Montu", "Sonu" ], fields: [ "ring" ], nous: 0.88, weak: 0.5, today: "none", stumps: "bricks" }, prize: "Kulfi for everybody: in the next match, your team runs faster.", do: [ flag("kulfi") ] },
 	{ id: "semi", type: "match", title: "Semi-final: the maidan", place: "maidan", against: "The Seven A.M. Club", say: "Together they are two hundred years old. They do not run much. They do not need to.",
-		def: M("serious", { balls: 10, bowlers: [ "spin", "didi", "Pinky" ], batters: [ "spin", "didi", "Montu", "Sonu", "Tinku" ], skill: 0.84, nous: 0.8, names: [ "mystery" ] }), dare: "six1" },
-	{ id: "news", type: "scene", title: "The second letter", place: "evening", cast: [ [ "aunty", 1.15, 0.1 ], [ "Chiku", 0.15, 0.3 ], [ "Rani", -0.65, 0 ], [ "Appu", -1.35, 0.4 ], [ "keeper", -0.3, -0.8 ] ], lines: [
-		[ "aunty", "Another letter. I am not a postman. Two rupees.", "scold" ], [ "Chiku", "It is from Golu! \u201CDear team. I have a new team now. We are in the final.\u201D", "chat", { to: "My old team, Our lane", head: "Dear team,", text: "I have a new team now.<br>We are in the final.<br>See you under the lamps!", from: "Golu (your number four)" } ], [ "Rani", "OUR final?", "ouch" ],
-		[ "Chiku", "\u201CI bat at number three. Please do not bowl me the one that I cannot play. Your friend, Golu.\u201D", "chat" ], [ "Appu", "He told us which ball he cannot play.", "laugh" ], [ "keeper", "Friends are the best spies. Even against themselves.", "shrug" ] ],
+		def: M("serious", { balls: 10, bowlers: [ "spin", "didi", "Pinky" ], batters: [ "spin", "didi", "Montu", "Sonu", "Tinku" ], skill: 0.84, nous: 0.8, names: [ "mystery" ] }), dare: "safe" },
+	{ id: "news", type: "scene", title: "The second letter", place: "evening", cast: [ [ "aunty", 1.15, 0.1, "hips" ], [ "Chiku", 0.15, 0.3, "stand" ], [ "Rani", -0.65, 0, "stand" ], [ "Appu", -1.35, 0.4, "hop" ], [ "keeper", -0.3, -0.8, "folded" ] ], lines: [
+		[ "aunty", "Another letter. I am not a postman. Two rupees.", "give", null, { letter: "aunty", Chiku: "count" } ], [ "Chiku", "It is from Golu! \u201CDear team. I have a new team now. We are in the final.\u201D", "read", { to: "My old team, Our lane", head: "Dear team,", text: "I have a new team now.<br>We are in the final.<br>See you under the lamps!", from: "Golu (your number four)" }, { letter: "Chiku", Rani: "clap" } ], [ "Rani", "OUR final?", "ouch", null, { Chiku: "read", Appu: "stand" } ],
+		[ "Chiku", "\u201CI bat at number three. Please do not bowl me the one that I cannot play. Your friend, Golu.\u201D", "read", null, { Rani: "think", Appu: "stand" } ], [ "Appu", "He told us which ball he cannot play.", "laugh", null, { Chiku: "read" } ], [ "keeper", "Friends are the best spies. Even against themselves.", "shrug" ],
+		[ "aunty", S => S.results.semi === false ? "And the Seven A.M. Club cannot play at night. They sleep at eight. So you play the final." : null, "point" ] ],
 		ask: { text: "What do you write back?", options: [
-			{ label: "\u201CSee you at the final. We will win.\u201D", note: "Your team is on fire: three players get better. His team reads it too, and tries harder.", do: [ S => { for (const k of S.crew.slice(0, 3)) { grow(S, k); } }, flag("proud") ], then: [ [ "Rani", "Underline \u201Cwin\u201D. Two times.", "point" ] ] },
-			{ label: "\u201CWho wins buys the kulfi. Come early.\u201D", note: "Everybody is calm. Golu misses you, and it shows in his batting.", do: [ flag("calm") ], then: [ [ "Appu", "Then we win and we PAY? This is why we never have money.", "shrug" ] ] } ] } },
+			{ label: "\u201CSee you at the final. We will win.\u201D", note: "Your team is on fire: three players get better. His team reads it too, and tries harder.", do: [ S => { for (const k of S.crew.slice(0, 3)) { grow(S, k); } }, flag("proud") ], then: [ [ "Rani", "Underline \u201Cwin\u201D. Two times.", "point", null, { Appu: "clap", Chiku: "fist" } ] ] },
+			{ label: "\u201CWho wins buys the kulfi. Come early.\u201D", note: "Everybody is calm. Golu misses you, and it shows in his batting.", do: [ flag("calm") ], then: [ [ "Appu", "Then we win and we PAY? This is why we never have money.", "shrug", null, { Rani: "count" } ] ] } ] } },
 	{ id: "final", type: "match", title: "The final: under the lamps", place: "lamps", against: "New Colony", say: "The whole neighbourhood came. Somebody sells peanuts. And number three is Golu.",
 		def: M("serious", { balls: 12, bowlers: [ "mystery", "didi", "Pinky" ], batters: [ "didi", "mystery", "Golu", "Pinky", "Montu" ], skill: 0.87, nous: 0.85, names: [ "Golu" ] }) },
 	{ id: "end", type: "scene", title: "Kulfi", place: "lamps", cast: [ [ "Golu", 0.7, 0.2 ], [ "Chiku", -0.1, 0.3 ], [ "Rani", -0.85, 0.1 ], [ "Appu", -1.45, 0.45 ], [ "aunty", 1.5, 0 ], [ "keeper", -0.45, -0.8 ] ], lines: [
@@ -90,7 +94,7 @@ export const STEPS = [
 		[ "aunty", S => S.flags.cup ? "The cup goes on MY shelf. Your mothers will put pencils in it." : "Next year I coach you. Nobody laughs. I was very good.", "scold" ], [ "Rani", "Same time tomorrow?", "hips" ], [ "Chiku", "My bat, so I bat first.", "fist" ] ] }
 ];
 // The story is written up to here. Who arrives waits for the next letter; nothing is lost.
-export const UNTIL = "golu";
+export const UNTIL = "news";
 export const indexOf = id => STEPS.findIndex(s => s.id === id);
 export const MATCH_STEPS = STEPS.filter(s => s.type === "match");
 
@@ -109,7 +113,7 @@ export const DARES = {
 	wickets2: { text: "Take two wickets.", ok: m => m.them.wickets >= 2 },
 	noLost: { text: "Lose no ball over the edge.", ok: m => !m.us.log.some(l => l.out === "lost") },
 	runs4: { text: "Hit two fours, or more.", ok: m => m.us.fours >= 2 },
-	six1: { text: "Hit one six.", ok: m => m.us.sixes >= 1 }
+	safe: { text: "Lose no wicket.", ok: m => m.us.wickets === 0 }
 };
 export const DARE_PAY = 10;
 
@@ -118,7 +122,7 @@ export const newSeason = (n = 1) => ({ n, at: 0, money: 10, crew: Object.keys(TE
 export const stepOf = S => STEPS[Math.min(S.at, STEPS.length - 1)];
 export const waits = S => !S.done && UNTIL !== null && S.at >= indexOf(UNTIL);
 const say = (S, v) => typeof v === "function" ? v(S) : v;
-export const linesOf = (S, list = stepOf(S).lines) => list.map(([ who, text, pose, paper ]) => ({ who, paper: paper || null, text: say(S, text), pose: say(S, pose) || "chat" }));
+export const linesOf = (S, list = stepOf(S).lines) => list.map(([ who, text, pose, paper, others ]) => ({ who, others: others || {}, paper: paper || null, text: say(S, text), pose: say(S, pose) || "chat" })).filter(l => l.text);
 function on(S) { do { S.at++; } while (S.at < STEPS.length && STEPS[S.at].when && !STEPS[S.at].when(S)); S.tries = 0; if (S.at >= STEPS.length) { S.at = STEPS.length - 1; S.done = true; } return S; }
 // A scene is over. i: which answer.
 export function endScene(S, i = 0) { const q = stepOf(S).ask; if (q) { for (const f of q.options[i].do) { f(S); } } return on(S); }
@@ -127,13 +131,15 @@ export const KULFI = 10;
 export const buyKulfi = S => { if (S.money < KULFI || S.flags.kulfi) { return false; } S.money -= KULFI; S.flags.kulfi = true; return true; };
 
 // ---- to the field ----
+// Two times lost in the same place: from now on the other side is a little tired. Nobody says so.
+export const tired = S => S.tries >= 3 ? 0.84 : S.tries === 2 ? 0.9 : 1;
 const harder = S => 1 + 0.05 * (S.n - 1);
 export function matchOf(S, { first = "bat", bat = "plank" } = {}) {
-	const T = stepOf(S), D = { ...T.def, title: T.title, crew: batters(S), arms: arms(S), head: S.head, nous: T.def.nous * harder(S) * (T.id === "final" ? S.flags.proud ? 1.04 : S.flags.calm ? 0.95 : 1 : 1), skill: T.def.skill * harder(S) };
+	const T = stepOf(S), D = { ...T.def, title: T.title, crew: batters(S), arms: arms(S), head: S.head, nous: T.def.nous * harder(S) * tired(S) * (T.id === "final" ? S.flags.proud ? 1.04 : S.flags.calm ? 0.95 : 1 : 1), skill: T.def.skill * harder(S) * tired(S) };
 	return new Match(D, { first, bat, setting: T.place, today: "none" });
 }
 export function missionOf(S, { seed, bat = "plank" } = {}) {
-	const T = stepOf(S), crew = batters(S), A = arms(S); if (T.type === "bowl") { return new BowlGame({ seed, setting: T.place, chase: { title: T.title, skill: 0.92, pace: 1, wild: 1, ...T.chase, arms: A, bowlers: Object.keys(A), fielders: 4 } }); }
+	const T = { ...stepOf(S) }, crew = batters(S), A = arms(S), kind = (S.tries >= 2) + (S.tries >= 3); T.chase = { ...T.chase, target: T.chase.target + (T.type === "bowl" ? kind : -kind) }; if (T.type === "bowl") { return new BowlGame({ seed, setting: T.place, chase: { title: T.title, skill: 0.92, pace: 1, wild: 1, ...T.chase, arms: A, bowlers: Object.keys(A), fielders: 4 } }); }
 	const order = T.first ? [ ...T.first, ...S.crew.filter(k => !T.first.includes(k)) ] : S.crew; return new Game({ seed, bat, setting: T.place, chase: { title: T.title, ...T.chase }, crew: Object.fromEntries(order.map(k => [ k, crew[k] ])) });
 }
 // After a match. The best batter gets better (from four runs up). One who bowls gets better if the team took two wickets. On the side door the next side gets four runs.

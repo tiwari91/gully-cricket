@@ -3,10 +3,10 @@ import { POSES } from "../art/index.js";
 import { mover } from "./mover.js";
 
 const pick = (list, n) => list[((Math.imul(n ^ 0x5bd1, 0x9e3779b1) >>> 9) % list.length + list.length) % list.length];
-const FIELD = [ "stand", "knees", "hips", "rub", "folded", "stretch", "hips", "clap", "knees", "stand" ], KEEP = [ "clap", "knees", "hips", "stand", "rub", "clap" ], TALK = [ "stand", "hips", "folded", "stand", "hips", "rub" ], WAIT = [ "stand", "padUp", "chat", "stand", "knees", "hips" ];
+const FIELD = [ "stand", "knees", "hips", "rub", "folded", "stretch", "hips", "clap", "knees", "stand" ], KEEP = [ "clap", "knees", "hips", "stand", "rub", "clap" ], WAIT = [ "stand", "padUp", "chat", "stand", "knees", "hips" ];
 // Something to do for a few seconds, then something else. No two people change at the same moment.
 export function idle(p, t, role) {
-	const long = 2.6 + (p.off % 1) * 2.4, n = Math.floor((t + p.off * 7) / long) + Math.floor(p.off * 100) * 17, k = pick(role === "keeper" ? KEEP : role === "wait" ? WAIT : role === "talk" ? TALK : FIELD, n);
+	const long = 2.6 + (p.off % 1) * 2.4, n = Math.floor((t + p.off * 7) / long) + Math.floor(p.off * 100) * 17, k = pick(role === "keeper" ? KEEP : role === "wait" ? WAIT : FIELD, n);
 	p.idling = "idle " + k; return POSES[k](t + p.off, k === "clap" ? 0.8 : undefined);
 }
 

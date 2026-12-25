@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { GROW, GROUP, SIDE_DOOR, STEPS, TOP, arms, batters, bringFirst, buyKulfi, endMatch, endMission, endScene, goOn, grow, linesOf, matchOf, missionOf, newSeason, stepOf, tableOf, waits } from "../js/sim/season.js";
 import { nameOf } from "../js/sim/team.js";
+import { POSES } from "../js/art/poses.js";
 import { SETTINGS } from "../js/sim/settings.js";
 import { load, save } from "../js/store.js";
 import { playSeason } from "../tools/season.mjs";
@@ -19,9 +20,18 @@ test("a match that is lost never ends the season: again, or on by the side door 
 	const S = at("home"), e = endMatch(S, played(S, 6, 9)); assert.ok(!e.won); assert.equal(stepOf(S).id, "home"); goOn(S); assert.equal(stepOf(S).id, "homework"); assert.equal(S.head, SIDE_DOOR); endScene(S, 0); assert.equal(stepOf(S).id, "terrace");
 	const m = matchOf(S, { first: "bowl" }), g = m.start(3); assert.equal(g.runs, SIDE_DOOR); g.runs = 9; m.take(g); assert.equal(m.target, 10); m.take(half(10)); assert.ok(endMatch(S, m).won); assert.equal(S.head, 0); assert.equal(tableOf(S).find(t => t.us).points, 2);
 });
+test("two times lost in the same place: the other side gets a little tired, and a mission asks for a little less", () => {
+	const S = at("terrace"), fresh = matchOf(S); S.tries = 1; assert.equal(matchOf(S).def.nous, fresh.def.nous); S.tries = 2; assert.ok(matchOf(S).def.nous < fresh.def.nous && matchOf(S).def.skill < fresh.def.skill);
+	const P = at("practice", { tries: 2 }), H = at("hold", { tries: 3 }); assert.equal(missionOf(P, { seed: 1 }).chase.target, 13); assert.equal(missionOf(H, { seed: 1 }).chase.target, 14); assert.equal(stepOf(P).chase.target, 14);
+});
 test("the choices: rupees, bat, ball, homework and practice all do what the note says", () => {
 	const bat = endScene(newSeason(), 0), ball = endScene(newSeason(), 1); assert.equal(bat.money, 0); assert.ok(batters(bat).Chiku.power > batters(ball).Chiku.power); assert.ok(arms(ball).Rani.turn > arms(bat).Rani.turn); assert.equal(stepOf(bat).id, "home");
 	const maths = endScene(at("homework"), 0), nets = endScene(at("homework"), 1); assert.ok(batters(maths).Bunty.calm < batters(nets).Bunty.calm); assert.equal(stepOf(maths).id, "terrace"); assert.equal(stepOf(nets).id, "practice"); endMission(nets, true); assert.equal(nets.grow.Rani, 1); assert.equal(stepOf(nets).id, "terrace");
+});
+test("the gift for Golu, his place in the team, and a team that won nothing is still in the semi-final", () => {
+	const plank = newSeason(), gift = endScene(Object.assign(at("golu"), { flags: { bat: true } }), 0), over = endScene(at("golu"), 1); assert.equal(gift.money, 30); assert.ok(batters(gift).Chiku.power < batters(plank).Chiku.power); assert.equal(over.grow.Rani, 1); assert.equal(over.grow.Appu, 1);
+	for (const [ i, k ] of [ [ 0, "fast" ], [ 1, "Munni" ] ]) { const S = endScene(at("rival"), i); assert.equal(S.crew.length, 5); assert.ok(S.crew.includes(k) && !S.crew.includes("Golu")); }
+	const say = won => linesOf(at("corner", { results: { home: won, terrace: won, beach: won } })).filter(l => /We play for them/.test(l.text)).length; assert.equal(say(false), 1); assert.equal(say(true), 0);
 });
 test("a player learns three times at most, and every step helps a little", () => {
 	const S = newSeason(); for (const k of S.crew) { let b = batters(S)[k], a = arms(S)[k]; for (let i = 0; i < TOP; i++) { assert.ok(grow(S, k)); const b2 = batters(S)[k], a2 = arms(S)[k]; assert.notDeepEqual(GROW[k].ball ? a : b, GROW[k].ball ? a2 : b2); a = a2; b = b2; } assert.equal(grow(S, k), false); assert.ok(b.power < 1.2 && a.spray > 0.2); }
@@ -32,7 +42,9 @@ test("you choose who bats first, and kulfi costs ten rupees", () => {
 test("nobody plays for both sides, everybody has a name, and every place is known", () => {
 	for (const T of STEPS) {
 		assert.ok(SETTINGS[T.place], T.id); const S = at(T.id, T.id === "home" || T.id === "terrace" ? {} : {}); if (STEPS.indexOf(T) > STEPS.findIndex(s => s.id === "rival")) { S.crew = [ "Chiku", "Bunty", "Rani", "Appu", STEPS.indexOf(T) % 2 ? "fast" : "Munni" ]; }
-		if (T.type === "scene") { for (const [ who ] of [ ...T.lines, ...(T.ask ? T.ask.options.flatMap(o => o.then) : []) ]) { assert.ok(T.cast.some(c => c[0] === who), `${T.id}: ${who} speaks but is not there`); assert.ok(nameOf(who)); } continue; }
+		if (T.type === "scene") { for (const [ who ] of [ ...T.lines, ...(T.ask ? T.ask.options.flatMap(o => o.then) : []) ]) { assert.ok(T.cast.some(c => c[0] === who), `${T.id}: ${who} speaks but is not there`); assert.ok(nameOf(who)); }
+			for (const l of [ ...T.lines, ...(T.ask ? T.ask.options.flatMap(o => o.then) : []) ]) { for (const [ k, v ] of Object.entries(l[4] || {})) { if (k === "letter" || k === "bat") { assert.ok(!v || T.cast.some(c => c[0] === v)); } else { assert.ok(T.cast.some(c => c[0] === k) && POSES[v], `${T.id}: ${k} ${v}`); } } if (typeof l[2] === "string") { assert.ok(POSES[l[2]], l[2]); } } assert.ok(T.cast.every(c => !c[3] || POSES[c[3]]));
+			 continue; }
 		const games = T.type === "match" ? [ "bat", "bowl" ].map(first => matchOf(S, { first }).start(5)) : [ missionOf(S, { seed: 5 }) ];
 		for (const g of games) { const people = [ ...g.team.all, ...g.fielders.map(f => f.name), g.side ? g.bowler.kind : null, ...(g.side ? [] : g.chase.bowlers) ].filter(Boolean); if (!g.side) { const mine = new Set(g.team.all); assert.ok(!g.fielders.some(f => mine.has(f.name)) && !g.chase.bowlers.some(k => mine.has(k)), T.id); } assert.equal(new Set([ ...g.team.all, ...g.fielders.map(f => f.name) ]).size, g.team.all.length + g.fielders.length, T.id); assert.ok(!people.includes(undefined)); }
 	}

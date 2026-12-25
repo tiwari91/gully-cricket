@@ -77,6 +77,13 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - A fielder takes the ball in both hands and winds up, and the ball leaves the hand as the arm comes over.
 - Chase 2 needs 17, chase 3 needs 22, chase 4 needs 21 and chase 5 needs 29. The chance to win stays about the same as in version 3.1.
 
+## What is new in version 3.8
+
+- The season, part two. A friend moves away, and you choose what he gets. An old rival and the smallest girl of the lane both want his place. Then the beach, six balls for a corner of the maidan, and the semi-final.
+- Two new missions: Golu's last over, with one wicket, and "Hold the corner", in which you bowl.
+- In the talks between matches everybody does something of his own: holds out the letter, counts the coins, hops, thinks.
+- After two losses in the same place, the other side is a little tired. Nobody says so.
+
 ## What is new in version 3.7
 
 - The season, part one. A letter invites your lane to the Neighbourhood Cup. Between the matches, friends talk, and you choose: repair the bat or buy a ball, homework or practice.

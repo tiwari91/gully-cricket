@@ -18,8 +18,8 @@ const res = await withPage(async (page, errors) => {
 	await page.waitForTimeout(60);
 	const swung = await page.evaluate(() => window.__gully.app.game.swing && window.__gully.app.game.swing.shot);
 	await page.keyboard.press("p"); const paused = await page.evaluate(() => window.__gully.app.state); await page.keyboard.press("p");
-	// The rest by the pretend player, five times as fast. Every picture is still drawn.
-	await page.evaluate(async () => { const { makeBot } = await import("./js/sim/bot.js"); const a = window.__gully.app; a.bot = makeBot({ seed: 4, sigma: 0.03 }); a.speed = 5; a.frames.length = 0; });
+	// The rest by the pretend player, eight times as fast. Every picture is still drawn.
+	await page.evaluate(async () => { const { makeBot } = await import("./js/sim/bot.js"); const a = window.__gully.app; a.bot = makeBot({ seed: 4, sigma: 0.03 }); a.speed = 8; a.frames.length = 0; });
 	await page.waitForFunction(() => window.__gully.app.game.bowled >= 6 || window.__gully.app.game.phase === "over", null, { timeout: 60000 });
 	const f = await page.evaluate(() => { const a = window.__gully.app.frames, d = a.slice(1).map((x, i) => x[0] - a[i][0]).sort((x, y) => x - y), c = a.map(x => x[1]).sort((x, y) => x - y), q = (l, p) => l[Math.floor(l.length * p)]; return { frames: a.length, median: q(d, 0.5), p95: q(d, 0.95), p99: q(d, 0.99), drawCall: q(c, 0.95), info: { ...window.__gully.sc.renderer.info.render }, log: window.__gully.app.game.log }; });
 	// Evening is the heaviest place to draw. Then a wicket, its replay, and SPACE to skip back to the same batting view.

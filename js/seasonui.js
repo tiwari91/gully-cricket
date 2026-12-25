@@ -1,7 +1,7 @@
 // The screens of the season: what people say, the choice, the board before a match, and what came out of it.
 import { nameOf } from "./sim/team.js";
 import { SETTINGS } from "./sim/settings.js";
-import { DARES, DARE_PAY, GROW, KULFI, SIDE_DOOR, STEPS, TOP, stepOf, tableOf, waits } from "./sim/season.js";
+import { DARES, DARE_PAY, GROW, KULFI, SIDE_DOOR, STEPS, TOP, indexOf, stepOf, tableOf, waits } from "./sim/season.js";
 
 const stars = n => "\u2605".repeat(n) + "\u2606".repeat(Math.max(0, 3 - n));
 // Every match and mission of the story as one small mark.
@@ -19,7 +19,7 @@ export function talk(ui, line, more = true) {
 }
 export function ask(ui, q) { ui.show(`<div class="talk"><p class="q">${q.text}</p><div class="answers">${q.options.map((o, i) => `<button class="item" ${i ? "" : "data-first"} data-act="answer" data-v="${i}"><b>${o.label}</b><span>${o.note}</span></button>`).join("")}</div></div>`, "low"); }
 
-const team = (S, pick) => `<div class="team">${S.crew.map((k, i) => { const G = GROW[k], n = S.grow[k] || 0; return `<button class="item ${pick && i === 0 ? "on" : ""}" ${pick ? `data-act="firstBat" data-v="${k}" aria-pressed="${i === 0}"` : "disabled"}><b>${nameOf(k)}</b><em>${stars(n)}</em><span>${n >= TOP ? "The best. " : n ? "" : "Can learn: "}${G.word}</span></button>`; }).join("")}</div>`;
+const team = (S, pick) => `<div class="team">${S.crew.map((k, i) => { const G = GROW[k], n = S.grow[k] || 0; return `<button class="item ${pick && i === 0 ? "on" : ""}" ${pick ? `data-act="firstBat" data-v="${k}" aria-pressed="${i === 0}"` : "disabled"}><b>${nameOf(k)}</b><em>${stars(n)}</em><span>${n >= TOP ? "The best: " : n ? "" : "Can learn: "}${G.word}</span></button>`; }).join("")}</div>`;
 export function seasonCard(ui, S) {
 	const T = stepOf(S), match = T.type === "match", c = match ? T.def : T.chase, bowl = T.type === "bowl", own = SETTINGS[T.place];
 	const has = [ S.flags.bat && "a mended bat", S.flags.ball && "a new ball", S.flags.angles && "page 40 (bad hits stay low)", S.flags.kulfi && "kulfi (everybody runs faster)" ].filter(Boolean);
@@ -28,17 +28,17 @@ export function seasonCard(ui, S) {
 		${T.dare ? `<p class="today">Extra: ${DARES[T.dare].text} If you also win, you get ${DARE_PAY} rupees.</p>` : ""}${T.prize ? `<p class="today">If you do it: ${T.prize}</p>` : ""}
 		${S.head && match ? `<p class="opened">You came by the side door. They start with ${S.head} runs.</p>` : ""}
 		${T.first ? "" : `<h3>Your team${bowl ? "" : `<small>Click a name to send that one in first.</small>`}</h3>${team(S, !bowl)}`}
-		<p class="purse">${S.money} rupees in the tin.${has.length ? ` You have ${has.join(", ")}.` : ""}</p>
-		<div class="row">${match ? `<button class="btn main" data-first data-act="seasonGo" data-v="bat">We bat first</button><button class="btn main" data-act="seasonGo" data-v="bowl">We bowl first</button>${S.money >= KULFI && !S.flags.kulfi ? `<button class="btn" data-act="kulfi">Kulfi for all <small>${KULFI} rupees: run faster</small></button>` : ""}` : `<button class="btn main" data-first data-act="seasonGo" data-v="bat">Play <kbd>SPACE</kbd></button>`}<button class="btn" data-act="cupTable">Table</button><button class="btn" data-act="title">Title</button></div></div>`);
+		<p class="purse">${S.money} rupees in the tin.${has.length ? ` You have ${has.join(", ")}.` : ""}${match && S.money >= KULFI && !S.flags.kulfi ? ` <button class="chip" data-act="kulfi">Buy kulfi for all: ${KULFI} rupees. Everybody runs faster.</button>` : ""}</p>
+		<div class="row">${match ? `<button class="btn main" data-first data-act="seasonGo" data-v="bat">We bat first</button><button class="btn main" data-act="seasonGo" data-v="bowl">We bowl first</button>` : `<button class="btn main" data-first data-act="seasonGo" data-v="bat">Play <kbd>SPACE</kbd></button>`}<button class="btn" data-act="cupTable">Table</button><button class="btn" data-act="title">Title</button></div></div>`);
 }
 export function cupTable(ui, S) {
 	ui.show(`<div class="board season" style="width:min(640px,92vw)"><h2>The Neighbourhood Cup</h2><p class="sub">Everybody plays everybody. A win is two points. The first two go to the semi-final.</p>${table(S)}
-		<p class="sub" style="margin-top:12px"><b style="color:var(--gold)">Then:</b> the semi-final on the maidan, and the final at night, under the lamps.</p><div class="row"><button class="btn main" data-first data-act="season">Back</button></div></div>`);
+		${S.at > indexOf("beach") && tableOf(S).findIndex(t => t.us) > 1 ? `<p class="opened">The Fish Market Friends gave you their place in the semi-final.</p>` : ""}<p class="sub" style="margin-top:12px"><b style="color:var(--gold)">Then:</b> the semi-final on the maidan, and the final at night, under the lamps.</p><div class="row"><button class="btn main" data-first data-act="season">Back</button></div></div>`);
 }
 // The rest of the story is not written yet.
 export function seasonWaits(ui, S) {
-	ui.show(`<div class="board season" style="width:min(640px,92vw)"><h2>The next letter is on its way</h2><p class="sub">The postman has a new cycle and an old map. The story goes on from here in the next version. Your team, your stars and your rupees stay as they are.</p>${table(S)}
-		<h3>Your team</h3>${team(S, false)}<p class="purse">${S.money} rupees in the tin.</p><div class="row"><button class="btn main" data-first data-act="title">Title</button><button class="btn" data-act="matchCard">Full match</button><button class="btn" data-act="newSeason">Start the season again</button></div></div>`);
+	ui.show(`<div class="board season" style="width:min(640px,92vw)"><h2>The next letter is on its way</h2><p class="sub">The postman has a new cycle and an old map. The story goes on in the next version. Your team keeps everything.</p>${table(S)}
+		<h3>Your team</h3>${team(S, false)}<div class="row"><button class="btn main" data-first data-act="title">Title</button><button class="btn" data-act="matchCard">Full match</button><button class="btn" data-act="newSeason">Start the season again</button></div></div>`);
 }
 const better = list => list.map(k => `<p class="opened">${nameOf(k)} got better: ${GROW[k].word}.</p>`).join("");
 // After a match of the season. m: the match. e: what the season made of it.

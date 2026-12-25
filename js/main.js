@@ -209,8 +209,8 @@ function season() {
 }
 function nextLine() {
 	const C = app.scene, S = app.season; if (!C) { return; } C.i++;
-	if (C.i < C.lines.length) { const l = C.lines[C.i]; talk(ui, l); view.stage.speak(l.who, l.pose); sound.play("chat"); return; }
-	const q = stepOf(S).ask; if (q && C.asked === null) { view.stage.speak(null); ask(ui, q); return; }
+	if (C.i < C.lines.length) { const l = C.lines[C.i]; talk(ui, l); view.stage.speak(l.who, l.pose, l.others); sound.play("chat"); return; }
+	const q = stepOf(S).ask; if (q && C.asked === null) { view.stage.ask(); ask(ui, q); return; }
 	endScene(S, C.asked || 0); app.scene = null; save(data); season();
 }
 function answer(i) { const C = app.scene; C.asked = i; C.lines = linesOf(app.season, stepOf(app.season).ask.options[i].then); C.i = -1; nextLine(); }

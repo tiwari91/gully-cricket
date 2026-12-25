@@ -79,7 +79,7 @@ export class View {
 	// "batter" and "partner" are places. This gives the friend who stands there now.
 	who(k) { const T = this.game && this.game.team; return T && k === "batter" ? T.on[0] : T && k === "partner" ? T.on[1] : k; }
 	reset(game) {
-		this.stage = null;
+		this.stage = null; for (const m of Object.values(this.props || {})) { m.visible = false; }
 		if (this.site !== game.site) { this.goTo(game.site.id); } this.parked.root.visible = game.site.id === "lane"; this.cow.root.visible = !!game.cowSpots; this.people.aunty.root.position.copy(this.lane.anchors.aunty).x += 0.28;
 		this.lane.mendWindows(); this.trail.clear(); this.ringT = null; this.ballPrev = null;
 		for (const k of [ "sA", "sB" ]) { if (this[k]) { this.scene.remove(this[k].root); } }
@@ -433,7 +433,7 @@ export class View {
 	V(x, y, z) { return new V3(x, y, z); }
 	// Somebody with a bat in the right hand: running, waiting, celebrating.
 	carry(p, pose, src, dt) {
-		const up = pose.handR[1] > 0.8, dir = src === "run" ? [ 0.12, -0.5, -0.85 ] : up ? [ 0.2, 0.9, -0.2 ] : [ 0.3, -0.86, -0.36 ];
+		const up = pose.handR[1] > 0.8 || src === "hug", dir = src === "run" ? [ 0.12, -0.5, -0.85 ] : up ? [ 0.2, 0.9, -0.2 ] : [ 0.3, -0.86, -0.36 ];
 		this.pose(p, { ...pose, hold: { R: { dir, face: [ 0, 0, -1 ] } } }, src, dt); this.batInHand(p, dir, p.root.rotation.y);
 	}
 	// dir points from the grip to the toe, in the body's own directions.
