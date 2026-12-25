@@ -433,7 +433,7 @@ export class View {
 	V(x, y, z) { return new V3(x, y, z); }
 	// Somebody with a bat in the right hand: running, waiting, celebrating.
 	carry(p, pose, src, dt) {
-		const up = pose.handR[1] > 0.8 || src === "hug", dir = src === "run" ? [ 0.12, -0.5, -0.85 ] : up ? [ 0.2, 0.9, -0.2 ] : [ 0.3, -0.86, -0.36 ];
+		const up = pose.handR[1] > 0.8, dir = src === "hug" ? [ 0.04, -0.97, -0.16 ] : src === "shoulder" ? [ 0.3, 0.42, 0.86 ] : src === "run" ? [ 0.12, -0.5, -0.85 ] : up ? [ 0.2, 0.9, -0.2 ] : [ 0.3, -0.86, -0.36 ];
 		this.pose(p, { ...pose, hold: { R: { dir, face: [ 0, 0, -1 ] } } }, src, dt); this.batInHand(p, dir, p.root.rotation.y);
 	}
 	// dir points from the grip to the toe, in the body's own directions.

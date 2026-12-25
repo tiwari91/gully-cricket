@@ -39,8 +39,8 @@ export const PLACE_RULES = {
 	maidan: { flags: { tree: true }, card: [
 		[ "The chalk line", "All round the field: 4 along the ground, 6 on the full." ],
 		[ "The tree", "It is nobody's friend. Caught off the tree is out." ],
-		[ "Wrong ball", "Ten matches, ten balls. If they pick up the wrong one, run!" ],
-		[ "Three balls on the pitch", "Play stops until everybody has their own." ],
+		[ "Wrong ball", "Ten matches, ten balls. If they pick up the wrong one, run!", "day" ],
+		[ "Three balls on the pitch", "Play stops until everybody has their own.", "day" ],
 		[ "The old roller", "Nobody can move it. Play on." ],
 		[ "Behind the wicket", "No runs. The next match is there, and they are angry already." ]
 	], skip: [ "End wall", "Gate or side lane", "Over any roof or wall", "Window broken", "Off the wall, then caught", "Drain", "Overhead wire", "Behind the wicket" ],

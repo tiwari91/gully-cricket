@@ -1,7 +1,7 @@
 // The screens of a full match, and what you see while you bowl: the four balls, the bar that runs, the note about the batter.
 import { nameOf } from "./sim/team.js";
 import { armOf } from "./sim/bowling.js";
-import { PLACES, isOpen } from "./sim/settings.js";
+import { isOpen, placesOf } from "./sim/settings.js";
 import { TODAY } from "./sim/rules.js";
 import { AIM, BALLS, PRESS, RIVALS } from "./sim/bowl.js";
 import { MATCHES, SUPER } from "./sim/match.js";
@@ -15,7 +15,7 @@ export function matchCard(ui, d, set) {
 	const D = MATCHES[set.level];
 	ui.show(`<div class="board"><h2>Full match</h2><p class="sub">Your team bats ${D.balls} balls. The other side bats ${D.balls} balls. More runs win.</p>
 		<h3>How serious?</h3>${pick(Object.values(MATCHES).map(m => [ m.id, m.title, `${m.intro}${d.matches[m.id] ? ` Won: ${d.matches[m.id].won}.` : ""}` ]), "level", set.level)}
-		<h3>Where?</h3>${pick(Object.entries(PLACES).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return [ k, l.name, open ? l.text : "Win stars in the chases to open this.", open ]; }), "where", set.place)}
+		<h3>Where?</h3>${pick(Object.entries(placesOf(d)).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return [ k, l.name, open ? l.text : "Win stars in the chases to open this.", open ]; }), "where", set.place)}
 		<p class="sub" style="margin-top:16px">Your bat, so you choose. What first?</p>
 		<div class="row"><button class="btn main" data-first data-act="match" data-v="bat">We bat first</button><button class="btn main" data-act="match" data-v="bowl">We bowl first</button><button class="btn" data-act="title">Back</button></div></div>`);
 }

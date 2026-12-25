@@ -72,7 +72,7 @@ function lamps(root) {
 	for (const [ x, z ] of [ [ -12.6, -34.5 ], [ 12.6, -34.5 ], [ -13.4, 7.5 ], [ 13.4, 7.5 ] ]) { b.tube(0.13, 0.08, 8.4, "#8d9698", x, 4.2, z).box(2.3, 1.15, 0.1, "#5c6568", x, 8.6, z); const s = z < 0 ? 1 : -1; for (let i = 0; i < 6; i++) { lit.tube(0.27, 0.27, 0.08, "#fff6dc", x - 0.72 + (i % 3) * 0.72, 8.32 + Math.floor(i / 3) * 0.55, z + s * 0.1, Math.PI / 2); } halo(x, 8.6, z + s * 0.3, 6.5); }
 	const posts = [ -31.6, -21.4, -11.2, -1, 6.4 ], cols = [ "#ffd98a", "#ffd98a", "#ff9d7a", "#ffd98a", "#9fe0d0" ]; let n = 0; const rope = []; const string = (a, c) => { for (let i = 0; i <= 14; i++) { const u = i / 14, x = mix(a[0], c[0], u), z = mix(a[1], c[1], u), y = 3.05 - Math.sin(u * Math.PI) * 0.55; rope.push(x, y + 0.05, z); if (i) { rope.push(x, y + 0.05, z); } if (i % 2) { lit.ball(0.06, cols[n++ % 5], x, y - 0.02, z, 1, 6); } } rope.pop(); rope.pop(); rope.pop(); };
 	for (const s of [ -1, 1 ]) { posts.forEach((z, i) => { b.tube(0.035, 0.03, 3.1, "#9a7650", s * 9.35, 1.55, z); if (i) { string([ s * 9.35, posts[i - 1] ], [ s * 9.35, z ]); } }); } string([ -9.35, -31.6 ], [ 0, -32.4 ]); string([ 0, -32.4 ], [ 9.35, -31.6 ]); b.tube(0.035, 0.03, 3.1, "#9a7650", 0, 1.55, -32.4);
-	g.add(b.mesh(matte, { cast: false })); const m = lit.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), { cast: false, receive: false }); g.add(m); const l = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(rope, 3)), new THREE.LineBasicMaterial({ color: "#2a2622" })); g.add(l); g.visible = false; root.add(g); return g;
+	g.add(b.mesh(matte, { cast: false })); const m = lit.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), { cast: false, receive: false }); g.add(m); const l = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(rope, 3)), new THREE.LineBasicMaterial({ color: "#2a2622" })); g.add(l); g.visible = false; g.lights = g.children.filter(o => o.isSprite || o === m); root.add(g); return g;
 }
 // ---- a train behind the trees, about once a minute ----
 function train(root) {
@@ -115,7 +115,7 @@ export function buildMaidan() {
 	let now = 0; const MIDDLE = { x: 0, z: -9 }, roll = (m, x, z) => { m.visible = true; m.position.set(x, 0.085, z); m.rotation.set(z / 0.085, 0, -x / 0.085); };
 	return {
 		root, stray, shine, windows: {},
-		setPlace(place) { night = place === "lamps"; if (folk) { folk.night(night); poles.visible = night; } },
+		setPlace(place, dark = 0) { night = place === "lamps"; if (folk) { folk.night(night); poles.visible = night; for (const m of poles.lights) { m.visible = dark < 0.5; } } },
 		 breakWindow() {}, mendWindows() {},
 		anchors: { aunty: new V3(-9.75, 0, -14.1), washing: new V3(-4, 1.4, -27), endWall: new V3(0, 1.6, Z1) },
 		update(t, still, game) {

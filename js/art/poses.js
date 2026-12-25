@@ -119,6 +119,10 @@ export const POSES = {
 	give: t => ({ curl: 0.5, palm: [ 0, 0.6, -0.6 ], hip: [ 0, 0.477, 0 ], lean: 0.12, nod: 0.06 + s(t * 3) * 0.04, handR: [ 0.2, 0.72 + s(t * 2.6) * 0.012, -0.29 ], handL: [ -0.14, 0.5, -0.03 ], footR: [ 0.07, 0, -0.05 ], footL: [ -0.08, 0, 0.05 ], elbow: [ 0.5, -0.9, 0.2 ] }),
 	// Reads a sheet of paper, held in both hands.
 	read: t => ({ curl: 0.6, palm: [ -0.8, 0.2, -0.2 ], hip: [ 0, 0.477, 0 ], lean: 0.02, nod: 0.3 + s(t * 1.1) * 0.03, look: s(t * 2.4) * 0.12, handR: [ 0.115, 0.64, -0.25 ], handL: [ -0.115, 0.64, -0.25 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0.02 ], elbow: [ 0.8, -0.7, 0.2 ] }),
+	// A bat over the right shoulder, like a man who owns the ground.
+	shoulder: t => ({ curlR: 0.9, hip: [ 0.01, 0.477, 0 ], lean: -0.03, nod: -0.06 + s(t * 1.2) * 0.03, handR: [ 0.15, 0.71, -0.15 ], handL: [ -0.135, 0.5, -0.02 ], footR: [ 0.09, 0, 0 ], footL: [ -0.08, 0, -0.03 ], elbow: [ 0.8, -0.8, 0.2 ] }),
+	// Something shiny, high over the head.
+	lift: t => ({ curl: 0.6, palm: [ -1, 0, 0 ], hip: [ 0, 0.476, 0 ], lean: -0.05, nod: -0.12, handR: [ 0.085, 1.1 + s(t * 3) * 0.02, -0.05 ], handL: [ -0.085, 1.1 + s(t * 3) * 0.02, -0.05 ], footR: [ 0.09, 0, 0 ], footL: [ -0.09, 0, 0.02 ], elbow: [ 1, 0.1, 0.1 ] }),
 	// Counts what lies in the open left hand.
 	count: t => ({ palm: [ 0, 1, 0 ], curlL: 0.15, curlR: 0.5, hip: [ 0, 0.476, 0 ], lean: 0.1, nod: 0.42, look: -0.1, handL: [ -0.03, 0.62, -0.25 ], handR: [ 0.05, 0.68 + Math.max(0, s(t * 5)) * 0.07, -0.24 ], footR: [ 0.08, 0, 0 ], footL: [ -0.08, 0, 0 ], elbow: [ 0.8, -0.7, 0.2 ] }),
 	// Cannot stand still.

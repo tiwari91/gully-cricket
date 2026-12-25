@@ -1,10 +1,11 @@
 // The season: every way through the story, what players learn, the table, and old saves. No browser needed.
 import assert from "node:assert/strict";
-import { GROW, GROUP, SIDE_DOOR, STEPS, TOP, arms, batters, bringFirst, buyKulfi, endMatch, endMission, endScene, goOn, grow, linesOf, matchOf, missionOf, newSeason, stepOf, tableOf, waits } from "../js/sim/season.js";
+import { GROW, GROUP, SIDE_DOOR, STEPS, TOP, arms, batters, bestOf, bringFirst, buyKulfi, endMatch, endMission, endScene, goOn, grow, linesOf, matchOf, missionOf, newSeason, photoOf, ruleOf, stepOf, tableOf } from "../js/sim/season.js";
 import { nameOf } from "../js/sim/team.js";
 import { POSES } from "../js/art/poses.js";
-import { SETTINGS } from "../js/sim/settings.js";
-import { load, save } from "../js/store.js";
+import { TODAY } from "../js/sim/rules.js";
+import { SETTINGS, placesOf } from "../js/sim/settings.js";
+import { fresh, load, save } from "../js/store.js";
 import { playSeason } from "../tools/season.mjs";
 
 let n = 0; const test = (name, run) => { run(); n++; console.log("ok ", name); };
@@ -43,14 +44,28 @@ test("nobody plays for both sides, everybody has a name, and every place is know
 	for (const T of STEPS) {
 		assert.ok(SETTINGS[T.place], T.id); const S = at(T.id, T.id === "home" || T.id === "terrace" ? {} : {}); if (STEPS.indexOf(T) > STEPS.findIndex(s => s.id === "rival")) { S.crew = [ "Chiku", "Bunty", "Rani", "Appu", STEPS.indexOf(T) % 2 ? "fast" : "Munni" ]; }
 		if (T.type === "scene") { for (const [ who ] of [ ...T.lines, ...(T.ask ? T.ask.options.flatMap(o => o.then) : []) ]) { assert.ok(T.cast.some(c => c[0] === who), `${T.id}: ${who} speaks but is not there`); assert.ok(nameOf(who)); }
-			for (const l of [ ...T.lines, ...(T.ask ? T.ask.options.flatMap(o => o.then) : []) ]) { for (const [ k, v ] of Object.entries(l[4] || {})) { if (k === "letter" || k === "bat") { assert.ok(!v || T.cast.some(c => c[0] === v)); } else { assert.ok(T.cast.some(c => c[0] === k) && POSES[v], `${T.id}: ${k} ${v}`); } } if (typeof l[2] === "string") { assert.ok(POSES[l[2]], l[2]); } } assert.ok(T.cast.every(c => !c[3] || POSES[c[3]]));
+			for (const l of [ 1, 2 ].flatMap(n => [ {}, { cup: true, gift: true, joined: "fast" }, { joined: "Munni" } ].flatMap(flags => [ T.lines, ...(T.ask ? T.ask.options.map(o => o.then) : []) ].flatMap(list => linesOf({ ...S, n, flags, results: { semi: false } }, list))))) { assert.ok(!/undefined/.test(l.text)); for (const [ k, v ] of Object.entries(l.others)) { if ([ "letter", "bat", "cup" ].includes(k)) { assert.ok(!v || T.cast.some(c => c[0] === v)); } else { assert.ok(T.cast.some(c => c[0] === k) && POSES[v], `${T.id}: ${k} ${v}`); } } assert.ok(POSES[l.pose], l.pose); } assert.ok(T.cast.every(c => !c[3] || POSES[c[3]]));
 			 continue; }
 		const games = T.type === "match" ? [ "bat", "bowl" ].map(first => matchOf(S, { first }).start(5)) : [ missionOf(S, { seed: 5 }) ];
 		for (const g of games) { const people = [ ...g.team.all, ...g.fielders.map(f => f.name), g.side ? g.bowler.kind : null, ...(g.side ? [] : g.chase.bowlers) ].filter(Boolean); if (!g.side) { const mine = new Set(g.team.all); assert.ok(!g.fielders.some(f => mine.has(f.name)) && !g.chase.bowlers.some(k => mine.has(k)), T.id); } assert.equal(new Set([ ...g.team.all, ...g.fielders.map(f => f.name) ]).size, g.team.all.length + g.fielders.length, T.id); assert.ok(!people.includes(undefined)); }
 	}
 });
 test("pretend players get through the season with any answers, and the table always adds up", () => {
-	for (const [ who, seed ] of [ [ "careless", 3 ], [ "average", 4 ], [ "careful", 5 ] ]) { const { S } = playSeason(who, seed, { tries: 0, watch: S => { const t = tableOf(S), days = GROUP.filter(id => S.results[id] !== undefined).length; assert.equal(t.reduce((a, r) => a + r.points, 0), days * 4); assert.ok(t.every(r => r.played === days)); } }); assert.ok(S.done || waits(S)); }
+	for (const [ who, seed ] of [ [ "careless", 3 ], [ "average", 4 ], [ "careful", 5 ] ]) { const { S } = playSeason(who, seed, { tries: 0, watch: S => { const t = tableOf(S), days = GROUP.filter(id => S.results[id] !== undefined).length; assert.equal(t.reduce((a, r) => a + r.points, 0), days * 4); assert.ok(t.every(r => r.played === days)); } }); assert.ok(S.done); }
+});
+test("the second season: a rule for each day, one star kept, the best players of the first, and everybody in the photo", () => {
+	const { S } = playSeason("average", 9), B = bestOf(S); assert.ok(S.done && B.runs[1] >= 10 && B.wickets[1] >= 1 && B.learned[1] >= 1); assert.ok(Object.values(S.best.runs).every(n => n <= B.runs[1]));
+	const N = newSeason(2, S); assert.ok(N.crew.includes("Golu") && Object.values(N.grow).every(n => n === 1)); assert.deepEqual(Object.keys(N.grow), Object.keys(S.grow).filter(k => N.crew.includes(k) && S.grow[k])); assert.equal(N.best.runs.Chiku, undefined);
+	for (const T of STEPS.filter(s => s.type === "match")) { assert.equal(ruleOf(newSeason(), T.id), "none"); for (let n = 2; n < 7; n++) { assert.ok(TODAY[ruleOf(newSeason(n), T.id)]); } } N.at = 1; assert.equal(matchOf(N).start(1).rules.scooter, 4);
+	for (const joined of [ "fast", "Munni" ]) { const P = photoOf({ flags: { joined } }); for (const k of [ "Chiku", "Bunty", "Rani", "Appu", "Golu", joined ]) { assert.ok(P.some(p => p[0] === k)); } for (const [ i, a ] of P.entries()) { assert.ok(POSES[a[3]]); for (const b of P.slice(i + 1)) { assert.ok(Math.hypot(a[1] - b[1], a[2] - b[2]) > 0.42, `${a[0]} stands in ${b[0]}`); } } }
+	assert.ok(playSeason("average", 10, { old: S }).S.done); assert.ok(!placesOf(fresh()).lamps && placesOf({ cups: 1 }).lamps);
+});
+test("a save of version 3.8 that waits for the second letter goes straight on to the final", () => {
+	// A save keeps the number of the step, so the order must never change. New steps can only come at the end, or old saves must be converted.
+	assert.deepEqual(STEPS.map(s => s.id), [ "letter", "home", "homework", "practice", "terrace", "golu", "lastball", "rival", "beach", "corner", "hold", "semi", "news", "final", "end" ]);
+	const old = { n: 1, at: 12, money: 20, crew: [ "Chiku", "Bunty", "Rani", "Appu", "Munni" ], grow: { Rani: 2 }, flags: { bat: true, joined: "Munni", angles: false, kulfi: false }, head: 0, last: "semi", tries: 0, done: false, won: [ "home", "terrace", "beach", "semi" ], results: { home: true, terrace: true, beach: true, semi: true } };
+	const S = load({ getItem: () => JSON.stringify({ taught: true, season: old }) }).season; assert.deepEqual(S, old); assert.equal(stepOf(S).id, "news"); assert.ok(linesOf(S).length > 4); endScene(S, 1); assert.equal(stepOf(S).id, "final");
+	assert.ok(endMatch(S, played(S, 14, 9, { Rani: 9 }, 2)).won); assert.equal(S.best.runs.Rani, 9); assert.ok(S.flags.cup); endScene(S); assert.ok(S.done); assert.ok(photoOf(S).some(p => p[0] === "Munni")); assert.ok(bestOf(S).runs);
 });
 test("an old save opens with everything it had, and a season is kept from one visit to the next", () => {
 	const old = { stars: { 1: 3, 2: 2 }, best: { 1: 7 }, endless: { runs: 61, balls: 40 }, lanes: { beach: { runs: 30, balls: 22 } }, matches: { friendly: { won: 2, lost: 1, stars: 3 } }, bat: "tape", lane: "beach", taught: true, bowled: true, replays: false, sound: false, high: false, hints: false };

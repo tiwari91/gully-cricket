@@ -155,13 +155,13 @@ export class Game {
 		this.live = null;
 		this.holder = null; this.thrown = null;
 		this.dogBall = !this.lesson && this.site.dog && this.rng.chance(0.045);
-		this.strayBall = !!this.site.stray && !this.lesson && this.rng.chance(this.site.stray);
+		this.strayBall = !!this.site.stray && !this.place.night && !this.lesson && this.rng.chance(this.site.stray);
 		this.roofBall = this.rng.chance(0.35);      // a ball on a roof may roll back down
 		for (const f of this.everyone) { f.dive = null; f.wrong = 0; }
 		this.bowler.x = this.plan.x; this.bowler.z = this.plan.from;
 		const due = !this.lesson && this.bowled > 0 && this.time - (this.lastTraffic ?? -14) > 30;
 		this.trafficAt = due && this.rng.chance(0.3) ? this.plan.runup * this.rng.range(0.35, 0.6) : null;
-		this.trafficKind = this.rng.chance(0.4) ? this.site.stops.at(-1) : this.site.stops[0];
+		this.trafficKind = this.rng.chance(0.4) || this.place.night ? this.site.stops.at(-1) : this.site.stops[0];
 		Object.assign(this.run, { p: 0, dir: 0, runs: 0, atFar: false, armed: false });
 		this.enter("runup");
 		this.emit("runup", { kind: this.plan.kind, clue: this.plan.clue, tip: this.plan.tip, seen: !!this.plan.seen });
@@ -770,7 +770,7 @@ export class Game {
 		if (r.boundary && runs >= 4) { if (r.why === "over" || (r.why === "end" && r.runs === 6) || (r.runs === 6)) { this.stats.sixes++; } else { this.stats.fours++; } }
 		this.last = { ...r, runs, gain, shot: this.swing ? this.swing.shot : null, swing: this.swing };
 		const T = this.team, name = T.striker; T.count(gain, !r.wide && !r.replay);
-		this.log.push({ runs, by: name, out: r.out || null, wide: !!r.wide, replay: !!r.replay, why: r.why || null, shot: this.last.shot });
+		this.log.push({ runs, by: name, bowler: this.bowler.kind, out: r.out || null, wide: !!r.wide, replay: !!r.replay, why: r.why || null, shot: this.last.shot });
 		if (this.last.shot) { const H = this.habit; H.n = H.shot === this.last.shot ? H.n + 1 : 1; H.shot = this.last.shot; }
 		this.run.dir = 0;
 		this.enter("dead");

@@ -77,6 +77,14 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - A fielder takes the ball in both hands and winds up, and the ball leaves the hand as the arm comes over.
 - Chase 2 needs 17, chase 3 needs 22, chase 4 needs 21 and chase 5 needs 29. The chance to win stays about the same as in version 3.1.
 
+## What is new in version 3.9
+
+- The season, part three: the final at night, under real lamps. The whole neighbourhood stands round the field. Golu bats for the other side, at number three. One plug feeds the lamps and the peanuts, so sometimes one ball is bowled in the dark.
+- The end: the cup, a photo of your team, and the best players of the season.
+- Who wins the cup opens a new place for full matches and Endless: Under the lamps.
+- A second season: Golu comes back, every match has its own rule for the day, the others are a little better, and your players keep one star.
+- In every talk, every face can be seen. A test looks at each line in two window sizes.
+
 ## What is new in version 3.8
 
 - The season, part two. A friend moves away, and you choose what he gets. An old rival and the smallest girl of the lane both want his place. Then the beach, six balls for a corner of the maidan, and the semi-final.

@@ -2,7 +2,7 @@
 import { STEPS } from "./sim/season.js";
 const goodSeason = s => !!s && typeof s === "object" && Number.isInteger(s.at) && s.at >= 0 && s.at < STEPS.length && Array.isArray(s.crew) && s.crew.length === 5 && Array.isArray(s.won) && !!s.results && !!s.flags && !!s.grow;
 const KEY = "gully-cricket-v1";
-export const fresh = () => ({ stars: {}, best: {}, endless: { runs: 0, balls: 0 }, lanes: {}, matches: {}, bat: "plank", lane: "day", taught: false, replays: true, sound: true, high: true, hints: true, season: null });
+export const fresh = () => ({ stars: {}, best: {}, endless: { runs: 0, balls: 0 }, lanes: {}, matches: {}, cups: 0, bat: "plank", lane: "day", taught: false, replays: true, sound: true, high: true, hints: true, season: null });
 export function load(box = globalThis.localStorage) {
 	try {
 		const d = JSON.parse(box.getItem(KEY) || "null"), f = fresh();

@@ -4,7 +4,7 @@ import { BOWLERS } from "./sim/bowling.js";
 import { CHASES, FIELDS, LESSON } from "./sim/chases.js";
 import { TEAM, nameOf } from "./sim/team.js";
 import { BowlHud, bowlHelp, bowlNotes, bowlSlate } from "./matchui.js";
-import { BATS, PLACES, SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
+import { BATS, SETTINGS, UNLOCKS, isOpen, placesOf, starCount } from "./sim/settings.js";
 import { PLACE_RULES, RULE_CARD, TODAY } from "./sim/rules.js";
 import { TITLES, WHY } from "./lines.js";
 import { unlocked } from "./store.js";
@@ -51,7 +51,7 @@ export class UI {
 		const next = UNLOCKS.find(u => u.at > have), nm = u => u.type === "bat" ? BATS[u.id].name : u.type === "lane" ? "the lane \u201C" + SETTINGS[u.id].name + "\u201D" : BOWLERS[u.id].name + " in Endless";
 		this.show(`<div class="board"><h2>Kit bag</h2><p class="sub">${have} \u2605 in the bag.${next ? ` ${next.at - have} more ${next.at - have === 1 ? "opens" : "open"} ${nm(next)}.` : " Everything is open. Now go and do your homework."}</p>
 			<h3>Bat</h3><div class="kit">${Object.entries(BATS).map(([ k, b ]) => { const open = isOpen(d.stars, "bat", k); return `<button data-act="bat" data-v="${k}" class="item ${d.bat === k ? "on" : ""}" aria-pressed="${d.bat === k}" ${open ? "" : "disabled"}><svg viewBox="0 0 24 74" aria-hidden="true"><rect x="10" y="2" width="4" height="26" rx="2" fill="${b.grip}"/><rect x="5" y="24" width="14" height="48" rx="3.5" fill="${b.blade}"/><rect x="5" y="30" width="14" height="6" fill="${b.mark}"/></svg><b>${b.name}</b><span>${open ? b.text : at("bat", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
-			<h3>Place for Endless</h3><div class="kit lanes n${Object.keys(PLACES).length}">${Object.entries(PLACES).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
+			<h3>Place for Endless</h3><div class="kit lanes n${Object.keys(placesOf(d)).length}">${Object.entries(placesOf(d)).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
 			<p class="note">${isOpen(d.stars, "bowler", "didi") ? "Meera didi now bowls in Endless." : `At ${at("bowler", "didi")} \u2605 Meera didi comes to bowl in Endless.`} A bat never changes your timing.</p>
 			<div class="row"><button class="btn main" data-first data-act="title">Done</button><button class="btn" data-act="card" data-v="0">Endless</button></div></div>`);
 	}
@@ -70,7 +70,7 @@ export class UI {
 			<div class="row"><button class="btn main" data-first data-act="title">Got it</button><button class="btn" data-act="lesson">First over</button><button class="btn" data-act="rules" data-v="title">House rules</button></div></div>`);
 	}
 	// A place away from the lane has its own law. It comes first.
-	rulesCard(back, site) { const own = (PLACE_RULES[site] || {}).card || [], skip = (PLACE_RULES[site] || {}).skip || []; this.show(`<div class="board"><h2>House rules</h2><p class="sub">Agreed by everyone, after a long fight.</p><dl class="rules">${own.map(([ a, b ]) => `<dt style="color:var(--gold)">${a}</dt><dd>${b}</dd>`).join("")}${RULE_CARD.filter(([ a ]) => !skip.includes(a)).map(([ a, b ]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="row"><button class="btn main" data-first data-act="${back}">Understood</button></div></div>`); }
+	rulesCard(back, site, night = false) { const own = (PLACE_RULES[site] || {}).card || [], skip = (PLACE_RULES[site] || {}).skip || []; this.show(`<div class="board"><h2>House rules</h2><p class="sub">Agreed by everyone, after a long fight.</p><dl class="rules">${own.filter(r => !night || r[2] !== "day").map(([ a, b ]) => `<dt style="color:var(--gold)">${a}</dt><dd>${b}</dd>`).join("")}${RULE_CARD.filter(([ a ]) => !skip.includes(a)).map(([ a, b ]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="row"><button class="btn main" data-first data-act="${back}">Understood</button></div></div>`); }
 	card(c, today, d) {
 		this.show(`<div class="board"><h2>${c.id ? c.id + ". " : ""}${c.title}</h2><p class="sub">${c.intro}</p>
 			<p class="sub"><b style="color:var(--gold)">${SETTINGS[c.target ? c.setting : d.lane].name}.</b> ${SETTINGS[c.target ? c.setting : d.lane].text}</p>

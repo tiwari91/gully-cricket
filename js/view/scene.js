@@ -7,7 +7,7 @@ const LIGHT = {
 	terrace: { sky: [ [ .93, .86, .72 ], [ .60, .78, .90 ], [ .20, .47, .80 ] ], fog: "#dcd8c8", hemi: [ "#d6e8f6", "#b98d6c", 1.5 ], sun: [ "#ffe9c8", 3.5 ], fill: 0.55, exposure: 1.02, clouds: 1 },
 	beach: { sky: [ [ 1, .76, .50 ], [ .93, .80, .70 ], [ .40, .56, .74 ] ], fog: "#f2cda0", haze: [ 45, 230 ], hemi: [ "#d9dbe8", "#c79a6c", 1.75 ], sun: [ "#ffc58a", 3.4 ], from: [ 15, 9.5, 3 ], disc: [ .62, .125, -.78 ], fill: 0.75, exposure: 1.04, clouds: 0.8 },
 	maidan: { sky: [ [ .94, .85, .68 ], [ .80, .82, .78 ], [ .36, .58, .80 ] ], fog: "#e2cda4", haze: [ 30, 165 ], hemi: [ "#dbe6ee", "#c9a06f", 1.55 ], sun: [ "#fff0cc", 3.6 ], from: [ 6, 19, 6 ], fill: 0.5, exposure: 1.0, clouds: 0.55 },
-	lamps: { sky: [ [ .16, .13, .24 ], [ .055, .075, .17 ], [ .018, .028, .08 ] ], fog: "#1c1d33", haze: [ 22, 120 ], hemi: [ "#8f9fd8", "#6a5648", .8 ], sun: [ "#ffeccb", 2.9 ], from: [ 9, 15, 11 ], fill: 0.9, exposure: 1.06 },
+	lamps: { sky: [ [ .16, .13, .24 ], [ .055, .075, .17 ], [ .018, .028, .08 ] ], fog: "#1c1d33", haze: [ 22, 120 ], hemi: [ "#8f9fd8", "#6a5648", .8 ], sun: [ "#ffeccb", 2.9 ], from: [ 9, 15, 11 ], fill: 0.9, exposure: 1.06, cut: 0.7 },
 	evening: { sky: [ [ .60, .26, .20 ], [ .22, .15, .30 ], [ .035, .055, .15 ] ], fog: "#3c2c46", hemi: [ "#7f8fd0", "#5a4350", 1.0 ], sun: [ "#a9b6ff", 0.75 ], fill: 0.25, exposure: 1.2 },
 	rain: { sky: [ [ .80, .84, .84 ], [ .66, .74, .79 ], [ .42, .53, .62 ] ], fog: "#b9c6ca", hemi: [ "#dbe8ef", "#7d7468", 2.0 ], sun: [ "#fff0d8", 1.35 ], fill: 0.7, exposure: 1.06 }
 };
@@ -36,7 +36,7 @@ export function makeScene(canvas, high) {
 		renderer, scene, camera, sun, high,
 		// The light of the day. dark: 0 to 1, how far the power cut has gone.
 		setPlace(name, dark = 0) {
-			const L = LIGHT[name] || LIGHT.day, k = 1 - dark * 0.45, u = sky.material.uniforms;
+			const L = LIGHT[name] || LIGHT.day, k = 1 - dark * (L.cut || 0.45), u = sky.material.uniforms;
 			u.lo.value.setRGB(...L.sky[0]); u.mid.value.setRGB(...L.sky[1]); u.hi.value.setRGB(...L.sky[2]); u.clouds.value = L.clouds || 0;
 			u.disc.value.set(...(L.disc || [ 0, 0, 0 ])); [ scene.fog.near, scene.fog.far ] = L.haze || [ 30, 95 ]; sun.position.set(...(L.from || SUN.toArray())); sun.position.z -= 14; renderer.shadowMap.needsUpdate = true;
 			scene.fog.color.set(L.fog); hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2] * k;

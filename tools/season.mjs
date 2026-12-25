@@ -1,6 +1,6 @@
 // How often pretend players win each step of the season, and how long a season takes. node tools/season.mjs [seasons]
 import { fileURLToPath } from "node:url";
-import { STEPS, endMatch, endMission, endScene, goOn, matchOf, missionOf, newSeason, stepOf, waits } from "../js/sim/season.js";
+import { STEPS, endMatch, endMission, endScene, goOn, matchOf, missionOf, newSeason, stepOf } from "../js/sim/season.js";
 import { makeBowler } from "../js/sim/bowl.js";
 import { makeBot } from "../js/sim/bot.js";
 import { makeRng } from "../js/sim/rng.js";
@@ -8,9 +8,9 @@ import { PLAYERS } from "./matches.mjs";
 
 const run = (g, bot) => { while (g.phase !== "over") { g.step(bot(g)); if (g.time > 900) { throw new Error(`never ends: ${g.phase}`); } g.events.length = 0; } };
 // One season by one pretend player. tries: how often he tries a lost step again before he goes on by the side door.
-export function playSeason(who, seed, { tries = 1, pick = null, watch = () => {} } = {}) {
-	const S = newSeason(), r = makeRng(seed), P = PLAYERS[who], tally = []; let secs = 0, n = 0;
-	while (!S.done && !waits(S)) {
+export function playSeason(who, seed, { tries = 1, pick = null, watch = () => {}, old = null } = {}) {
+	const S = old ? newSeason(old.n + 1, old) : newSeason(), r = makeRng(seed), P = PLAYERS[who], tally = []; let secs = 0, n = 0;
+	while (!S.done) {
 		const T = stepOf(S); watch(S, T); n++;
 		if (T.type === "scene") { endScene(S, T.ask ? pick ? pick(T) : r.chance(0.5) ? 1 : 0 : 0); continue; }
 		const bot = g => g.side ? makeBowler({ rng: makeRng(seed + n * 13), ...P.ball }) : makeBot({ seed: seed + n * 31, ...P.bat }); let won;
