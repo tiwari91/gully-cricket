@@ -4,7 +4,8 @@ import { withPage } from "./browser.mjs";
 const res = await withPage(async (page, errors) => {
 	await page.evaluate(() => { window.__gully.data.replays = false; window.__gully.startMatch("bowl"); });
 	await page.waitForFunction(() => window.__gully.app.game.phase === "ready" && window.__gully.app.game.t > 0.2); const x0 = await page.evaluate(() => window.__gully.app.game.aimAt.x);
-	await page.keyboard.down("ArrowRight"); await page.waitForTimeout(250); await page.keyboard.up("ArrowRight"); await page.keyboard.press("2");
+	// The key stays down until the ring has moved: a fixed time is too short when the computer is busy.
+	await page.keyboard.down("ArrowRight"); await page.waitForFunction(x => window.__gully.app.game.aimAt.x < x - 0.1, x0, { timeout: 5000, polling: "raf" }).catch(() => {}); await page.keyboard.up("ArrowRight"); await page.keyboard.press("2");
 	await page.waitForFunction(() => { const g = window.__gully.app.game; return g.phase === "runup" && g.t > g.moment.at - 0.05; }, null, { timeout: 15000, polling: "raf" }); await page.keyboard.press("Space"); await page.waitForTimeout(400);
 	const bowled = await page.evaluate(x => { const g = window.__gully.app.game; return { aimed: g.aimAt.x < x - 0.1, type: g.plan.type, quality: g.plan.quality }; }, x0);
 	const match = await page.evaluate(async () => {
