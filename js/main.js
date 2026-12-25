@@ -16,6 +16,9 @@ import { MATCHES, Match } from "./sim/match.js";
 import { BALLS } from "./sim/bowl.js";
 import { nameOf } from "./sim/team.js";
 import { halfTime, matchCard, matchResult } from "./matchui.js";
+import { ask, cupTable, missionResult, seasonCard, seasonOver, seasonResult, seasonWaits, talk } from "./seasonui.js";
+import { bringFirst, buyKulfi, endMatch, endMission, endScene, goOn, linesOf, matchOf, missionOf, newSeason, stepOf, waits } from "./sim/season.js";
+import { Stage } from "./view/stage.js";
 import { load, record, recordMatch, save } from "./store.js";
 
 const params = new URLSearchParams(location.search);
@@ -27,7 +30,7 @@ const failed = await loadArt(k => {
 	document.getElementById("loadText").textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * LOADING.length))];
 }, !params.has("simple"));
 const view = new View(sc, { reduced });
-const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, match: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1, failed };
+const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, match: null, season: null, scene: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1, failed };
 // Whose rules the card shows: the place that you are about to play in.
 const SITES_OF = back => back === "again" ? SETTINGS[app.endless ? data.lane : (CHASES[app.chase - 1] || {}).setting || "day"].site : null;
 const keys = { left: false, right: false, up: false, down: false, hit: false };
@@ -37,8 +40,18 @@ const seed = () => seedNext || (Math.random() * 2 ** 31) | 0;
 const ui = new UI(document.getElementById("ui"), (what, v) => {
 	sound.start(); sound.play("click");
 	if (what === "ball") { ball = v; if (document.activeElement) { document.activeElement.blur(); } }
+	else if (what === "season") { season(); }
+	else if (what === "cupTable") { cupTable(ui, data.season); }
+	else if (what === "newSeason") { data.season = newSeason((data.season ? data.season.n : 0) + 1); save(data); season(); }
+	else if (what === "seasonGo") { seasonGo(v); }
+	else if (what === "goOn") { goOn(data.season); save(data); season(); }
+	else if (what === "firstBat") { bringFirst(data.season, v); save(data); seasonCard(ui, data.season); focusOn("firstBat", v); }
+	else if (what === "kulfi") { buyKulfi(data.season); save(data); seasonCard(ui, data.season); }
+	else if (what === "next") { nextLine(); }
+	else if (what === "skipScene") { app.scene.i = app.scene.lines.length - 1; nextLine(); }
+	else if (what === "answer") { answer(Number(v)); }
 	else if (what === "matchCard") { app.state = "card"; app.match = null; matchCard(ui, data, app.set); }
-	else if (what === "level" || what === "where") { app.set[what === "level" ? "level" : "place"] = v; matchCard(ui, data, app.set); const b = document.querySelector(`[data-act="${what}"][data-v="${v}"]`); if (b) { b.focus(); } }
+	else if (what === "level" || what === "where") { app.set[what === "level" ? "level" : "place"] = v; matchCard(ui, data, app.set); focusOn(what, v); }
 	else if (what === "match") { startMatch(v); }
 	else if (what === "rematch") { startMatch(app.match.first); }
 	else if (what === "card") { openCard(Number(v)); }
@@ -47,7 +60,7 @@ const ui = new UI(document.getElementById("ui"), (what, v) => {
 	else if (what === "lesson") { play(true); }
 	else if (what === "skipLesson") { data.taught = true; save(data); openCard(1); }
 	else if (what === "kit") { app.state = "menu"; ui.kit(data); }
-	else if (what === "bat" || what === "lane") { data[what] = v; save(data); ui.kit(data); const b = document.querySelector(`[data-act="${what}"][data-v="${v}"]`); if (b) { b.focus(); } }
+	else if (what === "bat" || what === "lane") { data[what] = v; save(data); ui.kit(data); focusOn(what, v); }
 	else if (what === "ladder") { app.state = "menu"; ui.ladder(data); }
 	else if (what === "help") { app.state = "menu"; ui.help(); }
 	else if (what === "rules") { app.state = "menu"; ui.rulesCard(v, SITES_OF(v)); }
@@ -59,32 +72,36 @@ const ui = new UI(document.getElementById("ui"), (what, v) => {
 	else if (what === "hints") { data.hints = view.hints = !data.hints; save(data); refresh(); }
 	else if (what === "replays") { data.replays = !data.replays; save(data); refresh(); }
 });
+const focusOn = (act, v) => { const b = document.querySelector(`[data-act="${act}"][data-v="${v}"]`); if (b) { b.focus(); } };
 const refresh = () => { if (app.state === "pause") { ui.pause(data); } else if (app.state === "title") { ui.title(data); } };
 const toggleSound = () => { data.sound = !data.sound; sound.set(data.sound); save(data); };
 
 view.hints = data.hints;
 function setGame(g) { endReplay(false); app.game = g; view.reset(g); acc = 0; }
 function title() {
-	app.state = "title"; app.lesson = false; app.match = null; view.director.title = true;
+	app.state = "title"; app.lesson = false; app.match = app.season = app.scene = null; view.stage = null; view.director.title = true;
 	setGame(new Game({ seed: 11 + (Math.random() * 500 | 0), chase: 4, setting: data.taught && Math.random() < 0.4 ? "evening" : "day" })); app.bot = makeBot({ seed: 3, sigma: 0.03 });
 	ui.title(data);
 }
 const batNow = () => isOpen(data.stars, "bat", data.bat) || params.has("bat") ? params.get("bat") || data.bat : "plank";
-function startMatch(first) { app.match = new Match(MATCHES[app.set.level], { first, bat: batNow(), setting: app.set.place, today: params.get("today") }); app.lesson = app.endless = false; play(); }
-function openCard(id) { app.lesson = false; app.match = null; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
+function startMatch(first) { if (app.season) { seasonGo(first); return; } app.match = new Match(MATCHES[app.set.level], { first, bat: batNow(), setting: app.set.place, today: params.get("today") }); app.lesson = app.endless = false; play(); }
+function openCard(id) { app.lesson = false; app.match = app.season = null; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
 function play(lesson = false) {
 	app.lesson = lesson;
-	const g = app.match && !lesson ? app.match.start(seed()) : new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
+	const g = app.match && !lesson ? app.match.start(seed()) : app.season && !lesson ? missionOf(app.season, { seed: seed(), bat: batNow() }) : new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
 		bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "Pinky", "mystery", "didi" ] : undefined });
 	// The first visit to a place: fetch it, draw it once behind the note, then play.
-	if (!placeReady(g.site.id)) {
-		app.state = "wait"; const step = ui.waiting(g.place.going);
-		loadPlace(g.site.id, step).then(failed => { app.failed.push(...failed); if (app.state === "wait") { begin(g, lesson); } }); return;
-	}
-	begin(g, lesson);
+	fetchPlace(g, () => begin(g, lesson));
 }
+function fetchPlace(g, then) {
+	if (placeReady(g.site.id)) { then(); return; }
+	app.state = "wait"; const step = ui.waiting(g.place.going);
+	loadPlace(g.site.id, step).then(failed => { app.failed.push(...failed); if (app.state === "wait") { then(); } });
+}
+// A new game in a place. The first time, everything in it is drawn once, so nothing stops later.
+function goTo(g) { const fresh = !view.places[g.site.id]; setGame(g); if (fresh) { view.warm(() => render(performance.now())); last = performance.now(); } }
 function begin(g, lesson) {
-	view.director.title = false; const fresh = !view.places[g.site.id]; setGame(g); if (fresh) { view.warm(() => render(performance.now())); last = performance.now(); }
+	view.director.title = false; goTo(g);
 	ball = null;
 	app.bot = params.has("auto") && !app.game.side ? makeBot({ seed: Number(params.get("auto")) || 5, sigma: 0.035, wrong: 0.05 }) : null;
 	app.state = "play"; press = null; app.hint = app.row = null;
@@ -163,6 +180,7 @@ function result(e, g) {
 function finish(g) {
 	app.state = "result";
 	if (g.lesson) { data.taught = true; save(data); ui.taught(); return; }
+	if (app.season && !app.match) { const S = app.season, T = stepOf(S), e = endMission(S, g.result === "won"); if (g.side) { data.bowled = true; } save(data); speak(e.won ? "matchWon" : "matchLost"); missionResult(ui, S, g, e, T); return; }
 	if (app.match) { matchOver(g); return; }
 	const before = starCount(data.stars), s = g.summary(), best = record(data, s), after = starCount(data.stars); save(data);
 	speak(g.endless ? "lost" : g.result);
@@ -173,8 +191,30 @@ function finish(g) {
 function matchOver(g) {
 	const m = app.match; m.take(g); if (g.side) { data.bowled = true; }
 	if (!m.done) { app.state = "card"; save(data); speak(m.half === 3 ? "superOver" : g.side ? "halfBowled" : "halfBatted"); halfTime(ui, m); return; }
+	if (app.season) { const S = app.season, T = stepOf(S), e = endMatch(S, m); save(data); speak(m.won ? "matchWon" : "matchLost"); seasonResult(ui, S, m, e, T); return; }
 	const first = recordMatch(data, m.def.id, m.won, m.stars); save(data); speak(m.won ? "matchWon" : "matchLost"); matchResult(ui, m, first);
 }
+// ---- the season ----
+// Opens the season where you left it: a scene, or the board before a match.
+function season() {
+	const S = app.season = data.season ||= newSeason(); app.match = app.scene = null; app.lesson = app.endless = false; save(data);
+	if (S.done) { app.state = "card"; seasonOver(ui, S); return; }
+	if (waits(S)) { app.state = "card"; app.season = null; seasonWaits(ui, S); return; }
+	const T = stepOf(S), g = new Game({ seed: 7, chase: 4, setting: T.place });
+	fetchPlace(g, () => {
+		view.director.title = T.type !== "scene"; goTo(g); app.bot = makeBot({ seed: 3, sigma: 0.03 });
+		if (T.type !== "scene") { app.state = "card"; seasonCard(ui, S); return; }
+		app.state = "scene"; ui.hush(); view.stage = new Stage(view, T.cast); app.scene = { lines: linesOf(S), i: -1, asked: null }; nextLine();
+	});
+}
+function nextLine() {
+	const C = app.scene, S = app.season; if (!C) { return; } C.i++;
+	if (C.i < C.lines.length) { const l = C.lines[C.i]; talk(ui, l); view.stage.speak(l.who, l.pose); sound.play("chat"); return; }
+	const q = stepOf(S).ask; if (q && C.asked === null) { view.stage.speak(null); ask(ui, q); return; }
+	endScene(S, C.asked || 0); app.scene = null; save(data); season();
+}
+function answer(i) { const C = app.scene; C.asked = i; C.lines = linesOf(app.season, stepOf(app.season).ask.options[i].then); C.i = -1; nextLine(); }
+function seasonGo(first) { const S = app.season; app.match = stepOf(S).type === "match" ? matchOf(S, { first, bat: batNow() }) : null; play(); }
 // Which ball suits which batter: told for the first two that you ever meet. After that you see the habit, and think.
 function tell(g) { g.told ||= []; const k = g.team.striker; if (!data.bowled && g.told.length < 2 && !g.told.includes(k)) { g.told.push(k); } }
 // The first balls you ever bowl come with a word of help each.
@@ -232,6 +272,7 @@ function tick(rt, now) {
 		if (app.state === "play" && !view.replay.step(rt, sc.camera)) { endReplay(); }
 		render(now); return;
 	}
+	if (app.state === "scene" && view.stage) { view.stage.update(rt, rt); render(now); return; }
 	if (moving && app.state !== "pause") {
 		dt = rt * view.director.timeScale(g) * app.speed;
 		acc += dt;
@@ -261,7 +302,7 @@ function render(now) {
 }
 // For tests: `app.manual = true`, then advance(seconds) moves the game by exact steps.
 const advance = secs => { for (let i = 0; i < Math.round(secs * 60); i++) { tick(1 / 60, performance.now()); } };
-window.__gully = { startMatch, matchCard: () => matchCard(ui, data, app.set), advance, keys, hit: s => { press = s; }, app, view, ui, sc, data, sound, play, openCard, title, startReplay, endReplay };
+window.__gully = { startMatch, matchCard: () => matchCard(ui, data, app.set), advance, keys, hit: s => { press = s; }, app, view, ui, sc, data, sound, play, openCard, title, startReplay, endReplay, season };
 title();
 if (params.has("lesson")) { play(true); }
 else if (params.has("chase") || params.has("endless")) { openCard(params.has("endless") ? 0 : Number(params.get("chase"))); if (params.has("go")) { play(); } }

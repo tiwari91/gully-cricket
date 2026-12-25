@@ -4,10 +4,11 @@ import { BOWLERS } from "./sim/bowling.js";
 import { CHASES, FIELDS, LESSON } from "./sim/chases.js";
 import { TEAM, nameOf } from "./sim/team.js";
 import { BowlHud, bowlHelp, bowlNotes, bowlSlate } from "./matchui.js";
-import { BATS, SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
+import { BATS, PLACES, SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
 import { PLACE_RULES, RULE_CARD, TODAY } from "./sim/rules.js";
 import { TITLES, WHY } from "./lines.js";
 import { unlocked } from "./store.js";
+import { seasonNote } from "./seasonui.js";
 
 const ARROW = { drive: "SPACE", cut: "\u2192 + SPACE", pull: "\u2190 + SPACE", flick: "\u2193 + SPACE", loft: "\u2191 + SPACE" };
 const USE = { drive: "Full and straight", cut: "Wide on the right", pull: "Short, high ball", flick: "On your legs, left", loft: "Full, for six" };
@@ -36,7 +37,8 @@ export class UI {
 		this.hud.hidden = true;
 		this.show(`<h1 class="logo">Gully<span>Cricket</span></h1><p class="tag">My bat, so I bat first.</p>
 			<div class="menu">${first ? `<button class="btn main" data-first data-act="lesson">First over <small>learn in 2 minutes</small></button>` : ""}
-			<button class="btn ${first ? "" : "main"}" ${first ? "" : "data-first"} data-act="card" data-v="${next.id}">${n ? "Next chase" : first ? "Skip to chase 1" : "Play"} <small>${first ? "" : next.id + ". " + next.title}</small></button>
+			<button class="btn ${first ? "" : "main"}" ${first ? "" : "data-first"} data-act="season">The season <small>${seasonNote(d.season)}</small></button>
+			<button class="btn" data-act="card" data-v="${next.id}">${n ? "Next chase" : "First chase"} <small>${next.id}. ${next.title}</small></button>
 			<button class="btn" data-act="matchCard">Full match <small>bat and bowl</small></button>
 			<button class="btn" data-act="ladder">All chases <small>${n} / 24 \u2605</small></button>
 			<button class="btn" data-act="card" data-v="0">Endless <small>${d.endless.runs ? "best " + d.endless.runs : "3 wickets"}</small></button>
@@ -49,7 +51,7 @@ export class UI {
 		const next = UNLOCKS.find(u => u.at > have), nm = u => u.type === "bat" ? BATS[u.id].name : u.type === "lane" ? "the lane \u201C" + SETTINGS[u.id].name + "\u201D" : BOWLERS[u.id].name + " in Endless";
 		this.show(`<div class="board"><h2>Kit bag</h2><p class="sub">${have} \u2605 in the bag.${next ? ` ${next.at - have} more ${next.at - have === 1 ? "opens" : "open"} ${nm(next)}.` : " Everything is open. Now go and do your homework."}</p>
 			<h3>Bat</h3><div class="kit">${Object.entries(BATS).map(([ k, b ]) => { const open = isOpen(d.stars, "bat", k); return `<button data-act="bat" data-v="${k}" class="item ${d.bat === k ? "on" : ""}" aria-pressed="${d.bat === k}" ${open ? "" : "disabled"}><svg viewBox="0 0 24 74" aria-hidden="true"><rect x="10" y="2" width="4" height="26" rx="2" fill="${b.grip}"/><rect x="5" y="24" width="14" height="48" rx="3.5" fill="${b.blade}"/><rect x="5" y="30" width="14" height="6" fill="${b.mark}"/></svg><b>${b.name}</b><span>${open ? b.text : at("bat", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
-			<h3>Place for Endless</h3><div class="kit lanes n${Object.keys(SETTINGS).length}">${Object.entries(SETTINGS).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
+			<h3>Place for Endless</h3><div class="kit lanes n${Object.keys(PLACES).length}">${Object.entries(PLACES).map(([ k, l ]) => { const open = isOpen(d.stars, "lane", k); return `<button data-act="lane" data-v="${k}" class="item ${d.lane === k ? "on" : ""}" aria-pressed="${d.lane === k}" ${open ? "" : "disabled"}><i class="${k}"></i><b>${l.name}</b><span>${open ? l.text + (d.lanes[k] ? ` Best: ${d.lanes[k].runs}.` : "") : at("lane", k) + " \u2605 to open"}</span></button>`; }).join("")}</div>
 			<p class="note">${isOpen(d.stars, "bowler", "didi") ? "Meera didi now bowls in Endless." : `At ${at("bowler", "didi")} \u2605 Meera didi comes to bowl in Endless.`} A bat never changes your timing.</p>
 			<div class="row"><button class="btn main" data-first data-act="title">Done</button><button class="btn" data-act="card" data-v="0">Endless</button></div></div>`);
 	}

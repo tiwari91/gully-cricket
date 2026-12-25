@@ -7,8 +7,11 @@ export const SETTINGS = {
 	rain: { name: "After the rain", text: "Puddles stop the ball dead. Bring old shoes.", ground: { e: 0.54, keep: 0.92, roll: 1.9, puddles: true } },
 	terrace: { name: "The terrace", text: "Hot tiles, quick bounce. Over the edge is out.", site: "terrace", going: "Up the stairs...", ground: { e: 0.64, keep: 0.95, roll: 1.25, puddles: false }, pitch: 1.07, ease: 0.7, soft: { grudge: 0.78 } },
 	beach: { name: "The beach", text: "Slow bounce. In the air into the sea is out.", site: "beach", going: "Shoes off...", ground: { e: 0.48, keep: 0.85, roll: 2.2, puddles: false }, pitch: 0.86, ease: 0.9, soft: { friendly: 1.12 } },
-	maidan: { name: "The maidan", text: "Big open field, ten matches at once. Which ball is ours?", site: "maidan", going: "Looking for a free corner...", ground: { e: 0.55, keep: 0.93, roll: 2, puddles: false }, pitch: 0.98 }
+	maidan: { name: "The maidan", text: "Big open field, ten matches at once. Which ball is ours?", site: "maidan", going: "Looking for a free corner...", ground: { e: 0.55, keep: 0.93, roll: 2, puddles: false }, pitch: 0.98 },
+	// Only for the final of the season.
+	lamps: { name: "Under the lamps", text: "The maidan at night. Everybody came.", site: "maidan", hidden: true, going: "Switching on the lamps...", ground: { e: 0.55, keep: 0.93, roll: 2, puddles: false }, pitch: 0.98 }
 };
+export const PLACES = Object.fromEntries(Object.entries(SETTINGS).filter(([ , s ]) => !s.hidden));
 // Bats never change the timing windows. power = speed off the bat, reach = how forgiving line and length are,
 // calm = how much a poor hit stays down (lower is calmer).
 export const BATS = {

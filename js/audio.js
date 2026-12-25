@@ -79,6 +79,7 @@ export class Sound {
 			case "scold": for (let i = 0; i < 6; i++) { this.voice(i * 0.13 + 0.25, 390 + Math.random() * 130, 500, 0.12, 0.2, i % 2 ? "aa" : "ay"); } break;
 			case "row": for (let i = 0; i < 22; i++) { const f = 290 + Math.random() * 230; this.voice(i * 0.15 + Math.random() * 0.1, f, f * (0.9 + Math.random() * 0.5), 0.1 + Math.random() * 0.12, 0.085, [ "ay", "aa", "oh" ][i % 3]); } break;
 			case "claps": this.clap(0.7); break;
+			case "chat": for (let i = 0; i < 4; i++) { const f = 300 + Math.random() * 180; this.voice(i * 0.1, f, f * (0.9 + Math.random() * 0.3), 0.08, 0.07, [ "ay", "aa", "oh" ][i % 3]); } break;
 			case "point": this.tone(0, 660, 660, 0.07, 0.1, "triangle"); break;
 			case "win": [ 523, 659, 784, 1047, 784, 1047 ].forEach((f, i) => this.tone(i * 0.11, f, f, 0.2, 0.16, "triangle")); break;
 			case "lose": [ 392, 370, 349, 262 ].forEach((f, i) => this.tone(i * 0.18, f, f * 0.98, 0.26, 0.14, "triangle")); break;

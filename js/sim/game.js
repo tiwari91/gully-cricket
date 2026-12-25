@@ -38,7 +38,8 @@ function through(p, q, o) {
 
 export class Game {
 	// chase: a number on the ladder, or a whole description of the same kind (one half of a match).
-	constructor({ seed = 1, chase = 1, endless = false, lesson = false, today = null, bat = "plank", setting = null, bowlers = undefined } = {}) {
+	constructor({ seed = 1, chase = 1, endless = false, lesson = false, today = null, bat = "plank", setting = null, bowlers = undefined, crew = null } = {}) {
+		this.crew = crew;                      // another batting side than the usual five (the season)
 		this.seed = seed;
 		this.rng = makeRng(seed);
 		this.endless = endless; this.lesson = lesson ? { step: 0, tries: 0 } : null; this.bowlers = bowlers;
@@ -73,7 +74,9 @@ export class Game {
 		this.readyFor = 2.4;
 	}
 	// Who bats, and what everybody is a little better or worse at.
-	get roster() { return TEAM; }
+	get roster() { return this.crew || TEAM; }
+	// Who can field for the other side: never one of the batters, never somebody who bowls.
+	get names() { return this.crew ? [ ...(this.chase.names || []), ...FIELDER_NAMES, "spin", "mystery" ].filter((n, i, all) => !this.crew[n] && !this.chase.bowlers.includes(n) && all.indexOf(n) === i) : FIELDER_NAMES; }
 	emit(type, data = {}) { this.events.push({ ...data, type, time: this.time }); }
 	drain() { const e = this.events; this.events = []; return e; }
 	enter(phase) { this.phase = phase; this.t = 0; }
@@ -88,7 +91,7 @@ export class Game {
 		this.fieldName = F.name;
 		for (let i = 0; i < c.fielders; i++) {
 			const [ x0, z ] = F.at[i], x = x0 * (this.site.spread || 1), hx = x + this.rng.range(-0.35, 0.35), hz = z + this.rng.range(-0.6, 0.6);
-			if (!this.fielders[i]) { this.fielders[i] = somebody(FIELDER_NAMES[i], "fielder", hx, hz); }
+			if (!this.fielders[i]) { this.fielders[i] = somebody(this.names[i], "fielder", hx, hz); }
 			Object.assign(this.fielders[i], { hx, hz, job: "home", tx: hx, tz: hz });
 			if (first) { this.fielders[i].x = hx; this.fielders[i].z = hz; }
 		}
@@ -126,7 +129,7 @@ export class Game {
 		const used = new Set([ now ]);
 		F.forEach((f, i) => {
 			if (f.name && !used.has(f.name) && f.set) { used.add(f.name); return; }
-			const rest = this.lesson || i >= F.length - 1 ? [] : all, name = [ ...rest, ...FIELDER_NAMES ].find(n => !used.has(n) && !F.some(x => x !== f && x.set && x.name === n)); f.name = name; f.set = true; used.add(name);
+			const rest = this.lesson || i >= F.length - 1 ? [] : all, name = [ ...rest, ...this.names ].find(n => !used.has(n) && !F.some(x => x !== f && x.set && x.name === n)); f.name = name; f.set = true; used.add(name);
 		});
 	}
 	// An odd run brings the other one on strike. After a wicket, or when a turn is over, the next friend walks in.
@@ -674,7 +677,7 @@ export class Game {
 		const forward = R.atFar ? -1 : 1;
 		if (!want && done < 0.42 && R.dir === forward) { R.dir = -forward; R.turned = true; this.emit("sentBack"); }
 		if (want && R.turned && R.dir !== forward) { R.dir = forward; R.turned = false; }
-		R.p += R.dir * RUN_SPEED / RUN_LEN * DT;
+		R.p += R.dir * RUN_SPEED * (this.roster[this.team.striker].legs || 1) / RUN_LEN * DT;
 		if (R.p <= 0 || R.p >= 1) {
 			const now = R.p >= 1;
 			R.p = now ? 1 : 0;
@@ -692,7 +695,7 @@ export class Game {
 		const L = this.live, R = this.run;
 		if (this.phase !== "live") { return null; }
 		const from = R.atFar ? 1 : 0, left = R.dir === 0 ? 1 : R.dir > 0 ? 1 - R.p : R.p;
-		const need = left * RUN_LEN / RUN_SPEED;
+		const need = left * RUN_LEN / (RUN_SPEED * (this.roster[this.team.striker].legs || 1));
 		let have;
 		if (this.thrown) { have = this.thrown.dur - this.thrown.t + (this.thrown.direct ? 0 : 0.24); }
 		else {

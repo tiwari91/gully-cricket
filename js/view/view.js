@@ -79,6 +79,7 @@ export class View {
 	// "batter" and "partner" are places. This gives the friend who stands there now.
 	who(k) { const T = this.game && this.game.team; return T && k === "batter" ? T.on[0] : T && k === "partner" ? T.on[1] : k; }
 	reset(game) {
+		this.stage = null;
 		if (this.site !== game.site) { this.goTo(game.site.id); } this.parked.root.visible = game.site.id === "lane"; this.cow.root.visible = !!game.cowSpots; this.people.aunty.root.position.copy(this.lane.anchors.aunty).x += 0.28;
 		this.lane.mendWindows(); this.trail.clear(); this.ringT = null; this.ballPrev = null;
 		for (const k of [ "sA", "sB" ]) { if (this[k]) { this.scene.remove(this[k].root); } }
@@ -102,7 +103,7 @@ export class View {
 		for (const p of list) { const r = p.root; if (!r.visible) { continue; } const w = p.height ? p.height * 0.62 : p === this.dog ? 0.8 : 1.3, l = p.height ? w : w * 1.7; m.makeRotationY(r.rotation.y).scale(new V3(w, 1, l)).setPosition(r.position.x, r.position.y + 0.013, r.position.z); this.spots.setMatrixAt(n++, m); }
 		this.spots.count = n; this.spots.instanceMatrix.needsUpdate = true;
 	}
-	setLight(d) { this.sc.setPlace(this.place, d); this.lane.setPlace(this.place, d); art.night(d); this.ball.material.emissiveIntensity = 0.35 + (this.place === "evening" ? 0.35 : 0) + d * 1.5; }
+	setLight(d) { this.sc.setPlace(this.place, d); this.lane.setPlace(this.place, d); art.night(d); this.ball.material.emissiveIntensity = 0.35 + (this.place === "evening" || this.place === "lamps" ? 0.35 : 0) + d * 1.5; }
 	// Shows everybody for one picture, so the graphics card has all of it before the first ball.
 	warm(draw) {
 		const list = [ ...Object.values(this.people), this.cow, this.dog, this.moving ].map(p => p.root), was = list.map(r => r.visible);
@@ -492,7 +493,7 @@ export class View {
 			C.root.position.set(c.x, 0, c.z); turn(C.root, c.walking ? yawTo(Math.sin(c.heading), Math.cos(c.heading)) : C.root.rotation.y, 1 - Math.exp(-dt * 2.5));
 			C.update(t, c.walking && game.phase !== "live" && game.phase !== "dead", Math.max(0, 1 - (t - (this.cowJolt ?? -9)) * 0.9));
 		}
-		const w = game.live && game.live.stray; if (w && w.on && w.by && this.lane.stray && this.people[w.by.name]) { this.people[w.by.name].handPos(this.lane.stray.position, "R"); }
+		const w = game.live && game.live.stray; if (w && w.on && w.by && this.lane.stray && this.people[w.by.name]) { this.people[w.by.name].handPos(this.lane.stray.position, "R"); this.lane.shine.position.copy(this.lane.stray.position); }
 		const D = game.dog; this.dog.root.visible = D.on;
 		if (D.on) { this.dog.root.position.set(D.x, 0, D.z); this.dog.root.rotation.y = D.heading + Math.PI; this.dog.update(t, true, D.has); }
 		const T = game.traffic && game.traffic.kind === "scooter" ? game.traffic : null, r = this.people.rider; this.moving.root.visible = r.root.visible = !!T;

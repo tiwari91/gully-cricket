@@ -35,6 +35,7 @@ export const RIVALS = {
 	Munni: { power: 0.93, reach: 1, calm: 0.9, sigma: 0.047, love: [ "flick", 0.6 ], note: "Flicks everything off her legs.", tip: "Bowl away from them." },
 	Tinku: { power: 0.93, reach: 0.95, calm: 1.05, sigma: 0.05, hurry: -0.075, note: "Always in a hurry.", tip: "Bowl slow." },
 	Montu: { power: 1.05, reach: 1, calm: 1, sigma: 0.05, hurry: 0.075, note: "Half asleep since Sunday.", tip: "Bowl fast." },
+	Golu: { power: 1.05, reach: 1, calm: 1.1, sigma: 0.045, love: [ "drive", 0.6 ], note: "Golu! He hits everything straight. You know that.", tip: "Bowl it wide of him, or short." },
 	didi: { power: 1.03, reach: 1.1, calm: 0.8, sigma: 0.036, note: "Plays everything well. Remembers every ball.", tip: "Never bowl the same one twice." }
 };
 const dislikes = (fear, plan) => fear === "short" ? plan.len >= 6.7 : fear === "yorker" ? plan.len <= 2.7 : false;
@@ -45,6 +46,8 @@ export class BowlGame extends Game {
 	constructor(opts) { super(opts); this.aimAt = { x: 0.1, len: 5 }; this.type = "fast"; this.wants = null; this.press = null; this.moment = null; this.memory = []; this.threw = false; }
 	get side() { return "bowl"; }
 	get roster() { return Object.fromEntries(this.chase.batters.map(k => [ k, RIVALS[k] ])); }
+	// How your friends bowl. In the season they get better.
+	get arms() { return this.chase.arms || OURS; }
 	get rival() { return RIVALS[this.team.striker]; }
 	// Two balls each, then the next friend takes the ball. The others are in the field.
 	get nextKind() { const list = this.chase.bowlers; return list[Math.floor(this.bowled / Math.max(2, Math.ceil(this.chase.balls / list.length))) % list.length]; }
@@ -59,7 +62,7 @@ export class BowlGame extends Game {
 	get cowSpots() { return this.site.cow && { left: [ [ -3.1, -9.1 ] ], right: [ [ 3, -9 ] ] }; }
 	nameField(was = null) {
 		const now = this.bowler.kind, F = this.fielders; if (was) { const f = F.find(x => x.name === now); if (f) { f.name = was; } return; }
-		const rest = Object.keys(OURS).filter(k => k !== now); if (!F[0].name) { F.forEach((f, i) => { f.name = rest[i]; }); }
+		const rest = this.chase.bowlers.filter(k => k !== now); if (!F[0].name) { F.forEach((f, i) => { f.name = rest[i]; }); }
 	}
 
 	// ---- your keys ----
@@ -80,12 +83,12 @@ export class BowlGame extends Game {
 		return super.step(say);
 	}
 	wantsBall() { return !!this.wants; }
-	startRunup() { const A = OURS[this.bowler.kind], at = A.runup - PRESS.lead; super.startRunup(); this.moment = { kind: "ball", at, from: at - 1.05 }; this.press = null; }
+	startRunup() { const A = this.arms[this.bowler.kind], at = A.runup - PRESS.lead; super.startRunup(); this.moment = { kind: "ball", at, from: at - 1.05 }; this.press = null; }
 	pickBall() { return this.planned(this.wants); }
 	// The ball that comes out. q: how good the press was (1 is perfect). Without a random generator nothing is left to chance: that is the line you see on the ground.
 	// Early: it leaves the hand too soon and goes further. Late: it is dug in shorter.
 	planned(type = this.type, q = 1, e = 0, rng = null) {
-		const B = BALLS[type], A = OURS[this.bowler.kind], miss = 1 - q, g = () => rng ? rng.gauss() * A.spray : 0, len = clamp(this.aimAt.len + Math.sign(e) * miss * 1.9 + g() * (0.12 + miss * 0.7), 0.9, 10.6);
+		const B = BALLS[type], A = this.arms[this.bowler.kind], miss = 1 - q, g = () => rng ? rng.gauss() * A.spray : 0, len = clamp(this.aimAt.len + Math.sign(e) * miss * 1.9 + g() * (0.12 + miss * 0.7), 0.9, 10.6);
 		return { kind: this.bowler.kind, type, clue: null, tip: null, x: A.x, height: A.height, style: A.style, runup: A.runup, from: A.from,
 			line: this.aimAt.x + g() * (0.035 + miss * 0.26), len, speed: B.speed * A.pace * (this.chase.arm ?? 1) * (0.93 + 0.07 * q), swing: B.swing, turn: B.turn * A.turn * (0.45 + 0.55 * q), e: (this.place.pitch || 1) * B.e + clamp((len - 5) * 0.022, -0.1, 0.09) };
 	}

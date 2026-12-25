@@ -19,14 +19,16 @@ export class Match {
 	get batting() { return (this.half === 1 || this.half === 4) === (this.first === "bat"); }
 	get target() { const S = this.half > 2 ? this.super : this; return this.half % 2 ? null : (this.batting ? S.them : S.us).runs + 1; }
 	get level() { return !!this.us && !!this.them && this.us.runs === this.them.runs; }
-	// The half that is next, ready to play.
+	// The half that is next, ready to play. head: runs that the other side gets for nothing (the season's side door).
 	start(seed) {
-		const D = this.def, P = SETTINGS[this.setting], soft = P.soft && P.soft[D.id] || 1, chase = { ...D, ...(this.half > 2 ? SUPER : {}), target: this.target, skill: D.skill * (P.ease ?? 1), nous: D.nous * soft }, opts = { seed, setting: this.setting, today: this.today };
-		return this.batting ? new Game({ ...opts, chase, bat: this.bat }) : new BowlGame({ ...opts, chase: { ...chase, bowlers: Object.keys(OURS), fielders: 4, skill: D.ours ?? 0.92 } });
+		const D = this.def, P = SETTINGS[this.setting], soft = P.soft && P.soft[D.id] || 1, chase = { ...D, ...(this.half > 2 ? SUPER : {}), target: this.target, skill: D.skill * (P.ease ?? 1), nous: D.nous * soft }, opts = { seed, setting: this.setting, today: this.today, crew: D.crew };
+		if (this.batting) { return new Game({ ...opts, chase, bat: this.bat }); }
+		const arms = D.arms || OURS, g = new BowlGame({ ...opts, crew: null, chase: { ...chase, arms, bowlers: Object.keys(arms), fielders: Object.keys(arms).length - 1, skill: D.ours ?? 0.92 } });
+		if (D.head && this.half < 3) { g.runs = D.head; } return g;
 	}
 	// Call this when a half is over.
 	take(g) {
-		const s = { runs: g.runs, wickets: g.wickets, balls: g.balls, by: { ...g.team.runs }, ...g.stats }; const S = this.half > 2 ? this.super : this; S[this.batting ? "us" : "them"] = s;
+		const s = { runs: g.runs, wickets: g.wickets, balls: g.balls, log: g.log, by: { ...g.team.runs }, ...g.stats }; const S = this.half > 2 ? this.super : this; S[this.batting ? "us" : "them"] = s;
 		// Level scores after both halves: a super over.
 		if (this.half === 2 && this.level) { this.super = { us: null, them: null }; }
 		if (this.half === 2 && !this.super || this.half === 4) { this.done = true; } else { this.half++; }

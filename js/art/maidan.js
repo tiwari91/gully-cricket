@@ -37,6 +37,16 @@ function others(root) {
 		FIELD.forEach(([ a, e ], i) => { const go = hits && i === near ? ease((u - 3.4) / 1.9) * (1 - ease((u - 6.6) / 1.6)) : 0, sway = Math.sin(t * 0.5 + G.who[i + 4].a) * 0.7; set(P[i + 4], mix(a + sway * 0.4, end.a, go), mix(e + sway, end.e, go), u > 6.6 && go > 0 ? a : ball.a, u > 6.6 && go > 0 ? e : ball.e, go > 0.02 && go < 0.98 ? 1 : 0.12, i === near && u > 5.6 && u < 6.2 ? 3 : 0); });
 	};
 	const push = (x, z, out) => { out[0] = Math.abs(x) < 10.6 && z < 8 && z > -34 ? Math.sign(x || 1) * 10.6 : x; out[1] = z; return out; }, q = [ 0, 0 ];
+	// The night of the final: nobody plays, everybody stands round our line and looks at the ball.
+	const seats = Array.from({ length: n }, (_, i) => { const u = i / n, row = i % 3, off = 1.3 + row * 0.85 + r() * 0.3; if (u < 0.36) { return [ -9 - off, 4.5 - (u / 0.36) * 35 + r() * 0.5 ]; } if (u < 0.72) { return [ 9 + off, 4.5 - ((u - 0.36) / 0.36) * 35 + r() * 0.5 ]; } if (u < 0.88) { return [ -8.6 + ((u - 0.72) / 0.16) * 17.2, -32 - off ]; } return [ -8 + ((u - 0.88) / 0.12) * 16, 6.6 + off ]; }).map(([ x, z ]) => x < 0 && z < -13.2 && z > -17.6 ? [ x - 3.4, z ] : x < -9 && z < -19.8 && z > -22.6 || x > 9 && x < 11 && z < -11.4 && z > -14.6 ? [ x + Math.sign(x) * 2.2, z ] : [ x, z ]);
+	let glad = -99; const watch = (t, look) => {
+		for (let i = 0; i < n; i++) {
+			const [ x, z ] = seats[i], w = all[Math.floor(i / N)].who[i % N], k = cl(1 - (t - glad) / 3), up = k > 0 ? Math.abs(Math.sin(t * (6 + w.a * 0.3) + w.a)) * k : 0, sit = i % 3 === 0 && !k ? 0.3 : 0, yaw = Math.atan2(x - look.x, z - look.z);
+			o.position.set(x, up * 0.22 - sit, z); o.rotation.set(0, yaw + Math.sin(t * 0.6 + w.a) * 0.08, 0, "YXZ"); o.scale.setScalar(w.size); o.updateMatrix(); shirt.setMatrixAt(i, o.matrix); head.setMatrixAt(i, o.matrix); spot.setMatrixAt(i, M.makeTranslation(x, 0.035, z));
+			for (const s of [ 0, 1 ]) { const q = s ? 1 : -1; hand.position.set(q * 0.085, 0.6, 0); hand.rotation.set(sit ? 1.45 : 0, 0, q * 0.08); hand.updateMatrix(); legs.setMatrixAt(i * 2 + s, M.multiplyMatrices(o.matrix, hand.matrix)); hand.position.set(q * 0.2, 1.03, 0); hand.rotation.set(k > 0 ? 2.7 + Math.sin(t * 9 + w.a) * 0.3 : sit ? 0.9 : 0.15 + (i % 5 === 1 ? 1.1 : 0), 0, q * (k > 0 ? -0.25 : 0.14)); hand.updateMatrix(); arms.setMatrixAt(i * 2 + s, M.multiplyMatrices(o.matrix, hand.matrix)); }
+		}
+		for (const m of [ shirt, head, legs, arms, spot ]) { m.instanceMatrix.needsUpdate = true; }
+	};
 	const draw = t => {
 		let i = 0; for (const G of all) {
 			at(G, t); const W = (a, e) => push(G.x + G.c * a + G.s * e, G.z - G.s * a + G.c * e, q);
@@ -53,7 +63,16 @@ function others(root) {
 		}
 		for (const m of [ shirt, head, legs, arms, bats, balls, spot ]) { m.instanceMatrix.needsUpdate = true; }
 	};
-	draw(3); return draw;
+	draw(3); return { draw, watch, cheer(t) { glad = t; }, night(on) { bats.visible = balls.visible = !on; } };
+}
+// ---- the lamps of the final: four tall poles, and strings of bulbs along the line ----
+function lamps(root) {
+	const g = new THREE.Group(), b = new Builder(), lit = new Builder(), glow = canvas(128, 128, (c, w, h) => { const q = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); q.addColorStop(0, "rgba(255,240,205,.95)"); q.addColorStop(0.16, "rgba(255,226,170,.42)"); q.addColorStop(1, "rgba(255,210,140,0)"); c.fillStyle = q; c.fillRect(0, 0, w, h); });
+	const halo = (x, y, z, s) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.position.set(x, y, z); m.scale.setScalar(s); g.add(m); };
+	for (const [ x, z ] of [ [ -12.6, -34.5 ], [ 12.6, -34.5 ], [ -13.4, 7.5 ], [ 13.4, 7.5 ] ]) { b.tube(0.13, 0.08, 8.4, "#8d9698", x, 4.2, z).box(2.3, 1.15, 0.1, "#5c6568", x, 8.6, z); const s = z < 0 ? 1 : -1; for (let i = 0; i < 6; i++) { lit.tube(0.27, 0.27, 0.08, "#fff6dc", x - 0.72 + (i % 3) * 0.72, 8.32 + Math.floor(i / 3) * 0.55, z + s * 0.1, Math.PI / 2); } halo(x, 8.6, z + s * 0.3, 6.5); }
+	const posts = [ -31.6, -21.4, -11.2, -1, 6.4 ], cols = [ "#ffd98a", "#ffd98a", "#ff9d7a", "#ffd98a", "#9fe0d0" ]; let n = 0; const rope = []; const string = (a, c) => { for (let i = 0; i <= 14; i++) { const u = i / 14, x = mix(a[0], c[0], u), z = mix(a[1], c[1], u), y = 3.05 - Math.sin(u * Math.PI) * 0.55; rope.push(x, y + 0.05, z); if (i) { rope.push(x, y + 0.05, z); } if (i % 2) { lit.ball(0.06, cols[n++ % 5], x, y - 0.02, z, 1, 6); } } rope.pop(); rope.pop(); rope.pop(); };
+	for (const s of [ -1, 1 ]) { posts.forEach((z, i) => { b.tube(0.035, 0.03, 3.1, "#9a7650", s * 9.35, 1.55, z); if (i) { string([ s * 9.35, posts[i - 1] ], [ s * 9.35, z ]); } }); } string([ -9.35, -31.6 ], [ 0, -32.4 ]); string([ 0, -32.4 ], [ 9.35, -31.6 ]); b.tube(0.035, 0.03, 3.1, "#9a7650", 0, 1.55, -32.4);
+	g.add(b.mesh(matte, { cast: false })); const m = lit.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), { cast: false, receive: false }); g.add(m); const l = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(rope, 3)), new THREE.LineBasicMaterial({ color: "#2a2622" })); g.add(l); g.visible = false; root.add(g); return g;
 }
 // ---- a train behind the trees, about once a minute ----
 function train(root) {
@@ -81,9 +100,9 @@ export function buildMaidan() {
 		for (const [ x, z ] of [ [ -8, -13.2 ], [ 7.9, -13.8 ], [ -8, -25.8 ], [ 7.9, -26.6 ], [ 0, -30.2 ] ]) { put("4", x, z, 1.15); } c.globalAlpha = 1;
 	};
 	floor(root, done ? painted("maidan-ground", 2 * H, LONG, k, c => lines(c, k)) : canvas(2 * H * 40, LONG * 40, (c, w, h) => { c.fillStyle = "#cfa877"; c.fillRect(0, 0, w, h); lines(c, 40); }), H, [ [ -H, H, Z0, Z1 ] ]);
-	let move = () => {}, rail = () => {}, wind = () => {};
+	let folk = null, night = false, poles = null, rail = () => {}, wind = () => {};
 	if (done) {
-		sculpted(root, "maidan", [ "town", "townflat", "townwall" ], [ "coach", "engine", "townflat" ]); { const m = new THREE.Mesh(model("maidan").parts.townflat0.geo, earth); m.receiveShadow = true; root.add(m); } move = others(root); rail = train(root); wind = dust(root, 7);
+		sculpted(root, "maidan", [ "town", "townflat", "townwall" ], [ "coach", "engine", "townflat" ]); { const m = new THREE.Mesh(model("maidan").parts.townflat0.geo, earth); m.receiveShadow = true; root.add(m); } folk = others(root); poles = lamps(root); rail = train(root); wind = dust(root, 7);
 		// The board that somebody nailed to the tree, and the name on the cart.
 		const t = box("trunk"), face = (w, h, k2, draw, x, y, z, yaw) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: canvas(w * k2, h * k2, draw), roughness: 0.9 })); m.position.set(x, y, z); m.rotation.y = yaw; root.add(m); };
 		face(0.8, 0.5, 400, (c, w, h) => sign(c, 0, 0, w, h, "#fbf0cf", "#1f5c86", [ "OUR CORNER", "since 7 a.m." ]), (t.x0 + t.x1) / 2, 1.62, t.z1 > t.z0 ? t.z1 + 0.17 : t.z0 + 0.17, 0);
@@ -91,17 +110,22 @@ export function buildMaidan() {
 	} else { plain(root, S); root.add(new Builder().span(-170, 170, -0.4, -0.02, -200, 110, "#cfa877").mesh(matte, { cast: false })); }
 	const birds = flock(root, 6, null, { body: "#6a4a34", head: "#8a6a4c", tail: "#5a3e2c", wing: "#7a563c", size: 2.9, flap: 0.1, at: [ 6, 17, -62 ], wide: 1.6, pace: 0.16 });
 	// The balls of other people: easy to tell from ours, if somebody only looked.
-	const ball = c => { const m = new Builder().ball(0.085, c, 0, 0, 0, 1, 14).ring(0.0855, 0.004, "#fff6df", 0, 0, 0).mesh(matte); m.visible = false; root.add(m); return m; }, three = [ "#d8352a", "#2f7fc4", "#f4efe2" ].map(ball), stray = ball("#d8352a");
-	const roll = (m, x, z) => { m.visible = true; m.position.set(x, 0.085, z); m.rotation.set(z / 0.085, 0, -x / 0.085); };
+	const ball = c => { const m = new Builder().ball(0.085, c, 0, 0, 0, 1, 14).ring(0.0855, 0.004, "#fff6df", 0, 0, 0).mesh(matte); m.visible = false; root.add(m); return m; }, three = [ "#ff3d2e", "#2f8fe0", "#fff6df" ].map(ball), stray = ball("#ff2f6a");
+	stray.scale.setScalar(1.8); const shine = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvas(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.16, "rgba(255,40,100,.95)"); g.addColorStop(0.45, "rgba(255,50,110,.42)"); g.addColorStop(1, "rgba(255,60,110,0)"); c.fillStyle = g; c.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false, depthTest: false })); shine.visible = false; root.add(shine);
+	let now = 0; const MIDDLE = { x: 0, z: -9 }, roll = (m, x, z) => { m.visible = true; m.position.set(x, 0.085, z); m.rotation.set(z / 0.085, 0, -x / 0.085); };
 	return {
-		root, stray, windows: {}, setPlace() {}, breakWindow() {}, mendWindows() {},
+		root, stray, shine, windows: {},
+		setPlace(place) { night = place === "lamps"; if (folk) { folk.night(night); poles.visible = night; } },
+		 breakWindow() {}, mendWindows() {},
 		anchors: { aunty: new V3(-9.75, 0, -14.1), washing: new V3(-4, 1.4, -27), endWall: new V3(0, 1.6, Z1) },
 		update(t, still, game) {
 			const T = game && game.phase === "traffic" && game.traffic && game.traffic.kind === "balls" ? game.traffic : null, L = game && game.live && [ "live", "dead" ].includes(game.phase) ? game.live.stray : null;
 			three.forEach((m, i) => { const q = T && T.balls[i]; m.visible = !!q && T.t >= q.late && Math.abs(q.x) < 16; if (m.visible) { roll(m, q.x, q.z); } });
-			stray.visible = !!L && L.on; if (stray.visible) { roll(stray, L.x, L.z); }
-			move(still ? 3 : t); rail(still ? 60 : t); wind(still ? 4 : t); birds.update(still ? 0 : t);
+			stray.visible = !!L && L.on; if (stray.visible) { roll(stray, L.x, L.z); stray.position.y = 0.153; }
+			// In the wrong hand it shines for a moment.
+			const held = stray.visible && L.by ? cl(L.by.wrong / 1.5) : 0; shine.visible = held > 0; shine.scale.setScalar(2.1 + 0.7 * Math.sin(held * 16)); shine.material.opacity = Math.min(1, held * 2.5);
+			if (folk) { if (night) { now = t; folk.watch(still ? 3 : t, game && game.ball.shown ? game.ball : MIDDLE); } else { folk.draw(still ? 3 : t); } } rail(still ? 60 : t); if (!night) { wind(still ? 4 : t); } birds.update(still ? 0 : t);
 		},
-		hitWashing() {}, onEvent() {}
+		hitWashing() {}, onEvent(e) { if (night && folk && (e.type === "end" || e.type === "result" && (e.boundary || e.out))) { folk.cheer(now); } }
 	};
 }

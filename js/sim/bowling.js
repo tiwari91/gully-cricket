@@ -72,7 +72,9 @@ export const OURS = {
 	Golu: ours("Golu", "Heavy ball. Sometimes it even goes straight.", "fast", 1.05, 1, 1.3, 1.68),
 	Appu: ours("Appu", "Slow, small, never misses the spot.", "chuck", 0.94, 1.1, 0.6, 1.5)
 };
-export const armOf = k => BOWLERS[k] || OURS[k];
+// Two who may join the team later.
+export const GUESTS = { fast: { ...ours("Raju", "Very fast. He tells you so.", "fast", 1.1, 0.8, 1.15, 1.74), runup: BOWLERS.fast.runup, from: BOWLERS.fast.from, x: BOWLERS.fast.x, height: BOWLERS.fast.height }, Munni: ours("Munni", "Small arm, big spin.", "chuck", 0.93, 1.3, 0.8, 1.45) };
+export const armOf = k => BOWLERS[k] || OURS[k] || GUESTS[k];
 
 export function chooseBall(rng, kind, chase) {
 	const B = BOWLERS[kind];
