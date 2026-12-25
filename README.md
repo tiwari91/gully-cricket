@@ -84,7 +84,7 @@ W A S D work like the arrow keys. With a mouse, point above, below, left or righ
 - Each match has a small extra to try, for ten rupees. You choose who bats first, and you can buy kulfi for the team.
 - A lost match never ends the season. Try again, or go on by the side door: then the next side starts with four runs.
 - The season is saved after every step. All chases, full matches and Endless are where they were.
-- On the maidan, the wrong ball is bright red, and it shines in the wrong hand.
+- On the maidan, the wrong ball is bright pink, and it shines in the hand of the fielder.
 
 ## What is new in version 3.6
 
