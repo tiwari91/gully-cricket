@@ -41,3 +41,59 @@ export const FIELDS = {
 	deep: { name: "Everyone back", hint: "Take the easy runs", at: [ [ 2, -28 ], [ -1.9, -27 ], [ 3.2, -15 ], [ -3.2, -13.5 ], [ 3.2, -21 ] ] }
 };
 export const FIELDER_NAMES = [ "Pinky", "Sonu", "Munni", "Tinku", "Montu" ];
+
+// Local YYYY-MM-DD key so every player gets the same Daily Gully Challenge on a given calendar day.
+export function todayKey(now = new Date()) {
+	const y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, "0"), d = String(now.getDate()).padStart(2, "0");
+	return `${y}-${m}-${d}`;
+}
+
+const DAILY_PLACES = [ "day", "evening", "rain", "terrace", "beach", "maidan" ];
+const DAILY_RULES = [ "scooter", "drainTwo", "oneBounceOff", "gateSix", "wallCatch", "washing", "lastDouble" ];
+const DAILY_BOWLERS = [ [ "spin", "fast" ], [ "fast", "mystery" ], [ "spin", "Pinky", "fast" ], [ "mystery", "Pinky" ], [ "fast", "spin", "didi" ] ];
+
+// Deterministic 12-ball Daily Challenge seeded from YYYY-MM-DD.
+export function dailyChase(dateStr = todayKey()) {
+	let h = 2166136261;
+	for (let i = 0; i < dateStr.length; i++) { h ^= dateStr.charCodeAt(i); h = Math.imul(h, 16777619); }
+	const u = (h >>> 0);
+	const setting = DAILY_PLACES[u % DAILY_PLACES.length];
+	const today = setting === "terrace" || setting === "beach" || setting === "maidan" ? "none" : DAILY_RULES[(u >>> 4) % DAILY_RULES.length];
+	const bowlers = DAILY_BOWLERS[(u >>> 8) % DAILY_BOWLERS.length];
+	const target = 21 + ((u >>> 12) % 8);
+	return {
+		id: "daily",
+		date: dateStr,
+		seed: (u & 0x7fffffff) || 101,
+		setting,
+		title: `Daily Challenge · ${dateStr}`,
+		intro: "Same venue, same bowlers, same 12 balls for everyone today.",
+		target,
+		balls: 12,
+		wickets: 3,
+		bowlers,
+		fielders: 4,
+		fields: [ "ring", "off", "leg", "deep" ],
+		skill: 0.92,
+		pace: 1.01,
+		wild: 0.9,
+		today,
+		stumps: (u & 1) ? "chair" : "bricks",
+		glow: false
+	};
+}
+
+// Wordle-style emoji scorecard for Daily Challenge, Chases, or Endless runs.
+export function buildShareCard(s, c, log = [], placeName = "Afternoon lane") {
+	const cell = l => l.out ? "🟥" : l.wide ? "⬜" : l.replay ? "🔄" : l.runs >= 6 ? "6️⃣" : l.runs >= 4 ? "4️⃣" : l.runs === 3 ? "3️⃣" : l.runs === 2 ? "2️⃣" : l.runs === 1 ? "1️⃣" : "⚪";
+	const cells = log.map(cell);
+	const strip = cells.length > 6 ? `${cells.slice(0, 6).join("")} | ${cells.slice(6).join("")}` : cells.join("");
+	const isDaily = c && c.id === "daily";
+	const won = s.result === "won";
+	const header = isDaily ? `🏏 Gully Cricket · Daily ${c.date}` : c && c.id ? `🏏 Gully Cricket · Chase ${c.id}` : "🏏 Gully Cricket · Endless";
+	const status = !c || !c.id ? `${s.runs} runs (${s.balls} balls)` : won ? `Won! ${"⭐".repeat(s.stars || 1)}` : `Short (${s.runs}/${c.target})`;
+	const line2 = `📍 ${placeName} · ${status}`;
+	const line3 = `Score: ${s.runs}/${s.wickets} (${s.balls} balls) · 4s: ${s.fours} · 6s: ${s.sixes}`;
+	const url = "https://shankartiwar.itch.io/gully-cricket";
+	return [ header, line2, line3, strip || "⚪", `Play free: ${url}` ].join("\n");
+}

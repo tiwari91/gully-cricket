@@ -1,7 +1,7 @@
 // All text on screen. Plain DOM, no framework.
 import { SHOTS, PERFECT, GOOD, MISS } from "./sim/batting.js";
 import { BOWLERS } from "./sim/bowling.js";
-import { CHASES, FIELDS, LESSON } from "./sim/chases.js";
+import { CHASES, FIELDS, LESSON, todayKey } from "./sim/chases.js";
 import { TEAM, nameOf } from "./sim/team.js";
 import { BowlHud, bowlHelp, bowlNotes, bowlSlate } from "./matchui.js";
 import { BATS, SETTINGS, UNLOCKS, isOpen, placesOf, starCount } from "./sim/settings.js";
@@ -19,10 +19,13 @@ export class UI {
 	constructor(root, act) {
 		this.root = root; this.act = act; this.screen = null;
 		this.hud = el("div"); this.hud.hidden = true; root.append(this.hud);
-		this.slate = el("div", "slate"); this.right = el("div", "right"); this.shots = el("div", "shots"); this.banner = el("div", "banner"); this.timing = el("div", "timing"); this.runs = el("div", "runs"); this.bubble = el("div", "bubble"); this.tip = el("div", "tip"); this.again = el("div", "again", "<b>Replay</b><span><kbd>SPACE</kbd> to skip</span>"); this.again.hidden = true; root.append(this.again);
-		this.hud.append(this.slate, this.right, this.shots, this.timing, this.runs, this.tip, this.bubble, this.banner);
+		this.slate = el("div", "slate"); this.right = el("div", "right"); this.shots = el("div", "shots"); this.banner = el("div", "banner"); this.timing = el("div", "timing"); this.runs = el("div", "runs"); this.bubble = el("div", "bubble"); this.tip = el("div", "tip"); this.again = el("div", "again", "<b>Replay</b><span>Tap or <kbd>SPACE</kbd> to skip</span>"); this.again.hidden = true; root.append(this.again);
+		this.pauseBtn = el("button", "touch-pause", "\u275A\u275A"); this.pauseBtn.type = "button"; this.pauseBtn.dataset.act = "pause"; this.pauseBtn.setAttribute("aria-label", "Pause");
+		this.runBtn = el("button", "touch-run", "HOLD TO RUN"); this.runBtn.type = "button"; this.runBtn.hidden = true;
+		this.bowlBtn = el("button", "touch-bowl", "RELEASE!"); this.bowlBtn.type = "button"; this.bowlBtn.hidden = true;
+		this.hud.append(this.slate, this.right, this.pauseBtn, this.shots, this.timing, this.runs, this.runBtn, this.bowlBtn, this.tip, this.bubble, this.banner);
 		for (const e of [ this.banner, this.timing, this.runs, this.bubble, this.tip ]) { e.hidden = true; }
-		this.shots.innerHTML = Object.entries(SHOTS).map(([ k, s ]) => `<div data-s="${k}"><kbd>${ARROW[k].replace(" + SPACE", "")}</kbd>${s.label.replace("Straight drive", "Drive")}</div>`).join("");
+		this.shots.innerHTML = Object.entries(SHOTS).map(([ k, s ]) => `<div data-s="${k}" role="button" tabindex="-1"><kbd>${ARROW[k].replace(" + SPACE", "")}</kbd>${s.label.replace("Straight drive", "Drive")}</div>`).join("");
 		this.shotEls = Object.fromEntries([ ...this.shots.children ].map(e => [ e.dataset.s, e ]));
 		this.runs.innerHTML = "<p><span class='a'></span><span class='b'></span></p><div class='track'><i></i></div>";
 		this.rA = this.runs.querySelector(".a"); this.rB = this.runs.querySelector(".b"); this.rI = this.runs.querySelector("i");
@@ -34,10 +37,13 @@ export class UI {
 	toggles(d) { return `<div class="toggles"><button class="chip" data-act="sound">Sound: ${d.sound ? "on" : "off"}</button><button class="chip" data-act="quality">Graphics: ${d.high ? "high" : "low"}</button><button class="chip" data-act="hints">Shot hints: ${d.hints ? "on" : "off"}</button><button class="chip" data-act="replays">Replays: ${d.replays ? "on" : "off"}</button></div>`; }
 	title(d) {
 		const next = CHASES.find(c => !d.stars[c.id]) || CHASES[7], n = starCount(d.stars), first = !d.taught && !n;
+		const dk = todayKey(), done = d.daily && d.daily[dk];
+		const dailyNote = done ? `${done.won ? "Won" : "Played"} · ${done.runs}/${done.wickets}${done.stars ? " " + "\u2605".repeat(done.stars) : ""}` : `${dk} · 12 balls`;
 		this.hud.hidden = true;
 		this.show(`<h1 class="logo">Gully<span>Cricket</span></h1><p class="tag">My bat, so I bat first.</p>
 			<div class="menu">${first ? `<button class="btn main" data-first data-act="lesson">First over <small>learn in 2 minutes</small></button>` : ""}
 			<button class="btn ${first ? "" : "main"}" ${first ? "" : "data-first"} data-act="season">The season <small>${seasonNote(d.season)}</small></button>
+			<button class="btn daily-btn" data-act="daily">Daily challenge <small>${dailyNote}</small></button>
 			<button class="btn" data-act="card" data-v="${next.id}">${n ? "Next chase" : "First chase"} <small>${next.id}. ${next.title}</small></button>
 			<button class="btn" data-act="matchCard">Full match <small>bat and bowl</small></button>
 			<button class="btn" data-act="ladder">All chases <small>${n} / 24 \u2605</small></button>
@@ -72,13 +78,16 @@ export class UI {
 	// A place away from the lane has its own law. It comes first.
 	rulesCard(back, site, night = false) { const own = (PLACE_RULES[site] || {}).card || [], skip = (PLACE_RULES[site] || {}).skip || []; this.show(`<div class="board"><h2>House rules</h2><p class="sub">Agreed by everyone, after a long fight.</p><dl class="rules">${own.filter(r => !night || r[2] !== "day").map(([ a, b ]) => `<dt style="color:var(--gold)">${a}</dt><dd>${b}</dd>`).join("")}${RULE_CARD.filter(([ a ]) => !skip.includes(a)).map(([ a, b ]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="row"><button class="btn main" data-first data-act="${back}">Understood</button></div></div>`); }
 	card(c, today, d) {
-		this.show(`<div class="board"><h2>${c.id ? c.id + ". " : ""}${c.title}</h2><p class="sub">${c.intro}</p>
+		const isDaily = c.id === "daily", prevDaily = isDaily && d.daily && d.daily[c.date];
+		const heading = isDaily ? c.title : (c.id ? c.id + ". " : "") + c.title;
+		this.show(`<div class="board"><h2>${heading}</h2><p class="sub">${c.intro}</p>
 			<p class="sub"><b style="color:var(--gold)">${SETTINGS[c.target ? c.setting : d.lane].name}.</b> ${SETTINGS[c.target ? c.setting : d.lane].text}</p>
 			<p class="need">${c.target ? `Need ${c.target} runs in ${c.balls} balls. ${c.wickets} wickets.` : "No target. 3 wickets. Score as many as you can."}</p>
 			<p class="sub">Everybody bats: ${Object.keys(TEAM).join(", ")}. ${c.target ? Math.max(2, Math.ceil(c.balls / 5)) : 6} balls each, then the next one.</p>
 			<p class="today">${TODAY[today].text}</p>
+			${prevDaily ? `<p class="opened">Today's best: <b>${prevDaily.runs}/${prevDaily.wickets}</b> in ${prevDaily.balls} balls ${prevDaily.won ? "\u2605".repeat(prevDaily.stars || 1) : "(short)"}</p>` : ""}
 			<div class="who">${(c.target ? c.bowlers : Object.keys(BOWLERS).filter(k => isOpen(d.stars, "bowler", k))).map(k => `<p><b>${BOWLERS[k].name}</b> &nbsp;${BOWLERS[k].role}</p>`).join("")}</div>
-			<div class="row"><button class="btn main" data-first data-act="play">Play <kbd>SPACE</kbd></button><button class="btn" data-act="rules" data-v="again">House rules</button><button class="btn" data-act="kit">Kit bag</button><button class="btn" data-act="title">Back</button></div></div>`);
+			<div class="row"><button class="btn main" data-first data-act="play">Play <kbd>SPACE</kbd></button>${prevDaily && prevDaily.shareText ? `<button class="btn" data-act="share">Share result</button>` : ""}<button class="btn" data-act="rules" data-v="again">House rules</button><button class="btn" data-act="kit">Kit bag</button><button class="btn" data-act="title">Back</button></div></div>`);
 	}
 	pause(d) { this.show(`<div class="board" style="width:min(520px,92vw)"><h2>Water break</h2><p class="sub">Everybody drinks. Nobody sits on the wicket.</p><div class="row"><button class="btn main" data-first data-act="resume">Carry on <kbd>P</kbd></button><button class="btn" data-act="restart">Start again <kbd>R</kbd></button><button class="btn" data-act="title">Title</button></div>${this.toggles(d)}</div>`); }
 	// A place that is seen for the first time has to be fetched.
@@ -88,15 +97,17 @@ export class UI {
 			<p style="margin-top:14px">Now for a real chase. The shot keys stay at the bottom of the screen, and the first two chases light up the best one.</p>
 			<div class="row"><button class="btn main" data-first data-act="card" data-v="1">First chase <kbd>SPACE</kbd></button><button class="btn" data-act="lesson">Again</button><button class="btn" data-act="title">Title</button></div></div>`);
 	}
-	result(s, c, best, d, opened = []) {
-		const won = s.result === "won", end = !c.id, left = c.balls - s.balls, next = won && c.id < 8;
-		const h = end ? `${s.runs} runs` : won ? "Chase done!" : "So close, yaar.";
+	result(s, c, best, d, opened = [], shareText = "") {
+		const won = s.result === "won", end = !c.id, isDaily = c.id === "daily", left = c.balls - s.balls, next = won && typeof c.id === "number" && c.id > 0 && c.id < 8;
+		const h = end ? `${s.runs} runs` : isDaily ? (won ? "Daily chase done!" : "Daily chase: so close!") : won ? "Chase done!" : "So close, yaar.";
 		const sub = end ? `From ${s.balls} balls. ${SETTINGS[s.setting].name}, best: ${(d.lanes[s.setting] || s).runs}.` : won ? `${s.runs} runs, ${left} ball${left === 1 ? "" : "s"} left, ${c.wickets - s.wickets} wicket${c.wickets - s.wickets === 1 ? "" : "s"} standing.` : `${s.runs} of ${c.target}. ${s.wickets >= c.wickets ? "No wickets left." : "No balls left."}`;
+		const shareBox = shareText ? `<pre class="share-card">${shareText}</pre>` : "";
 		this.show(`<div class="board" style="width:min(620px,92vw)"><h2>${h}</h2>${won ? `<p class="stars big">${stars(s.stars)}</p>` : ""}<p class="sub">${sub}</p>
 			<p style="margin-top:12px">Fours ${s.fours} &nbsp;&nbsp; Sixes ${s.sixes} &nbsp;&nbsp; Perfect hits ${s.perfect}${best ? " &nbsp;&nbsp; <b style='color:var(--gold)'>New best!</b>" : ""}</p>
-			${won ? `<p style="margin-top:8px;font-size:15px">Stars: win, win with 2 balls left, win without losing a wicket.</p>` : ""}
+			${won && !isDaily ? `<p style="margin-top:8px;font-size:15px">Stars: win, win with 2 balls left, win without losing a wicket.</p>` : ""}
+			${shareBox}
 			${opened.map(u => `<p class="opened">New: ${u.type === "bat" ? BATS[u.id].name + ". " + BATS[u.id].text : u.type === "lane" ? SETTINGS[u.id].name + ", for Endless." : BOWLERS[u.id].name + " will bowl in Endless."}</p>`).join("")}
-			<div class="row">${next ? `<button class="btn main" data-first data-act="card" data-v="${c.id + 1}">Next chase <kbd>SPACE</kbd></button>` : ""}<button class="btn ${next ? "" : "main"}" ${next ? "" : "data-first"} data-act="restart">Play again <kbd>R</kbd></button>${opened.length ? `<button class="btn" data-act="kit">Kit bag</button>` : ""}<button class="btn" data-act="title">Title</button></div></div>`);
+			<div class="row">${shareText ? `<button class="btn main" data-first data-act="share" id="shareBtn">Share result</button>` : ""}${next ? `<button class="btn ${shareText ? "" : "main"}" ${shareText ? "" : "data-first"} data-act="card" data-v="${c.id + 1}">Next chase <kbd>SPACE</kbd></button>` : ""}<button class="btn ${next || shareText ? "" : "main"}" ${next || shareText ? "" : "data-first"} data-act="restart">Play again <kbd>R</kbd></button>${opened.length ? `<button class="btn" data-act="kit">Kit bag</button>` : ""}<button class="btn" data-act="title">Title</button></div></div>`);
 	}
 
 	// ---- while playing ----
@@ -178,6 +189,10 @@ export class UI {
 		}
 		const live = g.phase === "live", run = live && g.live && !(g.live.plan && g.live.plan.end && [ "end", "gate", "alley", "over", "window", "behind" ].includes(g.live.plan.end.kind) && g.run.dir === 0 && !g.holder);
 		this.bowl.tick(g, dt); this.shots.hidden = !!g.side || live || g.phase === "traffic" || g.phase === "argue" || (g.phase === "flight" && !hint) || g.phase === "dead" || g.phase === "over"; this.runs.hidden = !run || !!g.side;
+		this.runBtn.hidden = !run || !!g.side;
+		const bm = g.side === "bowl" && g.moment && !g.press && g.t >= g.moment.from;
+		this.bowlBtn.hidden = !bm;
+		if (bm) { this.bowlBtn.textContent = { ball: "TAP TO RELEASE!", catch: "TAP TO CATCH!", throw: "TAP TO THROW!" }[g.moment.kind] || "TAP!"; }
 		if (run) {
 			const r = g.runRisk(), R = g.run, c = r.margin > 0.45 ? "safe" : r.margin > 0.05 ? "risky" : "no";
 			this.rA.innerHTML = R.dir ? (R.turned ? "Going back!" : "Running") : "Hold <kbd>SPACE</kbd> to run"; this.rB.className = "b " + c; this.rB.textContent = R.dir ? (c === "safe" ? "Easy" : c === "risky" ? "Quick!" : "Danger!") : (c === "safe" ? "Safe run" : c === "risky" ? "Risky" : "No run there");

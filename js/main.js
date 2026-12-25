@@ -2,7 +2,7 @@
 import { Game, DT } from "./sim/game.js";
 import { bestShot } from "./sim/batting.js";
 import { BOWLERS } from "./sim/bowling.js";
-import { CHASES, LESSON, endlessAt } from "./sim/chases.js";
+import { CHASES, LESSON, buildShareCard, dailyChase, endlessAt, todayKey } from "./sim/chases.js";
 import { SETTINGS, UNLOCKS, isOpen, starCount } from "./sim/settings.js";
 import { PLACE_RULES } from "./sim/rules.js";
 import { makeBot } from "./sim/bot.js";
@@ -19,7 +19,7 @@ import { halfTime, matchCard, matchResult } from "./matchui.js";
 import { ask, cupTable, missionResult, seasonCard, seasonOver, seasonResult, talk } from "./seasonui.js";
 import { STEPS, bringFirst, buyKulfi, endMatch, endMission, endScene, goOn, linesOf, matchOf, missionOf, newSeason, photoOf, stepOf } from "./sim/season.js";
 import { Stage } from "./view/stage.js";
-import { load, record, recordMatch, save } from "./store.js";
+import { load, record, recordDaily, recordMatch, save } from "./store.js";
 
 const params = new URLSearchParams(location.search);
 const data = load(), sound = new Sound(data.sound), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("reduced");
@@ -30,9 +30,9 @@ const failed = await loadArt(k => {
 	document.getElementById("loadText").textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * LOADING.length))];
 }, !params.has("simple"));
 const view = new View(sc, { reduced });
-const app = { state: "title", game: null, chase: 1, endless: false, lesson: false, match: null, season: null, scene: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1, failed };
+const app = { state: "title", game: null, chase: 1, endless: false, daily: null, shareText: "", lesson: false, match: null, season: null, scene: null, set: { level: "friendly", place: "day" }, replaying: false, bot: null, frames: [], speed: 1, failed };
 // Whose rules the card shows: the place that you are about to play in.
-const placeOf = back => back === "again" ? SETTINGS[app.endless ? data.lane : (CHASES[app.chase - 1] || {}).setting || "day"] : {};
+const placeOf = back => back === "again" ? SETTINGS[app.daily ? app.daily.setting : app.endless ? data.lane : (CHASES[app.chase - 1] || {}).setting || "day"] : {};
 const keys = { left: false, right: false, up: false, down: false, hit: false };
 let press = null, ball = null, mouseShot = null, acc = 0, last = performance.now(), quiet = 0, seedNext = Number(params.get("seed")) || 0;
 const seed = () => seedNext || (Math.random() * 2 ** 31) | 0;
@@ -55,8 +55,11 @@ const ui = new UI(document.getElementById("ui"), (what, v) => {
 	else if (what === "match") { startMatch(v); }
 	else if (what === "rematch") { startMatch(app.match.first); }
 	else if (what === "card") { openCard(Number(v)); }
+	else if (what === "daily") { openDaily(); }
+	else if (what === "share") { shareResult(); }
+	else if (what === "pause") { pause(); }
 	else if (what === "play") { play(); }
-	else if (what === "again") { openCard(app.endless ? 0 : app.chase); }
+	else if (what === "again") { if (app.daily) { openDaily(); } else { openCard(app.endless ? 0 : app.chase); } }
 	else if (what === "lesson") { play(true); }
 	else if (what === "skipLesson") { data.taught = true; save(data); openCard(1); }
 	else if (what === "kit") { app.state = "menu"; ui.kit(data); }
@@ -79,17 +82,40 @@ const toggleSound = () => { data.sound = !data.sound; sound.set(data.sound); sav
 view.hints = data.hints;
 function setGame(g) { endReplay(false); app.game = g; view.reset(g); acc = 0; }
 function title() {
-	app.state = "title"; app.lesson = false; app.match = app.season = app.scene = null; view.stage = null; view.director.title = true;
+	app.state = "title"; app.lesson = false; app.daily = null; app.match = app.season = app.scene = null; view.stage = null; view.director.title = true;
 	setGame(new Game({ seed: 11 + (Math.random() * 500 | 0), chase: 4, setting: data.taught && Math.random() < 0.4 ? "evening" : "day" })); app.bot = makeBot({ seed: 3, sigma: 0.03 });
 	ui.title(data);
 }
 const batNow = () => isOpen(data.stars, "bat", data.bat) || params.has("bat") ? params.get("bat") || data.bat : "plank";
-function startMatch(first) { if (app.season) { seasonGo(first); return; } app.match = new Match(MATCHES[app.set.level], { first, bat: batNow(), setting: app.set.place, today: params.get("today") }); app.lesson = app.endless = false; play(); }
-function openCard(id) { app.lesson = false; app.match = app.season = null; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
+function startMatch(first) { if (app.season) { seasonGo(first); return; } app.daily = null; app.match = new Match(MATCHES[app.set.level], { first, bat: batNow(), setting: app.set.place, today: params.get("today") }); app.lesson = app.endless = false; play(); }
+function openCard(id) { app.lesson = false; app.daily = null; app.match = app.season = null; app.endless = id === 0; app.chase = id || 1; app.state = "card"; const c = id ? CHASES[id - 1] : endlessAt(0); ui.card(c, c.today, data); }
+function openDaily(dateStr = params.get("date") || todayKey()) {
+	app.lesson = false; app.endless = false; app.match = app.season = null;
+	app.daily = dailyChase(dateStr);
+	const prev = data.daily && data.daily[app.daily.date];
+	app.shareText = prev && prev.shareText ? prev.shareText : "";
+	app.state = "card"; ui.card(app.daily, app.daily.today, data);
+}
+async function shareResult() {
+	const txt = app.shareText; if (!txt) { return; }
+	const btn = document.getElementById("shareBtn") || document.querySelector('[data-act="share"]');
+	try {
+		if (navigator.share) { await navigator.share({ title: "Gully Cricket", text: txt }); return; }
+	} catch { /* user cancelled share sheet, fall back to clipboard */ }
+	try {
+		await navigator.clipboard.writeText(txt);
+		if (btn) { btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = "Share result"; }, 2200); }
+	} catch {
+		if (btn) { btn.textContent = "Select & copy above"; }
+	}
+}
 function play(lesson = false) {
 	app.lesson = lesson;
-	const g = app.match && !lesson ? app.match.start(seed()) : app.season && !lesson ? missionOf(app.season, { seed: seed(), bat: batNow() }) : new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
-		bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "Pinky", "mystery", "didi" ] : undefined });
+	const g = app.match && !lesson ? app.match.start(seed())
+		: app.season && !lesson ? missionOf(app.season, { seed: seed(), bat: batNow() })
+		: app.daily && !lesson ? new Game({ seed: app.daily.seed, chase: app.daily, bat: batNow(), setting: app.daily.setting, today: app.daily.today })
+		: new Game({ seed: seed(), chase: app.chase, endless: app.endless && !lesson, lesson, today: params.get("today"), bat: batNow(), setting: params.get("place") || (app.endless && !lesson && isOpen(data.stars, "lane", data.lane) ? data.lane : null),
+			bowlers: params.has("bowler") ? [ params.get("bowler") ] : isOpen(data.stars, "bowler", "didi") ? [ "spin", "fast", "Pinky", "mystery", "didi" ] : undefined });
 	// The first visit to a place: fetch it, draw it once behind the note, then play.
 	fetchPlace(g, () => begin(g, lesson));
 }
@@ -182,9 +208,18 @@ function finish(g) {
 	if (g.lesson) { data.taught = true; save(data); ui.taught(); return; }
 	if (app.season && !app.match) { const S = app.season, T = stepOf(S), e = endMission(S, g.result === "won"); if (g.side) { data.bowled = true; } save(data); speak(e.won ? "matchWon" : "matchLost"); missionResult(ui, S, g, e, T); return; }
 	if (app.match) { matchOver(g); return; }
+	if (app.daily) {
+		const s = g.summary(), shareText = buildShareCard(s, app.daily, g.log, SETTINGS[s.setting].name);
+		app.shareText = shareText;
+		const best = recordDaily(data, app.daily.date, s, shareText); save(data);
+		speak(g.result);
+		ui.result(s, app.daily, best, data, [], shareText);
+		return;
+	}
 	const before = starCount(data.stars), s = g.summary(), best = record(data, s), after = starCount(data.stars); save(data);
+	app.shareText = buildShareCard(s, g.chase, g.log, SETTINGS[s.setting].name);
 	speak(g.endless ? "lost" : g.result);
-	ui.result(s, g.chase, best, data, UNLOCKS.filter(u => u.at > before && u.at <= after));
+	ui.result(s, g.chase, best, data, UNLOCKS.filter(u => u.at > before && u.at <= after), app.shareText);
 }
 
 // ---- full match ----
@@ -252,14 +287,48 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => { const k = MAP[e.code]; if (k) { keys[k] = false; } });
 addEventListener("blur", () => { for (const k of Object.keys(keys)) { keys[k] = false; } pause(); });
+// ---- mobile touch controls (tappable shot pills, hold-to-run, bowling drag-aim & release) ----
+let aimDrag = null;
+ui.shots.addEventListener("pointerdown", e => {
+	const el = e.target.closest("[data-s]"); if (!el || app.state !== "play" || app.game.side) { return; }
+	e.preventDefault(); e.stopPropagation(); sound.start();
+	press = el.dataset.s; mouseShot = press; keys.hit = true;
+});
+ui.runBtn.addEventListener("pointerdown", e => {
+	if (app.state !== "play") { return; }
+	e.preventDefault(); e.stopPropagation(); sound.start();
+	mouseShot = "run"; keys.hit = true;
+});
+ui.bowlBtn.addEventListener("pointerdown", e => {
+	if (app.state !== "play") { return; }
+	e.preventDefault(); e.stopPropagation(); sound.start();
+	press = "drive";
+});
+ui.again.addEventListener("pointerdown", e => { if (app.replaying) { e.preventDefault(); endReplay(); } });
+ui.tip.addEventListener("pointerdown", e => { if (app.state === "play" && app.game && app.game.phase === "argue") { e.preventDefault(); press = "drive"; } });
+
 sc.renderer.domElement.addEventListener("pointerdown", e => {
 	if (app.state !== "play" || e.button) { return; }
 	if (app.replaying) { endReplay(); return; }
-	if (app.game.side) { press = "drive"; sound.start(); return; }
+	if (app.game.side) {
+		sound.start();
+		if (app.game.phase === "ready") { aimDrag = { x: e.clientX, y: e.clientY }; return; }
+		press = "drive"; return;
+	}
 	const p = view.headOf("batter") || { x: 0.45, y: 0.55 }, x = e.clientX / innerWidth - p.x, y = e.clientY / innerHeight - p.y - 0.1, a = Math.abs(x) * 1.6, b = Math.abs(y);
 	press = a < 0.1 && b < 0.1 ? "drive" : a > b ? (x > 0 ? "cut" : "pull") : y < 0 ? "loft" : "flick"; mouseShot = press; keys.hit = true; sound.start();
 });
-addEventListener("pointerup", () => { if (mouseShot) { mouseShot = null; keys.hit = false; } });
+addEventListener("pointermove", e => {
+	if (!aimDrag || app.state !== "play" || !app.game || !app.game.side || app.game.phase !== "ready") { return; }
+	const dx = e.clientX - aimDrag.x, dy = e.clientY - aimDrag.y;
+	keys.left = dx < -12; keys.right = dx > 12; keys.up = dy < -12; keys.down = dy > 12;
+});
+const clearTouch = () => {
+	if (mouseShot) { mouseShot = null; keys.hit = false; }
+	if (aimDrag) { aimDrag = null; keys.left = keys.right = keys.up = keys.down = false; }
+};
+addEventListener("pointerup", clearTouch);
+addEventListener("pointercancel", clearTouch);
 addEventListener("resize", () => sc.resize());
 
 // ---- the clock ----
@@ -305,9 +374,10 @@ function render(now) {
 }
 // For tests: `app.manual = true`, then advance(seconds) moves the game by exact steps.
 const advance = secs => { for (let i = 0; i < Math.round(secs * 60); i++) { tick(1 / 60, performance.now()); } };
-window.__gully = { startMatch, matchCard: () => matchCard(ui, data, app.set), advance, keys, hit: s => { press = s; }, app, view, ui, sc, data, sound, play, openCard, title, startReplay, endReplay, season, setGame };
+window.__gully = { startMatch, matchCard: () => matchCard(ui, data, app.set), advance, keys, hit: s => { press = s; }, app, view, ui, sc, data, sound, play, openCard, openDaily, title, startReplay, endReplay, season, setGame };
 title();
 if (params.has("lesson")) { play(true); }
+else if (params.has("daily")) { openDaily(); if (params.has("go")) { play(); } }
 else if (params.has("chase") || params.has("endless")) { openCard(params.has("endless") ? 0 : Number(params.get("chase"))); if (params.has("go")) { play(); } }
 requestAnimationFrame(frame);
 // The first picture is drawn behind the loading screen, so nothing pops in.
